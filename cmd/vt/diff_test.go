@@ -101,6 +101,8 @@ timeout_seconds = 10
 	}
 	write("unknown.txt", "first")
 	git("init", "--quiet")
+	// Preserve the installed skill's bytes when the source checkout uses CRLF.
+	git("config", "--local", "core.autocrlf", "false")
 	commit("Baseline")
 	base := git("rev-parse", "HEAD")
 	ok("init")
