@@ -1,0 +1,168 @@
+package requirements
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+)
+
+const (
+	FormatOpenSpec = "OpenSpec"
+	FormatMarkdown = "Markdown"
+)
+
+type markdownDocument struct {
+	source, format string
+	found          []Requirement
+	requirement    *Requirement
+	item           *Item
+	body           strings.Builder
+}
+
+func (doc *markdownDocument) startRequirement(item Item) {
+	doc.flush()
+	doc.found = append(doc.found, Requirement{Item: item, Source: doc.source, Format: doc.format})
+	doc.requirement = &doc.found[len(doc.found)-1]
+	doc.item = &doc.requirement.Item
+}
+
+func (doc *markdownDocument) startCriterion(item Item) {
+	doc.flush()
+	doc.requirement.Criteria = append(doc.requirement.Criteria, item)
+	doc.item = &doc.requirement.Criteria[len(doc.requirement.Criteria)-1]
+}
+
+func (doc *markdownDocument) flush() {
+	if doc.item != nil {
+		doc.item.Body = strings.TrimSpace(doc.body.String())
+	}
+	doc.body.Reset()
+}
+
+func (doc *markdownDocument) endRequirement() {
+	doc.flush()
+	doc.requirement, doc.item = nil, nil
+}
+
+func (doc *markdownDocument) addBody(raw string) {
+	if doc.item != nil {
+		doc.body.WriteString(raw)
+		doc.body.WriteByte('\n')
+	}
+}
+
+// walkMarkdown gives parsers the original text and one-based source line.
+// Structural text is blank within code blocks. Ignored regions are omitted.
+func walkMarkdown(path, source string, visit func(line int, text, raw string)) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	return walkMarkdownReader(file, source, visit)
+}
+
+func walkMarkdownReader(reader io.Reader, source string, visit func(line int, text, raw string)) error {
+	var fence string
+	var ignored int
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 4096), 1024*1024)
+	for line := 1; scanner.Scan(); line++ {
+		raw := scanner.Text()
+		text := strings.TrimSpace(raw)
+		switch {
+		case fence != "":
+			if suffix, ok := strings.CutPrefix(text, fence); ok && strings.Trim(suffix, string(fence[0])+" \t") == "" {
+				fence = ""
+			}
+			text = ""
+		case strings.HasPrefix(text, "```") || strings.HasPrefix(text, "~~~"):
+			fence = text[:len(text)-len(strings.TrimLeft(text, string(text[0])))]
+			text = ""
+		case text == "<!-- veritrellis:ignore -->":
+			ignored++
+			continue
+		case text == "<!-- veritrellis:resume -->":
+			ignored = max(0, ignored-1)
+			continue
+		}
+		if ignored == 0 {
+			visit(line, text, raw)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("%s: %w", source, err)
+	}
+	return nil
+}
+
+var markdownID = regexp.MustCompile(`^((?:REQ|CA|AC|SC)-[0-9]+(?:-[0-9]+)*)(?:[[:space:]]*[:.][[:space:]]*|[[:space:]]*[-–—][[:space:]]+|[[:space:]]+)(.+)$`)
+var numberedSectionPrefix = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*\.?\s+`)
+
+func ReadMarkdown(path, source string) ([]Requirement, error) {
+	doc := markdownDocument{source: source, format: FormatMarkdown}
+	var requirementLevel int
+	err := walkMarkdown(path, source, func(line int, text, raw string) {
+		heading, title := markdownHeading(text)
+		if heading > 0 {
+			item, ok := markdownItem(title, line)
+			if ok && doc.requirement != nil && heading > requirementLevel && isCriterionID(item.ExternalID) {
+				doc.startCriterion(item)
+				return
+			}
+			if ok && (strings.HasPrefix(item.ExternalID, "REQ-") || strings.HasPrefix(item.ExternalID, "CA-")) {
+				doc.startRequirement(item)
+				requirementLevel = heading
+				return
+			}
+			if doc.requirement != nil && heading <= requirementLevel {
+				doc.endRequirement()
+			}
+		}
+		if doc.requirement != nil {
+			if bullet, ok := markdownListItem(text); ok {
+				if item, ok := markdownItem(bullet, line); ok && isCriterionID(item.ExternalID) {
+					doc.startCriterion(item)
+					return
+				}
+			}
+		}
+		doc.addBody(raw)
+	})
+	doc.flush()
+	return doc.found, err
+}
+
+func markdownHeading(text string) (int, string) {
+	title, ok := strings.CutPrefix(strings.TrimLeft(text, "#"), " ")
+	depth := len(text) - len(strings.TrimLeft(text, "#"))
+	if !ok || depth == 0 || depth > 6 {
+		return 0, ""
+	}
+	return depth, strings.TrimSpace(title)
+}
+
+func markdownItem(text string, line int) (Item, bool) {
+	match := markdownID.FindStringSubmatch(text)
+	if match == nil {
+		return Item{}, false
+	}
+	id, title := match[1], strings.TrimSpace(match[2])
+	return Item{Key: "id:" + id, ExternalID: id, Title: title, Line: line}, title != ""
+}
+
+func markdownListItem(text string) (string, bool) {
+	for _, prefix := range []string{"- ", "* ", "+ "} {
+		if item, ok := strings.CutPrefix(text, prefix); ok {
+			return strings.TrimSpace(item), true
+		}
+	}
+	return "", false
+}
+
+func isCriterionID(id string) bool {
+	return strings.HasPrefix(id, "AC-") || strings.HasPrefix(id, "CA-") || strings.HasPrefix(id, "SC-")
+}

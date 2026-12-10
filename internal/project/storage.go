@@ -1,0 +1,237 @@
+package project
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	_ "modernc.org/sqlite"
+)
+
+func openDatabase(root, relative string, create bool) (*sql.DB, error) {
+	return openSQLite(root, relative, create, false)
+}
+
+func openReadOnlyDatabase(root, relative string) (*sql.DB, error) {
+	return openSQLite(root, relative, false, true)
+}
+
+func openSQLite(root, relative string, create, readOnly bool) (*sql.DB, error) {
+	if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." || strings.ContainsAny(relative, "?#") {
+		return nil, errors.New("storage.database must name a local file inside the project")
+	}
+	path := filepath.Join(root, relative)
+	if strings.EqualFold(path, filepath.Join(root, ConfigFile)) {
+		return nil, errors.New("database path conflicts with the configuration file")
+	}
+	parent, err := filepath.Rel(root, filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	dir := root
+	if parent != "." {
+		for _, component := range strings.Split(parent, string(filepath.Separator)) {
+			dir = filepath.Join(dir, component)
+			if create {
+				if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+					return nil, err
+				}
+			}
+			if err := checkLocation(dir, true); err != nil {
+				return nil, err
+			}
+		}
+	}
+	for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
+		if err := checkLocation(path+suffix, false); err != nil && (!errors.Is(err, os.ErrNotExist) || suffix == "" && !create) {
+			return nil, err
+		}
+	}
+
+	if readOnly {
+		location := url.URL{Path: filepath.ToSlash(path)}
+		path = "file:" + location.EscapedPath() + "?mode=ro"
+	}
+	return sql.Open("sqlite", path)
+}
+
+func initializeDatabase(ctx context.Context, root, relative, name string) error {
+	db, err := openDatabase(root, relative, true)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
+		return migrate(ctx, conn, name)
+	})
+}
+
+func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(*sql.Conn) error) error {
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout = 5000"); err != nil {
+		return err
+	}
+	begin := "BEGIN IMMEDIATE"
+	if !write {
+		if _, err := conn.ExecContext(ctx, "PRAGMA query_only = ON"); err != nil {
+			return err
+		}
+		begin = "BEGIN"
+	}
+	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = ON"); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, begin); err != nil {
+		return err
+	}
+	defer conn.ExecContext(context.Background(), "ROLLBACK")
+
+	if err := work(conn); err != nil {
+		return err
+	}
+	_, err = conn.ExecContext(ctx, "COMMIT")
+	return err
+}
+
+const applicationID = 0x5654524c
+const schemaVersion = 4
+
+func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
+	var version, owner int
+	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return 0, err
+	}
+	if err := conn.QueryRowContext(ctx, "PRAGMA application_id").Scan(&owner); err != nil {
+		return 0, err
+	}
+	if owner != applicationID {
+		if !allowEmpty {
+			return 0, errors.New("database does not belong to VeriTrellis")
+		}
+		var objects int
+		if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema").Scan(&objects); err != nil {
+			return 0, err
+		}
+		if owner != 0 || version != 0 || objects != 0 {
+			return 0, errors.New("database does not belong to VeriTrellis")
+		}
+	}
+	if version > schemaVersion || version < 0 {
+		return 0, fmt.Errorf("unsupported schema version %d", version)
+	}
+	return version, nil
+}
+
+func migrate(ctx context.Context, conn *sql.Conn, name string) error {
+	version, err := databaseVersion(ctx, conn, true)
+	if err != nil {
+		return err
+	}
+	if version == 0 {
+		if _, err := conn.ExecContext(ctx, `
+			CREATE TABLE project (
+				id INTEGER PRIMARY KEY CHECK (id = 1),
+				name TEXT NOT NULL,
+				initialized_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+			)`); err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, "INSERT INTO project (id, name) VALUES (1, ?)", name); err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", applicationID)); err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
+			return err
+		}
+	}
+	var storedName string
+	if err := conn.QueryRowContext(ctx, "SELECT name FROM project WHERE id = 1").Scan(&storedName); err != nil {
+		return err
+	}
+	if version < 2 {
+		if _, err := conn.ExecContext(ctx, `
+			CREATE TABLE requirement (
+				id INTEGER PRIMARY KEY,
+				source TEXT NOT NULL,
+				source_key TEXT NOT NULL,
+				external_id TEXT,
+				title TEXT NOT NULL,
+				body TEXT NOT NULL,
+				line INTEGER NOT NULL,
+				UNIQUE (source, source_key)
+			);
+			CREATE UNIQUE INDEX requirement_external_id ON requirement(external_id);
+			CREATE TABLE criterion (
+				id INTEGER PRIMARY KEY,
+				requirement_id INTEGER NOT NULL REFERENCES requirement(id),
+				source_key TEXT NOT NULL,
+				external_id TEXT,
+				title TEXT NOT NULL,
+				body TEXT NOT NULL,
+				line INTEGER NOT NULL,
+				UNIQUE (requirement_id, source_key)
+			);
+			PRAGMA user_version = 2`); err != nil {
+			return err
+		}
+	}
+	if version < 3 {
+		if _, err := conn.ExecContext(ctx, `
+			CREATE TABLE verification_evidence (
+				id INTEGER PRIMARY KEY,
+				criterion_id INTEGER NOT NULL REFERENCES criterion(id),
+				revision TEXT NOT NULL,
+				selector TEXT NOT NULL,
+				profile TEXT NOT NULL,
+				plan_hash TEXT NOT NULL,
+				environment_hash TEXT NOT NULL,
+				command_json TEXT NOT NULL,
+				result TEXT NOT NULL CHECK (result IN ('PASSED', 'FAILED', 'SKIPPED', 'TIMEOUT', 'ERROR')),
+				exit_code INTEGER,
+				duration_ms INTEGER NOT NULL,
+				recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+			);
+			PRAGMA user_version = 3`); err != nil {
+			return err
+		}
+	}
+	if version < 4 {
+		if _, err := conn.ExecContext(ctx, `
+			CREATE TABLE manual_evidence (
+				id INTEGER PRIMARY KEY,
+				criterion_id INTEGER NOT NULL REFERENCES criterion(id),
+				revision TEXT NOT NULL,
+				context_hash TEXT NOT NULL,
+				author TEXT NOT NULL,
+				description TEXT NOT NULL,
+				result TEXT NOT NULL CHECK (result IN ('PASSED', 'FAILED')),
+				recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+			);
+			PRAGMA user_version = 4`); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkLocation(path string, directory bool) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if isLink(info) || (directory && !info.IsDir()) || (!directory && !info.Mode().IsRegular()) {
+		return fmt.Errorf("unexpected file type at %s", path)
+	}
+	return nil
+}

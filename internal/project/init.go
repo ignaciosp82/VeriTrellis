@@ -1,0 +1,124 @@
+package project
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+
+	"github.com/pelletier/go-toml/v2"
+)
+
+const (
+	ConfigFile      = "veritrellis.toml"
+	defaultDatabase = ".veritrellis/state.db"
+)
+
+type configuration struct {
+	Project struct {
+		Name string `toml:"name"`
+		Root string `toml:"root"`
+	} `toml:"project"`
+	Storage struct {
+		Database string `toml:"database"`
+	} `toml:"storage"`
+	Paths struct {
+		Mappings       []string `toml:"mappings,omitempty"`
+		Specifications []string `toml:"specifications,omitempty"`
+	} `toml:"paths,omitempty"`
+	Security struct {
+		ExecutionMode string `toml:"execution_mode,omitempty"`
+		AllowNetwork  bool   `toml:"allow_network,omitempty"`
+	} `toml:"security,omitempty"`
+	Profiles map[string]verificationProfile `toml:"profiles,omitempty"`
+	Git      struct {
+		BaseRevision string `toml:"base_revision,omitempty"`
+	} `toml:"git,omitempty"`
+}
+
+type Initialization struct {
+	Name           string
+	Database       string
+	GitRoot        string
+	Specifications []string
+	Frameworks     []string
+}
+
+// Initialize prepares local state without overwriting a user's configuration.
+func Initialize(ctx context.Context, root string) (Initialization, error) {
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return Initialization{}, err
+	}
+	configPath := filepath.Join(root, ConfigFile)
+	cfg, exists, err := loadConfiguration(configPath, filepath.Base(root))
+	if err != nil {
+		return Initialization{}, fmt.Errorf("read %s: %w", ConfigFile, err)
+	}
+	result, err := discover(root)
+	if err != nil {
+		return Initialization{}, fmt.Errorf("discover project: %w", err)
+	}
+	result.Name, result.Database = cfg.Project.Name, cfg.Storage.Database
+	if err := initializeDatabase(ctx, root, result.Database, result.Name); err != nil {
+		return Initialization{}, fmt.Errorf("initialize database: %w", err)
+	}
+	if !exists {
+		data, err := toml.Marshal(cfg)
+		if err != nil {
+			return Initialization{}, err
+		}
+		if err := publishConfiguration(configPath, data); err != nil {
+			// A concurrent initializer may have published the same configuration.
+			if !errors.Is(err, os.ErrExist) {
+				return Initialization{}, fmt.Errorf("create %s: %w", ConfigFile, err)
+			}
+			current, _, readErr := loadConfiguration(configPath, result.Name)
+			if readErr != nil || !reflect.DeepEqual(current, cfg) {
+				return Initialization{}, fmt.Errorf("%s changed during initialization", ConfigFile)
+			}
+		}
+	}
+	return result, nil
+}
+
+func loadConfiguration(path, defaultName string) (configuration, bool, error) {
+	var cfg configuration
+	cfg.Project.Name = defaultName
+	cfg.Project.Root = "."
+	cfg.Storage.Database = defaultDatabase
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return cfg, false, nil
+	}
+	if err != nil {
+		return cfg, true, err
+	}
+	if !info.Mode().IsRegular() || isLink(info) {
+		return cfg, true, errors.New("configuration must be a regular file")
+	}
+	data, err := os.ReadFile(path)
+	if err == nil {
+		err = toml.Unmarshal(data, &cfg)
+	}
+	if err == nil && (cfg.Project.Name == "" || cfg.Project.Root != ".") {
+		err = errors.New("project name must be nonempty and project root must be '.'")
+	}
+	return cfg, true, err
+}
+
+func publishConfiguration(path string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), ".veritrellis-config-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	_, writeErr := file.Write(data)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return err
+	}
+	// Link publishes the complete file without replacing an existing configuration.
+	return os.Link(file.Name(), path)
+}

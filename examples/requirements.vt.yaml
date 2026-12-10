@@ -1,0 +1,10 @@
+format: veritrellis
+schema_version: 1
+requirements:
+  - id: REQ-PREFERENCES
+    title: Save display preferences
+    description: Keep the selected display preference across sessions.
+    criteria:
+      - id: AC-RESTORE-PREFERENCE
+        title: Restore the saved display preference
+        description: Reopening the application shows the previously saved preference.

@@ -1,0 +1,117 @@
+tasks:
+  - id: TASK-TRACEABILITY
+    title: Resolve and expose implementation traceability
+    files:
+      - internal/project/mappings.go
+      - internal/project/revision_diff.go
+      - cmd/vt/report.go
+requirements:
+  - id: MCP-001
+    criteria:
+      - id: MCP-001-01
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: MCP-001-02
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: AGT-001
+    criteria:
+      - id: AGT-001-01
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: AGT-001-02
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: IMP-002
+    criteria:
+      - id: IMP-002-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportOpenSpecProject"
+      - id: IMP-002-02
+        tests:
+          - "veritrellis/cmd/vt::TestImportGenericMarkdown"
+  - id: EVD-005
+    criteria:
+      - id: EVD-005-01
+        manual: true
+  - id: IMP-008
+    criteria:
+      - id: IMP-008-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportNativeFormat"
+      - id: IMP-008-02
+        tests:
+          - "veritrellis/cmd/vt::TestImportNativeFormat"
+  - id: IMP-009
+    criteria:
+      - id: IMP-009-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportSpecKit"
+  - id: IMP-010
+    criteria:
+      - id: IMP-010-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportSpecKitty"
+  - id: IMP-011
+    criteria:
+      - id: IMP-011-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportKiro"
+  - id: IMP-012
+    criteria:
+      - id: IMP-012-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportBMAD"
+  - id: IMP-013
+    criteria:
+      - id: IMP-013-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportZeeSpec"
+  - id: IMP-014
+    criteria:
+      - id: IMP-014-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportSpecTorque"
+      - id: IMP-014-02
+        tests:
+          - "veritrellis/cmd/vt::TestImportSpecTorque"
+  - id: EXE-005
+    criteria:
+      - id: EXE-005-01
+        tests:
+          - "veritrellis/internal/project::TestPytestRunner"
+  - id: EXE-006
+    criteria:
+      - id: EXE-006-01
+        tests:
+          - "examples/isolation/check.py"
+      - id: EXE-006-02
+        tests:
+          - "veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"
+  - id: REG-001
+    criteria:
+      - id: REG-001-01
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: REG-002
+    criteria:
+      - id: REG-002-01
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: RPT-001
+    criteria:
+      - id: RPT-001-01
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: RPT-001-02
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: TRC-004
+    tasks: [TASK-TRACEABILITY]
+    criteria:
+      - id: TRC-004-01
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: TRC-004-02
+        tests:
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"

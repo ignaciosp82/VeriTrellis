@@ -1,0 +1,314 @@
+package project
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+type FileChange struct {
+	Path   string `json:"path"`
+	Change string `json:"change"`
+}
+
+type ComparedCheck struct {
+	Requirement  string `json:"requirement"`
+	Criterion    string `json:"criterion"`
+	Selector     string `json:"selector"`
+	Profile      string `json:"profile,omitempty"`
+	State        string `json:"state"`
+	Affected     bool   `json:"potentially_affected"`
+	BaseEvidence int64  `json:"base_evidence,omitempty"`
+	HeadEvidence int64  `json:"head_evidence,omitempty"`
+	Reason       string `json:"reason,omitempty"`
+}
+
+type RevisionDiff struct {
+	Base     string             `json:"base"`
+	Head     string             `json:"head"`
+	Files    []FileChange       `json:"files"`
+	Unknown  []string           `json:"unknown_impact"`
+	Affected []string           `json:"potentially_affected"`
+	Checks   []ComparedCheck    `json:"checks"`
+	Plans    []VerificationPlan `json:"-"`
+}
+
+func (diff RevisionDiff) Approval() string {
+	var digests []string
+	for _, plan := range diff.Plans {
+		digests = append(digests, plan.Approval)
+	}
+	return fingerprint(struct {
+		Base, Head string
+		Digests    []string
+	}{diff.Base, diff.Head, digests})
+}
+
+// CompareRevisions reads Git and persisted evidence without running checks.
+func CompareRevisions(ctx context.Context, root, base string) (RevisionDiff, error) {
+	root, cfg, err := verificationConfiguration(root)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	items, err := readProjectRequirements(ctx, root, cfg.Storage.Database)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	return compareRevisions(ctx, root, base, cfg, items)
+}
+
+func compareRevisions(ctx context.Context, root, base string, cfg configuration, items []RequirementDetails) (RevisionDiff, error) {
+	if base == "" {
+		base = cfg.Git.BaseRevision
+		if base == "" {
+			base = "HEAD^"
+		}
+	}
+	head, err := cleanRevision(ctx, root, cfg.Storage.Database)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	base, files, err := changedFiles(ctx, root, base, head)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	docs, err := loadMappings(root, cfg.Paths.Mappings)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	sources, err := scanRequirements(root, cfg.Paths.Specifications)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	report := RevisionDiff{Base: base, Head: head, Files: files, Unknown: []string{},
+		Affected: []string{}, Checks: []ComparedCheck{}}
+	impacts := make(map[string]bool, len(files))
+	deleted := make(map[string]bool)
+	for _, change := range files {
+		impacts[change.Path] = false
+		deleted[change.Path] = change.Change == "D"
+	}
+	names := slices.Sorted(maps.Keys(cfg.Profiles))
+	type profileResult struct {
+		profile resolvedProfile
+		err     error
+	}
+	profiles := make(map[string]profileResult)
+	env := verificationEnvironment()
+	for _, item := range items {
+		item.Criteria = slices.Clone(item.Criteria)
+		if err := attachTestLinks(docs, &item); err != nil {
+			return RevisionDiff{}, err
+		}
+		reqImpact := markRequirementImpact(impacts, item)
+		itemImpact := reqImpact
+		for _, criterion := range item.Criteria {
+			criterionImpact := markCriterionImpact(impacts, criterion) || reqImpact
+			linked := make(map[string]bool)
+			for _, link := range criterion.Tests {
+				linked[link.Selector] = markTestImpact(impacts, link) || linked[link.Selector]
+				itemImpact = itemImpact || linked[link.Selector]
+			}
+			itemImpact = itemImpact || criterionImpact
+			for _, selector := range slices.Sorted(maps.Keys(linked)) {
+				affected := criterionImpact || linked[selector]
+				check := ComparedCheck{Requirement: item.ID, Criterion: criterion.ID, Selector: selector, Affected: affected}
+				mapped := false
+				for _, name := range names {
+					if cfg.Profiles[name].Selector != selector {
+						continue
+					}
+					mapped = true
+					check.Profile, check.Reason, check.State = name, "", ""
+					check.BaseEvidence, check.HeadEvidence = 0, 0
+					resolved, ok := profiles[name]
+					if !ok {
+						resolved.profile, resolved.err = resolveProfile(ctx, cfg, name)
+						profiles[name] = resolved
+					}
+					switch {
+					case deleted[selectorFile(selector)]:
+						check.State = "REMOVED_TEST"
+					case resolved.err != nil:
+						check.State, check.Reason = "BLOCKED", resolved.err.Error()
+					case !matchesSource(sources, item, criterion):
+						check.State, check.Reason = "BLOCKED", "reimport the changed criterion before verification"
+					default:
+						plan, err := buildVerificationPlan(root, head, cfg.Storage.Database, item, criterion, name, resolved.profile, env)
+						if err != nil {
+							return RevisionDiff{}, err
+						}
+						basePlan, err := buildVerificationPlan(root, base, cfg.Storage.Database, item, criterion, name, resolved.profile, env)
+						if err != nil {
+							return RevisionDiff{}, err
+						}
+						classifyCheck(&check, criterion.Evidence, basePlan, plan)
+						if affected {
+							report.Plans = append(report.Plans, plan)
+						}
+					}
+					report.Checks = append(report.Checks, check)
+				}
+				if !mapped {
+					check.State = "NO_PROFILE"
+					report.Checks = append(report.Checks, check)
+				}
+			}
+			seenRemoved := make(map[[2]string]bool)
+			for _, evidence := range criterion.Evidence {
+				key := [2]string{evidence.Selector, evidence.profile}
+				_, linkExists := linked[evidence.Selector]
+				if evidence.Revision != base || seenRemoved[key] || linkExists && cfg.Profiles[evidence.profile].Selector == evidence.Selector {
+					continue
+				}
+				seenRemoved[key] = true
+				report.Checks = append(report.Checks, ComparedCheck{Requirement: item.ID, Criterion: criterion.ID,
+					Selector: evidence.Selector, Profile: evidence.profile, State: "UNMAPPED_CHECK",
+					BaseEvidence: evidence.ID, Affected: criterionImpact})
+			}
+		}
+		if itemImpact {
+			report.Affected = append(report.Affected, item.ID)
+		}
+	}
+	for _, change := range files {
+		if !impacts[change.Path] {
+			report.Unknown = append(report.Unknown, change.Path)
+		}
+	}
+	if current, err := cleanRevision(ctx, root, cfg.Storage.Database); err != nil || current != head {
+		return RevisionDiff{}, errors.New("Git worktree changed during comparison; retry")
+	}
+	return report, nil
+}
+
+func classifyCheck(check *ComparedCheck, evidence []HistoricalEvidence, base, head VerificationPlan) {
+	before, baseExists := latestComparable(evidence, base)
+	after, headExists := latestComparable(evidence, head)
+	check.BaseEvidence, check.HeadEvidence = before.ID, after.ID
+	switch after.Result {
+	case "":
+		check.State = "NOT_RUN"
+		if headExists {
+			check.State = "INCOMPARABLE"
+		}
+	case "SKIPPED":
+		check.State = "SKIPPED"
+	case "FAILED":
+		switch before.Result {
+		case "PASSED":
+			check.State = "REGRESSION"
+		case "FAILED":
+			check.State = "PREEXISTING_FAILURE"
+		default:
+			check.State = "NEW_FAILURE"
+			if baseExists {
+				check.State = "INCOMPARABLE"
+			}
+		}
+	case "PASSED":
+		check.State = "PASSED"
+		if before.Result == "FAILED" {
+			check.State = "FIXED"
+		}
+	default:
+		check.State = "INDETERMINATE"
+	}
+}
+
+func latestComparable(evidence []HistoricalEvidence, plan VerificationPlan) (HistoricalEvidence, bool) {
+	exists := false
+	for _, record := range evidence {
+		if record.Revision == plan.Revision && record.Selector == plan.Selector && record.profile == plan.Profile {
+			exists = true
+			if record.planHash == plan.Approval {
+				return record, true
+			}
+		}
+	}
+	return HistoricalEvidence{}, exists
+}
+
+func markRequirementImpact(impacts map[string]bool, item RequirementDetails) bool {
+	affected := markImpact(impacts, append([]string{item.Source}, item.Files...)...)
+	affected = markTaskImpact(impacts, item.Tasks) || affected
+	for _, link := range item.Tests {
+		affected = markTestImpact(impacts, link) || affected
+	}
+	return affected
+}
+
+func markCriterionImpact(impacts map[string]bool, criterion CriterionDetails) bool {
+	affected := markImpact(impacts, criterion.Files...)
+	affected = markTaskImpact(impacts, criterion.Tasks) || affected
+	return markImpact(impacts, criterion.ManualSources...) || affected
+}
+
+func markTestImpact(impacts map[string]bool, link TestLink) bool {
+	return markImpact(impacts, link.Source, selectorFile(link.Selector))
+}
+
+func markTaskImpact(impacts map[string]bool, tasks []TaskLink) bool {
+	affected := false
+	for _, task := range tasks {
+		affected = markImpact(impacts, task.Source, task.DeclaredIn) || affected
+		affected = markImpact(impacts, task.Files...) || affected
+		affected = markImpact(impacts, task.LinkedFrom...) || affected
+	}
+	return affected
+}
+
+func markImpact(impacts map[string]bool, paths ...string) bool {
+	matched := false
+	for _, path := range paths {
+		if _, ok := impacts[path]; ok {
+			impacts[path] = true
+			matched = true
+		}
+	}
+	return matched
+}
+
+func selectorFile(selector string) string {
+	path, _, explicit := strings.Cut(selector, "::")
+	if explicit && filepath.IsLocal(path) && strings.HasSuffix(path, ".py") {
+		return filepath.ToSlash(filepath.Clean(path))
+	}
+	return ""
+}
+
+func changedFiles(ctx context.Context, root, base, head string) (string, []FileChange, error) {
+	git := func(args ...string) ([]byte, error) {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir, cmd.Env = root, gitReadEnvironment()
+		return cmd.Output()
+	}
+	value, err := git("rev-parse", "--verify", "--end-of-options", base+"^{commit}")
+	if err != nil {
+		return "", nil, fmt.Errorf("cannot resolve base revision %q: %w", base, err)
+	}
+	base = strings.TrimSpace(string(value))
+	if _, err := git("merge-base", "--is-ancestor", base, head); err != nil {
+		return "", nil, errors.New("the base commit must be an ancestor of the current revision")
+	}
+	data, err := git("diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z", base, head, "--")
+	if err != nil {
+		return "", nil, err
+	}
+	parts := strings.Split(strings.TrimSuffix(string(data), "\x00"), "\x00")
+	files := []FileChange{}
+	if len(data) != 0 {
+		if len(parts)%2 != 0 {
+			return "", nil, errors.New("malformed Git name-status output")
+		}
+		for i := 0; i < len(parts); i += 2 {
+			files = append(files, FileChange{Change: parts[i], Path: parts[i+1]})
+		}
+	}
+	return base, files, nil
+}

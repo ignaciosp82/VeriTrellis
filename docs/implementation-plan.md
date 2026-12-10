@@ -1,0 +1,62 @@
+# Implementation plan
+
+1. Implement project initialization and its acceptance test.
+2. Verify an OpenSpec scenario end to end using an authorized test profile.
+3. Add the remaining importers, runner coverage and manual evidence.
+4. Compare Git revisions and detect regressions.
+5. Generate reports and verify this repository in CI.
+6. Publish and test native binaries for Windows, macOS and Linux.
+
+Acceptance behavior lives in `openspec/specs/`. MCP integration follows 0.1.0.
+
+## Verify each change with VeriTrellis
+
+After implementing an OpenSpec change, build the current `vt` binary and
+exercise the affected behavior in an isolated copy of the project inputs.
+For changes that touch requirement discovery or storage, initialize the
+copy, scan the current specs, preview the import, apply it, and verify that
+an identical reimport reports the same requirements as unchanged.
+
+To check the project's first test mapping, copy `specs/test-mappings.yaml`
+into the isolated project and add this to its `veritrellis.toml`:
+
+```toml
+[paths]
+mappings = ["specs/test-mappings.yaml"]
+```
+
+Run `vt requirement IMP-002` and confirm that `IMP-002-01` links to
+`veritrellis/cmd/vt::TestImportOpenSpecProject`.
+
+For the execution check, work in a disposable Git copy of the source and use
+`specs/verification.toml` as its root `veritrellis.toml`. Commit the fixture,
+initialize it, and import the requirements. Preview the check with
+`vt verify --requirement IMP-002 --criterion IMP-002-01 --profile import-scenario --dry-run`.
+Review the command and rerun it with `--approve <digest>` in place of
+`--dry-run`. Inspect the historical result with `vt requirement IMP-002`.
+Confirm `vt status --format json` reports `IMP-002-01` as verified and
+`IMP-002` as partially verified. Create another commit and confirm the earlier
+outcome becomes historical while the criterion returns to pending.
+
+To exercise manual verification, inspect the stored result with
+`vt requirement IMP-002` on the same revision. Then record your observation
+for `EVD-005-01`, the project's first manually mapped scenario, with
+`vt evidence add-manual`. Verify that `vt status` includes the review and
+that it returns to pending on another revision.
+
+For generic Markdown, copy `ROADMAP.md` into the disposable Git project
+and add it to `[paths].specifications`. Verify that `vt scan` lists its
+`CA-xxx` headings, and that `vt requirement CA-002` points to the original
+heading after import. Use the `import-markdown` profile for `IMP-002-02`
+to verify that marked examples are excluded.
+
+For native YAML, copy `examples/requirements.vt.yaml` into the disposable Git
+project and add it to `[paths].specifications`. Scan, import and inspect
+`REQ-PREFERENCES`. Use the `import-native` profile for `IMP-008-01` and
+`IMP-008-02` to verify accepted input and rejection of an unsupported version.
+
+Record which checks the current binary can perform. As criterion mappings
+and authorized execution become available, use `vt` to run mapped tests and
+record evidence for the revision under test. Keep Go tests and OpenSpec
+validation alongside these checks. A successful import establishes
+traceability, while a verification run is required to establish conformity.

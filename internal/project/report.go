@@ -1,0 +1,180 @@
+package project
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+)
+
+type VerificationReport struct {
+	Project         string              `json:"project"`
+	Revision        string              `json:"revision,omitempty"`
+	ContextIssue    string              `json:"context_issue,omitempty"`
+	Summary         ReportSummary       `json:"summary"`
+	Requirements    []ReportRequirement `json:"requirements"`
+	Comparison      *RevisionDiff       `json:"comparison,omitempty"`
+	ComparisonIssue string              `json:"comparison_issue,omitempty"`
+	Actions         []string            `json:"actions"`
+}
+
+type ReportSummary struct {
+	RequirementStates    map[string]int `json:"requirement_states"`
+	CriterionStates      map[string]int `json:"criterion_states"`
+	AutomatedCriteria    int            `json:"automated_criteria"`
+	MappedCriteria       int            `json:"mapped_criteria"`
+	ManualCriteria       int            `json:"manual_criteria"`
+	CurrentTestOutcomes  map[string]int `json:"current_test_outcomes"`
+	AutomatedEvidence    int            `json:"automated_evidence"`
+	ManualEvidence       int            `json:"manual_evidence"`
+	LastEvidence         string         `json:"last_evidence,omitempty"`
+	ConfirmedRegressions int            `json:"confirmed_regressions"`
+	BlockedChecks        int            `json:"blocked_checks"`
+}
+
+type ReportRequirement struct {
+	ID       string            `json:"id"`
+	Title    string            `json:"title"`
+	State    string            `json:"state"`
+	Source   string            `json:"source"`
+	Line     int               `json:"line"`
+	Criteria []ReportCriterion `json:"criteria"`
+	Files    []string          `json:"files,omitempty"`
+	Tasks    []TaskLink        `json:"tasks,omitempty"`
+}
+
+type ReportCriterion struct {
+	CriterionStatus
+	Line          int                  `json:"line"`
+	Evidence      []ReportEvidence     `json:"evidence_history"`
+	ManualHistory []ReportManualReview `json:"manual_history"`
+}
+
+type ReportEvidence struct {
+	ID         int64  `json:"id"`
+	Result     string `json:"result"`
+	Revision   string `json:"revision"`
+	Selector   string `json:"selector"`
+	Profile    string `json:"profile"`
+	RecordedAt string `json:"recorded_at"`
+	DurationMS int64  `json:"duration_ms"`
+	ExitCode   *int   `json:"exit_code,omitempty"`
+	Current    bool   `json:"current"`
+}
+
+type ReportManualReview struct {
+	ManualEvidence
+	Current bool `json:"current"`
+}
+
+// GenerateReport reads the verification database once for both views.
+func GenerateReport(ctx context.Context, root, base string) (VerificationReport, error) {
+	root, cfg, err := verificationConfiguration(root)
+	if err != nil {
+		return VerificationReport{}, err
+	}
+	items, err := readProjectRequirements(ctx, root, cfg.Storage.Database)
+	if err != nil {
+		return VerificationReport{}, err
+	}
+	status, err := evaluateProjectStatus(ctx, root, cfg, items, true)
+	if err != nil {
+		return VerificationReport{}, err
+	}
+	report := VerificationReport{
+		Project: cfg.Project.Name, Revision: status.Revision, ContextIssue: status.ContextIssue,
+		Requirements: make([]ReportRequirement, 0, len(items)), Actions: []string{},
+		Summary: ReportSummary{RequirementStates: status.RequirementCounts, CriterionStates: status.CriterionCounts,
+			CurrentTestOutcomes: map[string]int{"PASSED": 0, "FAILED": 0, "SKIPPED": 0, "ERROR": 0, "TIMEOUT": 0}},
+	}
+	if report.Project == "" {
+		report.Project = filepath.Base(root)
+	}
+	if status.Revision == "" {
+		report.ComparisonIssue = status.ContextIssue
+	} else {
+		comparison, err := compareRevisions(ctx, root, base, cfg, items)
+		switch {
+		case err != nil && base != "":
+			return VerificationReport{}, err
+		case err != nil:
+			report.ComparisonIssue = err.Error()
+		case comparison.Head != status.Revision:
+			return VerificationReport{}, errors.New("Git worktree changed during report generation; retry")
+		default:
+			report.Comparison = &comparison
+			for _, check := range comparison.Checks {
+				if check.State == "REGRESSION" {
+					report.Summary.ConfirmedRegressions++
+				}
+				if check.State == "BLOCKED" {
+					report.Summary.BlockedChecks++
+				}
+			}
+		}
+		if current, err := cleanRevision(ctx, root, cfg.Storage.Database); err != nil || current != status.Revision {
+			return VerificationReport{}, errors.New("Git worktree changed during report generation; retry")
+		}
+	}
+	var pendingManual bool
+	for i, requirement := range status.Requirements {
+		item := items[i]
+		row := ReportRequirement{ID: requirement.ID, Title: requirement.Title, State: requirement.State,
+			Files: requirement.Files, Tasks: requirement.Tasks,
+			Source: item.Source, Line: item.Line, Criteria: make([]ReportCriterion, 0, len(requirement.Criteria))}
+		for j, criterion := range requirement.Criteria {
+			details := item.Criteria[j]
+			row.Criteria = append(row.Criteria, reportCriterion(&report.Summary, criterion, details))
+			pendingManual = pendingManual || criterion.Manual && criterion.State == statePending
+		}
+		report.Requirements = append(report.Requirements, row)
+	}
+	if report.Summary.ConfirmedRegressions > 0 {
+		report.Actions = append(report.Actions, "Review confirmed regressions and their base and head evidence.")
+	}
+	if report.Summary.BlockedChecks > 0 {
+		report.Actions = append(report.Actions, "Resolve blocked verification profiles.")
+	}
+	if report.Summary.AutomatedCriteria > report.Summary.MappedCriteria {
+		report.Actions = append(report.Actions, "Map tests to automated criteria that have no links.")
+	}
+	if pendingManual {
+		report.Actions = append(report.Actions, "Complete pending manual reviews for the current revision.")
+	}
+	return report, nil
+}
+
+func reportCriterion(summary *ReportSummary, status CriterionStatus, details CriterionDetails) ReportCriterion {
+	row := ReportCriterion{CriterionStatus: status, Line: details.Line,
+		Evidence: []ReportEvidence{}, ManualHistory: []ReportManualReview{}}
+	if status.Manual {
+		summary.ManualCriteria++
+	} else {
+		summary.AutomatedCriteria++
+		if len(status.Checks) > 0 {
+			summary.MappedCriteria++
+		}
+	}
+	current := make(map[int64]bool)
+	for _, check := range status.Checks {
+		for _, evidence := range check.Evidence {
+			current[evidence.ID] = true
+			summary.CurrentTestOutcomes[evidence.Result]++
+		}
+	}
+	for _, evidence := range details.Evidence {
+		row.Evidence = append(row.Evidence, ReportEvidence{
+			ID: evidence.ID, Result: evidence.Result, Revision: evidence.Revision, Selector: evidence.Selector,
+			Profile: evidence.profile, RecordedAt: evidence.Recorded, DurationMS: evidence.durationMS,
+			ExitCode: evidence.exitCode, Current: current[evidence.ID],
+		})
+		summary.AutomatedEvidence++
+		summary.LastEvidence = max(summary.LastEvidence, evidence.Recorded)
+	}
+	for _, review := range details.ManualEvidence {
+		row.ManualHistory = append(row.ManualHistory, ReportManualReview{ManualEvidence: review,
+			Current: status.ManualReview != nil && status.ManualReview.ID == review.ID})
+		summary.ManualEvidence++
+		summary.LastEvidence = max(summary.LastEvidence, review.Recorded)
+	}
+	return row
+}

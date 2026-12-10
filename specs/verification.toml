@@ -1,0 +1,78 @@
+[paths]
+mappings = ["specs/test-mappings.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[profiles.import-scenario]
+selector = "veritrellis/cmd/vt::TestImportOpenSpecProject"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportOpenSpecProject$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-markdown]
+selector = "veritrellis/cmd/vt::TestImportGenericMarkdown"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportGenericMarkdown$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-native]
+selector = "veritrellis/cmd/vt::TestImportNativeFormat"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportNativeFormat$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-spec-kit]
+selector = "veritrellis/cmd/vt::TestImportSpecKit"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecKit$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-spec-kitty]
+selector = "veritrellis/cmd/vt::TestImportSpecKitty"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecKitty$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-kiro]
+selector = "veritrellis/cmd/vt::TestImportKiro"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportKiro$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-bmad]
+selector = "veritrellis/cmd/vt::TestImportBMAD"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportBMAD$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-zeespec]
+selector = "veritrellis/cmd/vt::TestImportZeeSpec"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportZeeSpec$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-spectorque]
+selector = "veritrellis/cmd/vt::TestImportSpecTorque"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecTorque$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.pytest-runner]
+selector = "veritrellis/internal/project::TestPytestRunner"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestPytestRunner$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.docker-unavailable]
+selector = "veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestVerifyBlocksUnavailableDocker$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.revision-comparison]
+selector = "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestChangedVerificationReportsRegression$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120

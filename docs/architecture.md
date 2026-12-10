@@ -1,0 +1,264 @@
+# Architecture
+
+`cmd/vt` exposes the CLI. Application services coordinate project discovery,
+configuration and persistence. The requirements and evidence rules will be kept
+independent of the CLI, SQLite, Git and test runners so that a future MCP
+server can use the same services.
+
+The initial entry point is `vt init`. It operates on the current directory,
+looks for specification files and test framework markers, and prepares local
+configuration and storage. `vt scan` discovers current OpenSpec capability
+specs, plus Markdown and native YAML configured in `[paths].specifications`.
+`vt requirements import` previews their requirements and criteria,
+and `--apply` persists them to SQLite. `vt requirement <id>` resolves imported
+criteria against the YAML files configured in `[paths].mappings` and shows
+the test identifiers and their mapping sources. `vt verify` plans and runs one
+authorized check for a mapped criterion and records historical evidence.
+`vt status` evaluates current conformity from SQLite and the local
+verification context, in either text or JSON. It uses the same plan fingerprint
+as execution and never runs verification profiles.
+
+Declare a manual criterion with `manual: true` in its YAML mapping. Record
+the review with `vt evidence add-manual --requirement <id> --criterion <id>
+--author <name> --result passed|failed --description <text>`. The CLI
+records the supplied author and binds the review to the current clean Git
+revision. Status uses the newest review applicable to that criterion.
+
+## Generic Markdown
+
+Set `specifications` under `[paths]`, for example
+`specifications = ["ROADMAP.md", "docs/specs/**/*.md"]`. Paths and globs
+are relative to the project. OpenSpec capability files retain their OpenSpec
+interpretation even if a generic glob also matches them.
+
+Use titled headings such as `## REQ-001: Save preferences` for requirements.
+Standalone `CA-xxx` headings are also importable. Use identified bullets
+or nested headings such as `- AC-001: Preserve the choice` for criteria.
+The scanner skips fenced examples and regions between
+`<!-- veritrellis:ignore -->` and `<!-- veritrellis:resume -->`.
+
+## Native YAML
+
+Add a `.vt.yaml` or `.vt.yml` file to `[paths].specifications`. See
+[`examples/requirements.vt.yaml`](../examples/requirements.vt.yaml) for a
+version 1 document. The top-level keys are `format: veritrellis`, integer
+`schema_version: 1` and `requirements`. A requirement has `id`, `title`
+and optional `description` and `criteria`. A criterion has `id`, `title`
+and optional `description`. IDs begin with an ASCII letter and use only
+letters, digits, dots, underscores or hyphens.
+
+The importer reports invalid fields, unsupported versions and ID conflicts
+before applying changes. Each stored location points to the original ID line.
+Other YAML files, including test mappings, are outside this source format.
+
+## Spec Kit
+
+Configure a feature path such as `specs/*/spec.md` in
+`[paths].specifications`. The importer recognizes English feature specifications
+using the [official template](https://github.com/github/spec-kit/blob/main/templates/spec-template.md).
+Use `specs/001-preferences/spec.md#FR-001` to address a functional requirement.
+The path keeps repeated IDs in separate features distinct. Stories use
+`#story-1` with criterion IDs such as `scenario-1`. Success outcomes keep their
+`SC-xxx` IDs under `#success-criteria`. Renumbering a story or scenario changes
+its reference. The adapter leaves relationships between functional requirements
+and story scenarios unspecified.
+
+## Spec Kitty
+
+Configure `kitty-specs/*/spec.md` in `[paths].specifications`. The importer
+supports legacy story-based specifications and numbered mission documents
+with functional requirements, non-functional requirements and constraints in
+tables. Named scenarios keep their text and heading lines, and appear under
+`#scenarios` with identifiers such as `scenario-4.1`. References such as
+`kitty-specs/001-preferences/spec.md#FR-001` distinguish IDs across missions.
+Only the configured mission specifications are used by this adapter.
+[Spec Kitty file structure](https://docs.spec-kitty.ai/api/file-structure/)
+
+## Kiro
+
+Configure `.kiro/specs/*/requirements.md` and `.kiro/specs/*/bugfix.md` in
+`[paths].specifications`. Feature references use the requirement number,
+such as `.kiro/specs/saved-views/requirements.md#1`, with criteria such as
+`1.2` under that requirement. Bugfix references use `#expected` and
+`#unchanged`. The current defective behavior is descriptive and excluded
+from conformity. Unnumbered bugfix bullets use their position within the
+section. The importer supports the English feature and bugfix layouts.
+[Kiro specs](https://kiro.dev/docs/specs/)
+
+## BMAD
+
+Configure `_bmad-output/**/*.md` in `[paths].specifications`. The adapter
+reads identified requirements from PRDs and refined epics, and reads story
+requirements and acceptance criteria from story files and legacy `epics.md`
+documents. Requirement references use `<source>#<id>`. Numbered story
+headings use `#story-1.1`, standalone story headings use `#story`, and
+acceptance scenarios without IDs are numbered within their story. The
+adapter retains explicit identifiers and locations. Use test mappings for
+coverage links across documents. [BMAD ticket format](https://docs.bmad-method.org/reference/ticket-tree/)
+
+## ZeeSpec
+
+Configure `.spec/*.md` and, optionally, `AGENTS.md` in
+`[paths].specifications`. The adapter reads the eight documented dimension
+files and CLI exports with the ZeeSpec overview and dimension headings.
+References use `<source>#<dimension>`. It imports filled descriptions and
+explicit criterion headings or bullets within them. Prose without criteria
+remains pending. Identical exported dimensions defer to the adjacent source
+files when both are configured. [ZeeSpec CLI format](https://github.com/vishalmysore/zeespec#commands)
+
+## SpecTorque
+
+Configure generated `spec.md` files or save the JSON from SpecTorque
+`create --answers` or `discover --json` as `*.spectorque.json` and include
+those files in `[paths].specifications`. The adapter reads generated
+`Schema: spectorque-1` specifications in English and Spanish. References
+use the original artifact path and ID, such as `specs/views/spec.md#FR-001`.
+Unlinked acceptance criteria are grouped under `#acceptance`. Identical
+direct and embedded copies are imported once. JSON assessments that contain
+only metadata and findings are rejected as requirement sources.
+[SpecTorque CLI](https://github.com/jayanez/spec-torque/blob/develop/src/cli.ts)
+
+## Pytest runner
+
+For a trusted local verification profile, use `result_format = "pytest"`.
+Set `command` to a single Python interpreter with pytest installed, for
+example `["python"]` or the absolute path to the project's virtual environment
+interpreter. Use the same exact node ID in the test mapping and the profile:
+
+```toml
+[profiles.restore-view]
+selector = "tests/test_views.py::test_restore[compact]"
+command = ["python"]
+timeout_seconds = 30
+result_format = "pytest"
+```
+
+The verifier requires a matching case and checks setup, test and teardown
+independently. Expected failures and skips remain pending. A missing case,
+a multi-case selection or a fixture error produces `ERROR`. Ambiguous
+selections stop after collection. The bridge
+uses the local approval policy and removes its temporary result file.
+
+## Docker runner
+
+Set `execution_mode = "docker"` and `allow_network = false` under
+`[security]`. Set `image` on each profile to the complete local image ID
+(`sha256:` followed by 64 lowercase hex characters) from
+`docker image inspect --format '{{.Id}}' <name>`. Use a Linux image with
+`/bin/sh`, `tar`, and the runner's installed dependencies. VeriTrellis uses a
+local Docker socket (Docker Desktop or Docker Engine named pipe on Windows,
+`/var/run/docker.sock` elsewhere). It blocks unavailable engines and images.
+
+The approved command runs in `/work`, a temporary copy of the exact Git
+archive. Files excluded by Git's `export-ignore` are absent from this copy.
+The host workspace and repository metadata are outside the container.
+Image pulls are disabled during verification. The existing generic, Go and
+pytest result formats can run inside the container.
+
+## Revision comparison
+
+Use `vt diff [--base <revision>] [--format text|json]` on a clean worktree.
+The base defaults to `[git].base_revision` or the first parent if unset.
+`files` entries in requirement and criterion mappings are exact
+project-relative paths. Source documents, mapping files and mapped pytest
+test file paths also contribute explicit links. Unmatched files have
+unknown impact.
+
+Declare tasks in any YAML file configured in `[paths].mappings` and reference
+their IDs from a requirement or one of its criteria.
+
+```yaml
+tasks:
+  - id: TASK-101
+    title: Normalize search inputs
+    source: docs/tasks.md
+    files: [src/search.go]
+requirements:
+  - id: REQ-001
+    criteria:
+      - id: SC-001
+        tasks: [TASK-101]
+```
+
+Task IDs are unique across mapping files. Each task needs an ID and a title.
+The optional `source` and `files` entries use exact project-relative paths.
+`vt requirement` and `vt report` display the task, its paths and the YAML
+files that declare and link it. A changed path linked at requirement level
+can affect all of its criteria. A path linked at criterion level affects
+that criterion. Task links identify potential impact. Verification still
+requires evidence from tests or manual reviews.
+
+Run `vt verify --changed --dry-run` to preview the selected checks. Replace
+`--dry-run` with `--approve <digest>` to execute the exact ordered batch.
+The comparison only confirms a regression when evidence for a comparable
+plan changes from passing on the base to failing on the current revision.
+
+## Verification reports
+
+`vt report` writes Markdown by default. Use `--format json` for the
+equivalent structured data and `--base <revision>` to choose a comparison
+base. The report includes requirement and criterion states, mapped checks,
+evidence history, and revision comparisons. An unavailable default base
+appears as a diagnostic alongside status and evidence.
+
+## Coding agents
+
+Put `vt` on the agent's PATH and install the project skill from the project
+root. Use `vt integrate --agent claude-code` for `.claude/skills`, or
+`vt integrate --agent codex` or `vt integrate --agent opencode` for the
+shared `.agents/skills` location. Repeat installations accept an identical
+skill and preserve locally edited files.
+
+The skill guides agents to add a test selector under the scenario's
+`criteria[].tests` in a configured YAML mapping and match it to a profile
+in `veritrellis.toml`. Agents can read the mapping with
+`vt requirement --format json <id>` and request JSON from either
+verification preview by passing `--dry-run --format json`. A runnable
+preview includes its approval digest. After approval, run the same
+verification selection with `--approve <digest>` and read current
+evidence with `vt report --format json`.
+
+## Local MCP server
+
+Launch `vt mcp serve --project /absolute/path/to/project` over stdio.
+Use absolute executable and project paths when the client has a different PATH
+or working directory. Initialize the project and import its requirements
+through the CLI before querying it.
+
+For Codex, run the following command or configure the same executable and
+arguments in a trusted project's `.codex/config.toml`.
+
+```sh
+codex mcp add veritrellis -- vt mcp serve --project "/absolute/path/to/project"
+```
+
+For OpenCode v2, add the following entry to the project's `opencode.json`.
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "veritrellis": {
+        "type": "local",
+        "command": ["vt", "mcp", "serve", "--project", "/absolute/path/to/project"]
+      }
+    }
+  }
+}
+```
+
+| Tool | Inputs |
+|---|---|
+| `get_project_status` | None |
+| `list_requirements` | Optional `state` filter |
+| `get_requirement_details` | Imported requirement `id` |
+| `list_failed_verifications` | None |
+| `get_requirement_coverage` | Imported requirement `id` |
+| `get_affected_requirements` | Array of explicit project-relative `paths` |
+| `get_latest_evidence` | Requirement `id` and optional `limit` |
+
+Queries use existing mappings and evidence. Impact uses explicit links and
+returns unmatched paths separately. Current status depends on the revision
+and executable environment visible to the MCP process. Docker evidence
+remains available in history. Current Docker status requires the runtime
+checks in `vt status`. Test execution and evidence registration use the CLI.

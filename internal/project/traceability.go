@@ -1,0 +1,174 @@
+package project
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strconv"
+)
+
+type RequirementDetails struct {
+	rowID    int64
+	ID       string             `json:"id"`
+	Title    string             `json:"title"`
+	Body     string             `json:"body,omitempty"`
+	Source   string             `json:"source"`
+	Line     int                `json:"line"`
+	Tests    []TestLink         `json:"tests,omitempty"`
+	Files    []string           `json:"files,omitempty"`
+	Tasks    []TaskLink         `json:"tasks,omitempty"`
+	Criteria []CriterionDetails `json:"criteria"`
+}
+
+type CriterionDetails struct {
+	rowID          int64
+	ID             string               `json:"id"`
+	Title          string               `json:"title"`
+	Body           string               `json:"body,omitempty"`
+	Line           int                  `json:"line"`
+	Tests          []TestLink           `json:"tests,omitempty"`
+	Files          []string             `json:"files,omitempty"`
+	Tasks          []TaskLink           `json:"tasks,omitempty"`
+	Evidence       []HistoricalEvidence `json:"evidence_history,omitempty"`
+	ManualSources  []string             `json:"manual_sources,omitempty"`
+	ManualEvidence []ManualEvidence     `json:"manual_history,omitempty"`
+}
+
+type HistoricalEvidence struct {
+	ID                int64  `json:"id"`
+	Result            string `json:"result"`
+	Revision          string `json:"revision"`
+	Selector          string `json:"selector"`
+	Recorded          string `json:"recorded_at"`
+	profile, planHash string
+	exitCode          *int
+	durationMS        int64
+}
+
+type TestLink struct {
+	Selector string `json:"selector"`
+	Source   string `json:"source"`
+}
+
+type TaskLink struct {
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Source     string   `json:"source,omitempty"`
+	Files      []string `json:"files,omitempty"`
+	DeclaredIn string   `json:"declared_in"`
+	LinkedFrom []string `json:"linked_from"`
+}
+
+func externalOrLocalID(external string, rowID int64) string {
+	if external != "" {
+		return external
+	}
+	return "local:" + strconv.FormatInt(rowID, 10)
+}
+
+// InspectRequirement reads imported data and resolves the project's configured test links.
+func InspectRequirement(ctx context.Context, root, id string) (RequirementDetails, error) {
+	cfg, exists, err := loadConfiguration(filepath.Join(root, ConfigFile), filepath.Base(root))
+	if err != nil {
+		return RequirementDetails{}, err
+	}
+	if !exists {
+		return RequirementDetails{}, errors.New("initialize the project with vt init first")
+	}
+	db, err := openReadOnlyDatabase(root, cfg.Storage.Database)
+	if err != nil {
+		return RequirementDetails{}, fmt.Errorf("open project database: %w", err)
+	}
+	defer db.Close()
+
+	var result RequirementDetails
+	err = databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
+		version, err := databaseVersion(ctx, conn, false)
+		if err != nil {
+			return err
+		}
+		if version < 2 {
+			return errors.New("import requirements with vt requirements import --apply first")
+		}
+		result, err = readRequirement(ctx, conn, id)
+		if err != nil {
+			return err
+		}
+		return readCriterionHistory(ctx, conn, version, result.Criteria)
+	})
+	if err != nil {
+		return RequirementDetails{}, err
+	}
+	if err := resolveTestLinks(root, cfg.Paths.Mappings, &result); err != nil {
+		return RequirementDetails{}, err
+	}
+	return result, nil
+}
+
+func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, criteria []CriterionDetails) error {
+	if version >= 3 {
+		if err := readEvidence(ctx, conn, criteria); err != nil {
+			return err
+		}
+	}
+	if version >= 4 {
+		return readManualEvidence(ctx, conn, criteria)
+	}
+	return nil
+}
+
+func readRequirement(ctx context.Context, conn *sql.Conn, id string) (RequirementDetails, error) {
+	var result RequirementDetails
+	err := conn.QueryRowContext(ctx, `
+		SELECT id, coalesce(external_id, 'local:' || id), title, body, source, line
+		FROM requirement WHERE external_id = ? OR (external_id IS NULL AND 'local:' || id = ?)`, id, id).
+		Scan(&result.rowID, &result.ID, &result.Title, &result.Body, &result.Source, &result.Line)
+	if errors.Is(err, sql.ErrNoRows) {
+		return RequirementDetails{}, fmt.Errorf("unknown requirement %q", id)
+	}
+	if err != nil {
+		return RequirementDetails{}, err
+	}
+	rows, err := conn.QueryContext(ctx, `
+		SELECT id, coalesce(external_id, ''), title, body, line
+		FROM criterion WHERE requirement_id = ? ORDER BY line, id`, result.rowID)
+	if err != nil {
+		return RequirementDetails{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var criterion CriterionDetails
+		if err := rows.Scan(&criterion.rowID, &criterion.ID, &criterion.Title, &criterion.Body, &criterion.Line); err != nil {
+			return RequirementDetails{}, err
+		}
+		criterion.ID = externalOrLocalID(criterion.ID, criterion.rowID)
+		result.Criteria = append(result.Criteria, criterion)
+	}
+	return result, rows.Err()
+}
+
+func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails) error {
+	for i := range criteria {
+		rows, err := conn.QueryContext(ctx, `
+			SELECT id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms FROM verification_evidence
+			WHERE criterion_id = ? ORDER BY id DESC`, criteria[i].rowID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var evidence HistoricalEvidence
+			if err := rows.Scan(&evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
+				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS); err != nil {
+				rows.Close()
+				return err
+			}
+			criteria[i].Evidence = append(criteria[i].Evidence, evidence)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

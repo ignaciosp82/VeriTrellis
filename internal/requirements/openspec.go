@@ -1,0 +1,80 @@
+package requirements
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+type Item struct {
+	Key, ExternalID, Title, Body string
+	Line                         int
+}
+
+type Requirement struct {
+	Item
+	Source   string
+	Format   string
+	Criteria []Item
+}
+
+var identifiedHeading = regexp.MustCompile(`^([A-Z][A-Z0-9]*(?:-[0-9]+)+)[[:space:]]+(.+)$`)
+
+func DiscoverOpenSpec(root string) ([]Requirement, error) {
+	dir := filepath.Join(root, "openspec", "specs")
+	var found []Requirement
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, os.ErrNotExist) && path == dir {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if entry.Name() != "spec.md" || !entry.Type().IsRegular() {
+			return nil
+		}
+		source, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		items, err := readSpec(path, filepath.ToSlash(source))
+		if err != nil {
+			return err
+		}
+		found = append(found, items...)
+		return nil
+	})
+	return found, err
+}
+
+func readSpec(path, source string) ([]Requirement, error) {
+	doc := markdownDocument{source: source, format: FormatOpenSpec}
+	var inRequirements bool
+	err := walkMarkdown(path, source, func(line int, text, raw string) {
+		if strings.HasPrefix(text, "## ") || strings.HasPrefix(text, "# ") {
+			doc.endRequirement()
+			inRequirements = text == "## Requirements"
+			return
+		} else if title, ok := strings.CutPrefix(text, "### Requirement:"); inRequirements && ok {
+			doc.startRequirement(makeItem(title, line))
+			return
+		} else if title, ok := strings.CutPrefix(text, "#### Scenario:"); doc.requirement != nil && ok {
+			doc.startCriterion(makeItem(title, line))
+			return
+		}
+		doc.addBody(raw)
+	})
+	doc.flush()
+	return doc.found, err
+}
+
+func makeItem(title string, line int) Item {
+	title = strings.TrimSpace(title)
+	if match := identifiedHeading.FindStringSubmatch(title); match != nil {
+		return Item{Key: "id:" + match[1], ExternalID: match[1], Title: match[2], Line: line}
+	}
+	return Item{Key: "title:" + title, Title: title, Line: line}
+}

@@ -1,0 +1,172 @@
+package project
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"path/filepath"
+
+	"veritrellis/internal/requirements"
+)
+
+type ImportEntry struct {
+	Requirement requirements.Requirement
+	Action      string
+	Conflict    string
+}
+
+// ImportRequirements reports the plan before applying it in the same transaction.
+func ImportRequirements(ctx context.Context, root string, apply bool, report func([]ImportEntry) error) error {
+	cfg, exists, err := loadConfiguration(filepath.Join(root, ConfigFile), filepath.Base(root))
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return errors.New("initialize the project with vt init first")
+	}
+	items, err := scanRequirements(root, cfg.Paths.Specifications)
+	if err != nil {
+		return err
+	}
+	db, err := openDatabase(root, cfg.Storage.Database, false)
+	if err != nil {
+		return fmt.Errorf("open project database: %w", err)
+	}
+	defer db.Close()
+	return databaseTransaction(ctx, db, apply, func(conn *sql.Conn) error {
+		version, err := databaseVersion(ctx, conn, false)
+		if err != nil {
+			return err
+		}
+		plan, err := buildPlan(ctx, conn, items, version)
+		if err != nil {
+			return err
+		}
+		if err := report(plan); err != nil || !apply {
+			return err
+		}
+		for _, entry := range plan {
+			if entry.Conflict != "" {
+				return errors.New("resolve the import conflicts before applying")
+			}
+		}
+		if version < schemaVersion {
+			if err := migrate(ctx, conn, cfg.Project.Name); err != nil {
+				return err
+			}
+		}
+		for _, entry := range plan {
+			if entry.Action != "unchanged" {
+				if err := upsertRequirement(ctx, conn, entry.Requirement); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func buildPlan(ctx context.Context, conn *sql.Conn, items []requirements.Requirement, version int) ([]ImportEntry, error) {
+	type identity struct{ source, key string }
+	seenKeys := make(map[identity]bool)
+	seenIDs := make(map[string]string)
+	plan := make([]ImportEntry, 0, len(items))
+	for _, item := range items {
+		entry := ImportEntry{Requirement: item, Action: "add"}
+		key := identity{item.Source, item.Key}
+		switch {
+		case item.Title == "":
+			entry.Conflict = "requirement heading is empty"
+		case seenKeys[key]:
+			entry.Conflict = "duplicate requirement in the same document"
+		case item.ExternalID != "" && seenIDs[item.ExternalID] != "":
+			entry.Conflict = "requirement ID already used by " + seenIDs[item.ExternalID]
+		}
+		seenKeys[key] = true
+		if item.ExternalID != "" {
+			seenIDs[item.ExternalID] = item.Source
+		}
+		seenCriteria := make(map[string]bool)
+		for _, criterion := range item.Criteria {
+			if criterion.Title == "" || seenCriteria[criterion.Key] {
+				entry.Conflict = "empty or duplicate scenario heading"
+				break
+			}
+			seenCriteria[criterion.Key] = true
+		}
+		if entry.Conflict == "" && version >= 2 {
+			if err := compareExisting(ctx, conn, &entry); err != nil {
+				return nil, err
+			}
+		}
+		if entry.Conflict != "" {
+			entry.Action = "conflict"
+		}
+		plan = append(plan, entry)
+	}
+	return plan, nil
+}
+
+func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry) error {
+	item := entry.Requirement
+	var source string
+	var rowID int64
+	var stored requirements.Item
+	err := conn.QueryRowContext(ctx, `
+		SELECT id, source, source_key, coalesce(external_id, ''), title, body, line
+		FROM requirement WHERE (source = ? AND source_key = ?) OR external_id = nullif(?, '')`,
+		item.Source, item.Key, item.ExternalID).
+		Scan(&rowID, &source, &stored.Key, &stored.ExternalID, &stored.Title, &stored.Body, &stored.Line)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if source != item.Source {
+		entry.Conflict = "requirement ID already stored from " + source
+		return nil
+	}
+	entry.Action = "update"
+	if stored != item.Item {
+		return nil
+	}
+	for _, criterion := range item.Criteria {
+		var existing requirements.Item
+		existing.Key = criterion.Key
+		err := conn.QueryRowContext(ctx, `
+			SELECT coalesce(external_id, ''), title, body, line FROM criterion
+			WHERE requirement_id = ? AND source_key = ?`, rowID, criterion.Key).
+			Scan(&existing.ExternalID, &existing.Title, &existing.Body, &existing.Line)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && existing != criterion {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+	entry.Action = "unchanged"
+	return nil
+}
+
+func upsertRequirement(ctx context.Context, conn *sql.Conn, item requirements.Requirement) error {
+	var rowID int64
+	if err := conn.QueryRowContext(ctx, `
+		INSERT INTO requirement (source, source_key, external_id, title, body, line)
+		VALUES (?, ?, nullif(?, ''), ?, ?, ?)
+		ON CONFLICT (source, source_key) DO UPDATE SET title=excluded.title, body=excluded.body, line=excluded.line
+		RETURNING id`, item.Source, item.Key, item.ExternalID, item.Title, item.Body, item.Line).Scan(&rowID); err != nil {
+		return err
+	}
+	for _, c := range item.Criteria {
+		if _, err := conn.ExecContext(ctx, `
+			INSERT INTO criterion (requirement_id, source_key, external_id, title, body, line)
+			VALUES (?, ?, nullif(?, ''), ?, ?, ?)
+			ON CONFLICT (requirement_id, source_key) DO UPDATE SET title=excluded.title, body=excluded.body, line=excluded.line`,
+			rowID, c.Key, c.ExternalID, c.Title, c.Body, c.Line); err != nil {
+			return err
+		}
+	}
+	return nil
+}

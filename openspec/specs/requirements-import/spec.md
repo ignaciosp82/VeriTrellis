@@ -1,0 +1,195 @@
+# Requirements Import
+
+## Purpose
+
+Discover and import project requirements from local artifacts (CA-002, CA-012).
+
+## Requirements
+
+### Requirement: IMP-001 Recognize supported sources
+
+The scanner SHALL identify supported source formats and report importable requirements.
+
+#### Scenario: IMP-001-01 Recognize each supported format
+
+- **GIVEN** a representative artifact for each of Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec, SpecTorque output, generic Markdown, and VeriTrellis structured input
+- **WHEN** the user runs `vt scan` against each fixture
+- **THEN** the corresponding format and importable requirements are reported
+
+#### Scenario: IMP-001-02 Resolve ambiguous detection
+
+- **GIVEN** a Markdown artifact matching more than one importer
+- **WHEN** the user scans and then explicitly selects an importer
+- **THEN** the scan reports ambiguity and the import preview uses the selected importer
+
+#### Scenario: IMP-001-03 Fall back to generic Markdown
+
+- **GIVEN** a Markdown artifact in an unsupported provider format
+- **WHEN** the user explicitly selects generic Markdown
+- **THEN** the preview lists the requirements it can identify using the generic format
+
+### Requirement: IMP-002 Preserve source data
+
+The importer SHALL preserve source references, external identifiers, and acceptance criteria when present, without modifying source artifacts.
+
+#### Scenario: IMP-002-01 Import an OpenSpec scenario
+
+- **GIVEN** an OpenSpec capability with an identified requirement and scenario
+- **WHEN** the user confirms the import
+- **THEN** the requirement and imported criterion retain their identifiers and source references, and the original file is byte-for-byte unchanged
+
+#### Scenario: IMP-002-02 Ignore marked examples
+
+- **GIVEN** a Markdown file containing an example between `<!-- veritrellis:ignore -->` and `<!-- veritrellis:resume -->` followed by a real requirement
+- **WHEN** the user imports the file
+- **THEN** the real requirement is imported and the marked example is excluded
+
+### Requirement: IMP-003 Review imports before writing
+
+The importer SHALL present proposed additions, updates, and identifier conflicts before applying changes.
+
+#### Scenario: IMP-003-01 Cancel an import
+
+- **GIVEN** a preview containing proposed additions
+- **WHEN** the user declines confirmation
+- **THEN** no proposed requirement is stored
+
+#### Scenario: IMP-003-02 Reimport an unchanged source
+
+- **GIVEN** an artifact already imported successfully
+- **WHEN** the user repeats the confirmed import
+- **THEN** existing identities are preserved and no duplicate is created
+
+#### Scenario: IMP-003-03 Report conflicting identifiers
+
+- **GIVEN** two sources claiming the same external ID for different requirements
+- **WHEN** the user previews the import
+- **THEN** the conflict is visible before any write and the existing record has not been overwritten
+
+### Requirement: IMP-004 Operate without source tools
+
+The scanner and importer SHALL work on local artifacts without running or installing the tools that produced them.
+
+#### Scenario: IMP-004-01 Import offline
+
+- **GIVEN** a supported local artifact and an environment with neither network access nor the source tool installed
+- **WHEN** the user scans and imports the artifact
+- **THEN** both operations complete using local files
+
+### Requirement: IMP-005 Discover current OpenSpec capabilities
+
+VeriTrellis SHALL discover current OpenSpec capability documents under `openspec/specs/`.
+
+#### Scenario: IMP-005-01 Scan current capability specs
+
+- **GIVEN** a capability spec under `openspec/specs/` and a proposal under `openspec/changes/`
+- **WHEN** the user runs `vt scan`
+- **THEN** the CLI lists the current capability's importable requirements and scenarios as OpenSpec and excludes the proposal
+
+### Requirement: IMP-006 Apply a reviewed OpenSpec import
+
+`vt requirements import` SHALL preview the OpenSpec import plan and require `--apply` to persist it.
+
+#### Scenario: IMP-006-01 Apply an explicit import
+
+- **GIVEN** an initialized project with an importable OpenSpec requirement and scenario
+- **WHEN** the user runs `vt requirements import` followed by `vt requirements import --apply`
+- **THEN** the first command reports the plan without storing the requirement, and the second reports the plan and stores the requirement and criterion
+
+### Requirement: IMP-007 Import identified requirements from generic Markdown
+
+VeriTrellis SHALL discover configured Markdown sources and import identified requirement headings and acceptance criteria with their original IDs and source locations.
+
+#### Scenario: IMP-007-01 Import a configured Markdown document
+
+- **GIVEN** a project-relative Markdown pattern matching a document with a requirement heading and an identified criterion
+- **WHEN** the user scans and applies the import
+- **THEN** the CLI identifies the Markdown source and stores the original requirement and criterion IDs and source locations
+
+#### Scenario: IMP-007-02 Keep OpenSpec interpretation on overlapping paths
+
+- **GIVEN** a configured Markdown pattern matching a current OpenSpec capability
+- **WHEN** the user runs `vt scan`
+- **THEN** the capability is interpreted as OpenSpec and each requirement is reported once
+
+### Requirement: IMP-008 Import versioned VeriTrellis YAML
+
+VeriTrellis SHALL discover configured native YAML documents and import requirements and criteria from a supported schema version.
+
+#### Scenario: IMP-008-01 Import a native requirement and criterion
+
+- **GIVEN** a configured `.vt.yaml` or `.vt.yml` file with format `veritrellis`, schema version 1, and an identified requirement and criterion
+- **WHEN** the user scans and applies the import
+- **THEN** the CLI identifies the native format and stores the original IDs, titles, descriptions, and source locations
+
+#### Scenario: IMP-008-02 Reject an unsupported schema version
+
+- **GIVEN** a configured native YAML file with an unsupported schema version
+- **WHEN** the user attempts to import requirements
+- **THEN** the CLI reports the file and version and stores no changes from that import
+
+### Requirement: IMP-009 Import Spec Kit feature specifications
+
+VeriTrellis SHALL discover configured Spec Kit specifications and retain functional requirements, story acceptance scenarios and feature success criteria.
+
+#### Scenario: IMP-009-01 Import two Spec Kit features
+
+- **GIVEN** two configured Spec Kit feature documents that reuse a functional requirement ID and include story acceptance scenarios
+- **WHEN** the operator scans and applies the import
+- **THEN** both features are recognized as Spec Kit, their functional requirements keep distinct source-qualified references, and each scenario remains associated with its original story
+
+### Requirement: IMP-010 Import Spec Kitty mission specifications
+
+VeriTrellis SHALL recognize configured Spec Kitty mission specs and retain the source identifiers and locations of their requirements and scenarios.
+
+#### Scenario: IMP-010-01 Import numbered and legacy Spec Kitty missions
+
+- **GIVEN** configured Spec Kitty mission specs using numbered tables and legacy story layouts
+- **WHEN** the operator scans and applies the import
+- **THEN** the CLI identifies both as Spec Kitty, preserves their requirements and scenarios, and distinguishes repeated requirement IDs by source
+
+### Requirement: IMP-011 Import Kiro feature and bugfix specifications
+
+VeriTrellis SHALL recognize configured Kiro feature and bugfix specs and preserve their verifiable criteria and source locations.
+
+#### Scenario: IMP-011-01 Import feature and bugfix criteria
+
+- **GIVEN** configured Kiro feature requirements and a bugfix document describing current, expected and unchanged behavior
+- **WHEN** the operator scans and applies the import
+- **THEN** the CLI identifies both sources as Kiro, preserves feature and bugfix criteria with their source references, and excludes the defective behavior from conformity
+
+### Requirement: IMP-012 Import BMAD requirements and story criteria
+
+VeriTrellis SHALL discover configured BMAD planning and story documents and retain identified requirements, story acceptance criteria, and source references.
+
+#### Scenario: IMP-012-01 Import a BMAD planning document and story
+
+- **GIVEN** configured BMAD planning documents and stories with identified requirements and acceptance criteria
+- **WHEN** the operator scans and applies the import
+- **THEN** the CLI identifies the sources as BMAD, keeps their requirements and criteria attached to the appropriate source, and preserves their source lines
+
+### Requirement: IMP-013 Import ZeeSpec dimension descriptions
+
+VeriTrellis SHALL discover configured ZeeSpec dimension files and recognized CLI exports, preserving authored descriptions, explicit criteria and original locations.
+
+#### Scenario: IMP-013-01 Import ZeeSpec source and export
+
+- **GIVEN** filled ZeeSpec dimensions, a scaffold placeholder and a combined export repeating one dimension
+- **WHEN** the operator scans and applies the import
+- **THEN** the CLI preserves authored dimensions and explicit criteria, keeps each repeated dimension once, and excludes scaffold examples and generated agent instructions
+
+### Requirement: IMP-014 Import SpecTorque generated specifications
+
+VeriTrellis SHALL discover configured SpecTorque generated specifications and embedded copies in content-bearing CLI exports.
+
+#### Scenario: IMP-014-01 Import a generated specification
+
+- **GIVEN** a SpecTorque CLI export carrying a generated specification with identified requirements and acceptance criteria
+- **WHEN** the operator scans and applies the import
+- **THEN** the CLI records source-qualified identifiers and original locations, omits non-spec artifacts, and does not duplicate an identical configured Markdown source
+
+#### Scenario: IMP-014-02 Reject analysis without specification text
+
+- **GIVEN** a SpecTorque analysis report whose artifacts have no embedded specification content
+- **WHEN** the operator applies an import
+- **THEN** the CLI reports the missing content and leaves the existing requirements unchanged
