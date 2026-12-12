@@ -16,6 +16,9 @@ import (
 	"veritrellis/internal/requirements"
 )
 
+var releaseVersion = "dev"
+var releaseCommit = "unknown"
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Getwd, os.Stdout)
@@ -27,6 +30,10 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, getwd func() (string, error), out io.Writer) error {
+	if len(args) == 1 && args[0] == "--version" {
+		_, err := fmt.Fprintf(out, "vt %s (%s)\n", releaseVersion, releaseCommit)
+		return err
+	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
 		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve --project <path> | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt status [--format text|json] | vt report [--format markdown|json] [--base <revision>] | vt diff [--base <revision>] | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
 		return err

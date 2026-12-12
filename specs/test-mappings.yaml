@@ -6,6 +6,12 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: DST-001
+    criteria:
+      - id: DST-001-01
+        tests: [release-package]
+      - id: DST-001-02
+        tests: [release-package]
   - id: MCP-001
     criteria:
       - id: MCP-001-01

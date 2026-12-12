@@ -17,7 +17,27 @@ SQLite database.
   checks from explicit links, and reporting status, evidence, and regressions
   in Markdown or JSON.
 
-## Build from source
+## Install
+
+Download the archive for your operating system and CPU from
+[GitHub Releases](https://github.com/ignaciosp82/VeriTrellis/releases). Use
+the accompanying `SHA256SUMS.txt` to verify the archive before extracting
+`vt` or `vt.exe`. The archive contains one executable. Add its directory
+to `PATH` or use its absolute path in your MCP client.
+
+| Platform | x64 | ARM64 | Format |
+| --- | --- | --- | --- |
+| Windows | `windows_amd64` | `windows_arm64` | ZIP |
+| macOS | `darwin_amd64` (Intel) | `darwin_arm64` (Apple Silicon) | tar.gz |
+| Linux | `linux_amd64` | `linux_arm64` | tar.gz |
+
+Verify the archive with `Get-FileHash -Algorithm SHA256 <archive>` in
+PowerShell, `shasum -a 256 <archive>` on macOS, or
+`sha256sum <archive>` on Linux. Compare the output with the line for that
+filename in `SHA256SUMS.txt`. Run `vt --version` after extraction to see the
+release and source commit.
+
+### Build from source
 
 Use the Go version declared in [`go.mod`](go.mod). From the repository root:
 

@@ -5,6 +5,11 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[profiles.release-package]
+selector = "release-package"
+command = ["python", "scripts/release.py", "self-test"]
+timeout_seconds = 180
+
 [profiles.import-scenario]
 selector = "veritrellis/cmd/vt::TestImportOpenSpecProject"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestImportOpenSpecProject$", "./cmd/vt"]
