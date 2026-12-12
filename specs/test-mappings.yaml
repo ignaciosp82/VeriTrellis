@@ -6,6 +6,10 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: CI-001
+    criteria:
+      - id: CI-001-01
+        tests: [ci-check-selection]
   - id: DST-001
     criteria:
       - id: DST-001-01

@@ -11,6 +11,12 @@ Acceptance behavior lives in `openspec/specs/`. MCP integration follows 0.1.0.
 
 ## Verify each change with VeriTrellis
 
+GitHub Actions runs `python scripts/self_verify.py --report <path>` on Linux.
+The command requires Go, Git, Python 3.11 or later, and pytest. It creates a
+temporary Git snapshot, uses `vt` to approve and execute checks with configured
+profiles, and verifies that the final report contains current passing evidence.
+CI retains the report and the list of exclusions as workflow artifacts.
+
 After implementing an OpenSpec change, build the current `vt` binary and
 exercise the affected behavior in an isolated copy of the project inputs.
 For changes that touch requirement discovery or storage, initialize the

@@ -5,6 +5,11 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[profiles.ci-check-selection]
+selector = "ci-check-selection"
+command = ["python", "scripts/self_verify.py", "--test-selection"]
+timeout_seconds = 30
+
 [profiles.release-package]
 selector = "release-package"
 command = ["python", "scripts/release.py", "self-test"]
