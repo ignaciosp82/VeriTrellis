@@ -169,6 +169,7 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	format := flags.String("format", "text", "preview format: text or json")
 	approval := flags.String("approve", "", "approve the plan with the digest shown by --dry-run")
 	changed := flags.Bool("changed", false, "select checks from explicitly linked changed files")
+	all := flags.Bool("all", false, "select all configured automated checks")
 	base := flags.String("base", "", "base revision for --changed")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -178,6 +179,12 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	}
 	if *format != "text" && (*format != "json" || !*dryRun) {
 		return errors.New("use --dry-run --format text|json for a verification preview")
+	}
+	if *all {
+		if *changed || *base != "" || *requirement != "" || *criterion != "" || *profile != "" {
+			return errors.New("--all cannot be combined with --changed, --base, --requirement, --criterion or --profile")
+		}
+		return verifyAll(ctx, root, *approval, *dryRun, *format, out)
 	}
 	if *changed {
 		if *requirement != "" || *criterion != "" || *profile != "" {
