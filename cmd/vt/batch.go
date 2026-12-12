@@ -11,14 +11,40 @@ import (
 )
 
 func verifyAll(ctx context.Context, root, approval string, dryRun bool, format string, out io.Writer) error {
-	if !dryRun {
-		return errors.New("use vt verify --all --dry-run to preview the batch")
-	}
 	batch, err := project.PrepareAllVerification(ctx, root)
 	if err != nil {
 		return err
 	}
-	return printBatchPreview(out, batch, format)
+	if dryRun {
+		if err := printBatchPreview(out, batch, format); err != nil {
+			return err
+		}
+		if len(batch.Blocked) != 0 {
+			return errors.New("BLOCKED: a configured check cannot be prepared")
+		}
+		return nil
+	}
+	if digest := batch.Approval(); digest == "" || approval != digest {
+		return errors.New("BLOCKED: approval does not match the full batch; run with --dry-run first")
+	}
+	failed := 0
+	for _, plan := range batch.Plans {
+		result, err := project.ExecuteVerification(ctx, plan, plan.Approval)
+		if err != nil {
+			return fmt.Errorf("%s / %s [%s]: %w", plan.Requirement, plan.Criterion, plan.Profile, err)
+		}
+		if _, err := fmt.Fprintf(out, "Result: %s %s / %s [%s], evidence %d\n",
+			result.Outcome, plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
+			return err
+		}
+		if result.Outcome != "PASSED" {
+			failed++
+		}
+	}
+	if failed != 0 {
+		return fmt.Errorf("%d of %d configured checks did not pass", failed, len(batch.Plans))
+	}
+	return nil
 }
 
 func printBatchPreview(out io.Writer, batch project.VerificationBatch, format string) error {
