@@ -17,6 +17,12 @@ temporary Git snapshot, uses `vt` to approve and execute checks with configured
 profiles, and verifies that the final report contains current passing evidence.
 CI retains the report and the list of exclusions as workflow artifacts.
 
+The separate Docker job runs `EXE-006-01` with
+`python scripts/self_verify.py --docker --report <path>`. The helper loads
+the digest-pinned image if needed and configures the profile with
+its local image ID. The approved `vt` plan runs without network access or
+host mounts. CI retains the JSON report and requires current passing evidence.
+
 After implementing an OpenSpec change, build the current `vt` binary and
 exercise the affected behavior in an isolated copy of the project inputs.
 For changes that touch requirement discovery or storage, initialize the

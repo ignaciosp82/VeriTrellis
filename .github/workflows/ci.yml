@@ -47,3 +47,24 @@ jobs:
         with:
           name: vt-self-verification
           path: ${{ runner.temp }}/self-verification*.json
+
+  docker-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the Docker isolation boundary with vt
+        run: python scripts/self_verify.py --docker --report "$RUNNER_TEMP/docker-isolation.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vt-docker-isolation
+          path: ${{ runner.temp }}/docker-isolation.json
