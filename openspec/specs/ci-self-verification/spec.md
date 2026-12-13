@@ -35,3 +35,13 @@ CI SHALL use the public full-batch command to verify the configured checks and v
 - **GIVEN** the self-verification Git snapshot
 - **WHEN** CI previews and approves the full batch
 - **THEN** each selected check has current passing evidence in the resulting report
+
+### Requirement: CI-004 Summarize verification in GitHub Actions
+
+CI SHALL present batch outcomes and exclusions in the job summary and retain HTML and JSON reports when verification evidence is available.
+
+#### Scenario: CI-004-01 Summarize evidence and incomplete verification
+
+- **GIVEN** a selected batch and its current evidence
+- **WHEN** self-verification completes
+- **THEN** the summary distinguishes passing, nonpassing, excluded and missing results, and CI fails when selected evidence is missing or nonpassing

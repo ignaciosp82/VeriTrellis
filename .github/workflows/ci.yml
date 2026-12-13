@@ -46,7 +46,9 @@ jobs:
         if: always()
         with:
           name: vt-self-verification
-          path: ${{ runner.temp }}/self-verification*.json
+          path: |
+            ${{ runner.temp }}/self-verification*.json
+            ${{ runner.temp }}/self-verification.html
 
   docker-isolation:
     runs-on: ubuntu-latest
@@ -67,4 +69,6 @@ jobs:
         if: always()
         with:
           name: vt-docker-isolation
-          path: ${{ runner.temp }}/docker-isolation.json
+          path: |
+            ${{ runner.temp }}/docker-isolation*.json
+            ${{ runner.temp }}/docker-isolation.html
