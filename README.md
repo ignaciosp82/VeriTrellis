@@ -106,6 +106,7 @@ Codex and OpenCode can also use the read-only MCP server over stdio. See
 - [Security and execution](docs/security.md) describe the approval and
   isolation model.
 - [Roadmap](ROADMAP.md) covers the product design and planned work.
+- [JavaScript CI example](examples/downstream-js/) shows how to verify scenarios in another repository using a pinned release and GitHub Actions.
 
 Run `go test ./...` and `go vet ./...` before submitting a change. Use
 [OpenSpec changes](openspec/changes/) for changes to supported behavior and
