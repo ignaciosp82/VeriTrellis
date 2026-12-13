@@ -15,7 +15,9 @@ GitHub Actions runs `python scripts/self_verify.py --report <path>` on Linux.
 The command requires Go, Git, Python 3.11 or later, and pytest. It creates a
 temporary Git snapshot, uses `vt verify --all` to approve and execute checks with configured
 profiles, and verifies that the final report contains current passing evidence.
-CI retains the report and the list of exclusions as workflow artifacts.
+Each verification job publishes selected outcomes and exclusions in the
+GitHub Actions summary and retains JSON, standalone HTML and exclusions
+as artifacts. Missing or nonpassing current evidence keeps the job failed.
 
 The separate Docker job runs `EXE-006-01` with
 `python scripts/self_verify.py --docker --report <path>`. The helper loads

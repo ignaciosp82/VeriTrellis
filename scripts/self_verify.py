@@ -51,6 +51,40 @@ def approved_checks(preview):
     return checks
 
 
+def current_results(report):
+    return {
+        (item["id"], criterion["id"], evidence["profile"]): evidence["result"]
+        for item in report["requirements"]
+        for criterion in item["criteria"]
+        for check in criterion["checks"]
+        for evidence in check["evidence"]
+    }
+
+
+def summarize(preview, results, passed):
+    checks = [
+        (check["requirement"], check["criterion"], check["profile"])
+        for check in preview.get("checks", [])
+    ]
+    outcomes = [results.get(check) for check in checks]
+    exclusions = [check["reason"] for check in preview.get("excluded", [])]
+    missing = outcomes.count(None)
+    passing = outcomes.count("PASSED")
+    return (
+        f"### VeriTrellis verification · {'Passed' if passed else 'Failed'}\n\n"
+        "| Check outcome | Count |\n| --- | ---: |\n"
+        f"| Selected | {len(checks)} |\n"
+        f"| Passed with current evidence | {passing} |\n"
+        f"| Nonpassing current evidence | {len(checks) - missing - passing} |\n"
+        f"| Missing current evidence | {missing} |\n"
+        f"| Blocked during preview | {len(preview.get('blocked', []))} |\n"
+        f"| Excluded: manual review | {exclusions.count('manual review')} |\n"
+        f"| Excluded: no mapped tests | {exclusions.count('no mapped tests')} |\n"
+        f"| Excluded: no configured profile | {exclusions.count('no configured profile')} |\n\n"
+        "See the job log and available report artifacts for details.\n"
+    )
+
+
 class SelectionTest(unittest.TestCase):
     def test_requires_an_approvable_batch(self):
         preview = {"checks": [{"requirement": "REQ-001", "criterion": "SC-001", "profile": "smoke"}],
@@ -61,8 +95,22 @@ class SelectionTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 approved_checks(invalid)
 
+    def test_summary_distinguishes_failure_from_missing_evidence(self):
+        preview = {"checks": [
+            {"requirement": "REQ-001", "criterion": criterion, "profile": "smoke"}
+            for criterion in ("pass", "fail", "missing")
+        ], "excluded": [{"reason": "manual review"}]}
+        results = {("REQ-001", "pass", "smoke"): "PASSED", ("REQ-001", "fail", "smoke"): "FAILED"}
+        summary = summarize(preview, results, False)
+        for expected in (
+            "· Failed", "| Selected | 3 |", "| Passed with current evidence | 1 |",
+            "| Nonpassing current evidence | 1 |", "| Missing current evidence | 1 |",
+            "| Excluded: manual review | 1 |",
+        ):
+            self.assertIn(expected, summary)
 
-def verify(source, output, docker=False):
+
+def verify(source, output, run_data, docker=False):
     with tempfile.TemporaryDirectory(prefix="vt-self-verify-") as directory:
         scratch = Path(directory)
         root = scratch / "project"
@@ -82,11 +130,13 @@ def verify(source, output, docker=False):
         def git(*args):
             subprocess.run(["git", *args], cwd=root, check=True)
 
-        def vt(*args):
-            result = subprocess.run(
+        def invoke_vt(*args):
+            return subprocess.run(
                 [str(binary), *args], cwd=root, text=True, capture_output=True,
                 env=dict(os.environ, VT_HOST_ONLY="should not enter the container") if docker else None,
             )
+        def vt(*args):
+            result = invoke_vt(*args)
             if result.returncode:
                 raise RuntimeError(f"vt {' '.join(args)} failed:\n{result.stdout}{result.stderr}")
             return result.stdout
@@ -103,9 +153,15 @@ def verify(source, output, docker=False):
 
         vt("init")
         vt("requirements", "import", "--apply")
-        preview = json.loads(vt("verify", "--all", "--dry-run", "--format", "json"))
+        preview_result = invoke_vt("verify", "--all", "--dry-run", "--format", "json")
+        if preview_result.stdout:
+            run_data["preview"] = json.loads(preview_result.stdout)
+        preview = run_data["preview"]
+        exclusions_path = output.with_name(output.stem + "-exclusions.json")
+        exclusions_path.write_text(json.dumps(preview.get("excluded", []), indent=2) + "\n", encoding="utf-8")
+        if preview_result.returncode:
+            raise RuntimeError(f"vt batch preview failed:\n{preview_result.stdout}{preview_result.stderr}")
         checks = approved_checks(preview)
-        exclusions = preview["excluded"]
         if docker and checks != [DOCKER_CHECK]:
             raise RuntimeError(f"unexpected Docker verification plan: {checks}")
 
@@ -118,20 +174,12 @@ def verify(source, output, docker=False):
         report_text = vt("report", "--format", "json")
         report = json.loads(report_text)
         output.write_text(report_text, encoding="utf-8")
-        current = {
-            (item["id"], criterion["id"], evidence["profile"])
-            for item in report["requirements"]
-            for criterion in item["criteria"]
-            for check in criterion["checks"]
-            for evidence in check["evidence"]
-            if evidence["result"] == "PASSED"
-        }
-        exclusions_path = output.with_name("self-verification-exclusions.json")
-        exclusions_path.write_text(json.dumps(exclusions, indent=2) + "\n", encoding="utf-8")
+        run_data["results"] = current_results(report)
+        output.with_suffix(".html").write_text(vt("report", "--format", "html"), encoding="utf-8")
         if execution_error is not None:
             raise execution_error
-        if missing := set(checks) - current:
-            raise RuntimeError(f"self-verification incomplete: {sorted(missing)}")
+        if incomplete := [check for check in checks if run_data["results"].get(check) != "PASSED"]:
+            raise RuntimeError(f"self-verification incomplete: {incomplete}")
         if docker:
             criterion = next(
                 criterion for item in report["requirements"] if item["id"] == DOCKER_CHECK[0]
@@ -151,6 +199,14 @@ if __name__ == "__main__":
     if args.test_selection:
         unittest.main(argv=[__file__])
     elif args.report:
-        verify(Path(__file__).resolve().parents[1], args.report.resolve(), args.docker)
+        run_data = {"preview": {}, "results": {}}
+        passed = False
+        try:
+            verify(Path(__file__).resolve().parents[1], args.report.resolve(), run_data, args.docker)
+            passed = True
+        finally:
+            if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with Path(summary_path).open("a", encoding="utf-8") as summary:
+                    summary.write(summarize(run_data["preview"], run_data["results"], passed))
     else:
         parser.error("--report is required")
