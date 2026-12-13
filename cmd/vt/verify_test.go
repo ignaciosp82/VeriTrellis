@@ -157,6 +157,13 @@ timeout_seconds = 10
 		!strings.Contains(out, "Historical manual review 2: FAILED by Reviewer at commit "+revision) {
 		t.Fatalf("expected both manual reviews in history:\n%s", out)
 	}
+	html := ok("report", "--format", "html")
+	if !strings.Contains(html, "<caption>Manual reviews</caption>") ||
+		!strings.Contains(html, "<td>Current</td><td>FAILED</td>") ||
+		!strings.Contains(html, "<td>Historical</td><td>PASSED</td>") ||
+		!strings.Contains(html, "Inspected the observed result.") {
+		t.Fatal("HTML report is missing current or historical manual evidence")
+	}
 	write("veritrellis.toml", config("fail"))
 	git("add", "veritrellis.toml")
 	git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "Changed profile")

@@ -6,6 +6,10 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: RPT-002
+    criteria:
+      - id: RPT-002-01
+        tests: ["veritrellis/cmd/vt::TestChangedVerificationReportsRegression"]
   - id: IMP-015
     criteria:
       - id: IMP-015-01

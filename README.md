@@ -15,7 +15,7 @@ SQLite database.
   command. Record manual reviews for criteria that need human assessment.
 - **Assess changes and report results** by comparing Git revisions, selecting
   checks from explicit links, and reporting status, evidence, and regressions
-  in Markdown or JSON.
+  in Markdown, JSON, or standalone HTML.
 
 ## Install
 

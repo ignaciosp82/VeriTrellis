@@ -214,6 +214,12 @@ plan changes from passing on the base to failing on the current revision.
 
 ## Verification reports
 
+`vt report --format html > ../report.html` exports a standalone browser report
+using the same data and `--base` comparison option as Markdown and JSON.
+The document includes its own styles and can be opened offline or retained
+as a CI artifact. Redirect output outside the working tree to preserve a
+clean Git revision for evidence and regression comparison.
+
 `vt report` writes Markdown by default. Use `--format json` for the
 equivalent structured data and `--base <revision>` to choose a comparison
 base. The report includes requirement and criterion states, mapped checks,
