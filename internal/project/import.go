@@ -25,7 +25,7 @@ func ImportRequirements(ctx context.Context, root string, apply bool, report fun
 	if !exists {
 		return errors.New("initialize the project with vt init first")
 	}
-	items, err := scanRequirements(root, cfg.Paths.Specifications)
+	items, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 	if err != nil {
 		return err
 	}

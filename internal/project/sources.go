@@ -17,13 +17,27 @@ func ScanRequirements(root string) ([]requirements.Requirement, error) {
 	if err != nil {
 		return nil, err
 	}
-	return scanRequirements(root, cfg.Paths.Specifications)
+	return scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 }
 
-func scanRequirements(root string, patterns []string) ([]requirements.Requirement, error) {
-	items, err := scanOpenSpec(root)
-	if err != nil || len(patterns) == 0 {
-		return items, err
+func scanRequirements(root string, patterns []string, importer string) ([]requirements.Requirement, error) {
+	var items []requirements.Requirement
+	var err error
+	automatic := importer == "" || importer == "auto"
+	if automatic || importer == "openspec" && len(patterns) == 0 {
+		items, err = scanOpenSpec(root)
+		if err != nil || len(patterns) == 0 {
+			return items, err
+		}
+	} else {
+		switch importer {
+		case "openspec", "markdown", "native", "spec-kit", "spec-kitty", "kiro", "bmad", "zeespec", "spectorque":
+		default:
+			return nil, fmt.Errorf("unknown paths.importer %q", importer)
+		}
+		if len(patterns) == 0 {
+			return nil, fmt.Errorf("paths.importer %q requires paths.specifications", importer)
+		}
 	}
 	globs := make([][]string, 0, len(patterns))
 	for _, pattern := range patterns {
@@ -72,8 +86,9 @@ func scanRequirements(root string, patterns []string) ([]requirements.Requiremen
 		lower := strings.ToLower(source)
 		native := strings.HasSuffix(lower, ".vt.yaml") || strings.HasSuffix(lower, ".vt.yml")
 		torqueExport := strings.HasSuffix(lower, ".spectorque.json")
-		if !entry.Type().IsRegular() || (!native && !torqueExport && !strings.HasSuffix(lower, ".md")) ||
-			strings.HasPrefix(source, "openspec/specs/") && entry.Name() == "spec.md" {
+		if !entry.Type().IsRegular() || automatic &&
+			((!native && !torqueExport && !strings.HasSuffix(lower, ".md")) ||
+				strings.HasPrefix(source, "openspec/specs/") && entry.Name() == "spec.md") {
 			return nil
 		}
 		for _, glob := range globs {
@@ -82,6 +97,14 @@ func scanRequirements(root string, patterns []string) ([]requirements.Requiremen
 			}
 			if err := checkLocation(file, false); err != nil {
 				return err
+			}
+			if !automatic {
+				found, err := readExplicitSource(file, source, importer)
+				if err != nil {
+					return err
+				}
+				items = append(items, found...)
+				break
 			}
 			read := requirements.ReadMarkdown
 			if native {

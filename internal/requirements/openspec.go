@@ -40,7 +40,7 @@ func DiscoverOpenSpec(root string) ([]Requirement, error) {
 		if err != nil {
 			return err
 		}
-		items, err := readSpec(path, filepath.ToSlash(source))
+		items, err := ReadOpenSpec(path, filepath.ToSlash(source))
 		if err != nil {
 			return err
 		}
@@ -50,7 +50,8 @@ func DiscoverOpenSpec(root string) ([]Requirement, error) {
 	return found, err
 }
 
-func readSpec(path, source string) ([]Requirement, error) {
+// ReadOpenSpec reads the Requirements section of an OpenSpec document.
+func ReadOpenSpec(path, source string) ([]Requirement, error) {
 	doc := markdownDocument{source: source, format: FormatOpenSpec}
 	var inRequirements bool
 	err := walkMarkdown(path, source, func(line int, text, raw string) {

@@ -24,12 +24,31 @@ the review with `vt evidence add-manual --requirement <id> --criterion <id>
 records the supplied author and binds the review to the current clean Git
 revision. Status uses the newest review applicable to that criterion.
 
+## Select an importer
+
+Set `importer` under `[paths]` to use one importer consistently for scanning,
+importing, and checking whether imported criteria still match their sources.
+
+```toml
+[paths]
+importer = "kiro"
+specifications = ["requirements-copy.md"]
+```
+
+Supported values are `auto`, `openspec`, `markdown`, `native`, `spec-kit`,
+`spec-kitty`, `kiro`, `bmad`, `zeespec`, and `spectorque`. Omitting
+`importer` uses automatic recognition. Explicit mode uses the configured
+paths and reports incompatible documents before applying an import.
+`openspec` also supports discovery under `openspec/specs/` when no paths
+are configured. Format-specific conventions, such as ZeeSpec dimension
+filenames, still apply.
+
 ## Generic Markdown
 
 Set `specifications` under `[paths]`, for example
 `specifications = ["ROADMAP.md", "docs/specs/**/*.md"]`. Paths and globs
-are relative to the project. OpenSpec capability files retain their OpenSpec
-interpretation even if a generic glob also matches them.
+are relative to the project. In automatic mode, OpenSpec capability files
+retain their OpenSpec interpretation even if a generic glob also matches them.
 
 Use titled headings such as `## REQ-001: Save preferences` for requirements.
 Standalone `CA-xxx` headings are also importable. Use identified bullets

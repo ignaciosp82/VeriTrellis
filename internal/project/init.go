@@ -27,6 +27,7 @@ type configuration struct {
 	Paths struct {
 		Mappings       []string `toml:"mappings,omitempty"`
 		Specifications []string `toml:"specifications,omitempty"`
+		Importer       string   `toml:"importer,omitempty"`
 	} `toml:"paths,omitempty"`
 	Security struct {
 		ExecutionMode string `toml:"execution_mode,omitempty"`

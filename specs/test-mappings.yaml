@@ -6,6 +6,14 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: IMP-015
+    criteria:
+      - id: IMP-015-01
+        tests: ["veritrellis/cmd/vt::TestExplicitImporter"]
+      - id: IMP-015-02
+        tests: ["veritrellis/cmd/vt::TestExplicitImporter"]
+      - id: IMP-015-03
+        tests: ["veritrellis/cmd/vt::TestExplicitImporter"]
   - id: EXE-007
     criteria:
       - id: EXE-007-01

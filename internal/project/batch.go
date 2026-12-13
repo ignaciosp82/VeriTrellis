@@ -55,7 +55,7 @@ func PrepareAllVerification(ctx context.Context, root string) (VerificationBatch
 	if err != nil {
 		return VerificationBatch{}, err
 	}
-	sources, err := scanRequirements(root, cfg.Paths.Specifications)
+	sources, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 	if err != nil {
 		return VerificationBatch{}, err
 	}

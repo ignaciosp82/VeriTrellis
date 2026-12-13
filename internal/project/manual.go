@@ -71,7 +71,7 @@ func AddManualEvidence(ctx context.Context, root string, review ManualReview) (M
 		if len(criterion.ManualSources) == 0 {
 			return fmt.Errorf("criterion %q is not configured for manual review", criterion.ID)
 		}
-		items, err := scanRequirements(root, cfg.Paths.Specifications)
+		items, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 		if err != nil {
 			return err
 		}
