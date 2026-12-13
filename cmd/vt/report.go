@@ -65,6 +65,9 @@ func writeMarkdownReport(out io.Writer, report project.VerificationReport) error
 	if report.Summary.LastEvidence != "" {
 		fmt.Fprintf(&doc, "- Latest evidence: %s\n", report.Summary.LastEvidence)
 	}
+	if report.Evolution != nil {
+		writeMarkdownEvolution(&doc, report.Evolution)
+	}
 	doc.WriteString("\n## Requirements and evidence\n")
 	for _, requirement := range report.Requirements {
 		fmt.Fprintf(&doc, "\n### %s %s\n\n%s · %s:%d\n", markdownText.Replace(requirement.ID),
@@ -162,7 +165,7 @@ func writeCriterionEvidence(doc *strings.Builder, criterion project.ReportCriter
 			if evidence.ExitCode != nil {
 				code = strconv.Itoa(*evidence.ExitCode)
 			}
-			fmt.Fprintf(doc, "| %d | %s | %s | %s | %s | %s | %s | %d | %s |\n", evidence.ID,
+			fmt.Fprintf(doc, "| <a id=\"%s\"></a>%d | %s | %s | %s | %s | %s | %s | %d | %s |\n", evidence.Anchor, evidence.ID,
 				evidenceContext(evidence.Current), evidence.Result, evidence.Revision, markdownText.Replace(evidence.Selector),
 				markdownText.Replace(evidence.Profile), evidence.RecordedAt, evidence.DurationMS, code)
 		}
@@ -170,10 +173,35 @@ func writeCriterionEvidence(doc *strings.Builder, criterion project.ReportCriter
 	if len(criterion.ManualHistory) > 0 {
 		doc.WriteString("\n| Review | Context | Result | Revision | Author | Recorded | Description |\n|---|---|---|---|---|---|---|\n")
 		for _, review := range criterion.ManualHistory {
-			fmt.Fprintf(doc, "| %d | %s | %s | %s | %s | %s | %s |\n", review.ID, evidenceContext(review.Current),
+			fmt.Fprintf(doc, "| <a id=\"%s\"></a>%d | %s | %s | %s | %s | %s | %s |\n", review.Anchor, review.ID, evidenceContext(review.Current),
 				review.Result, review.Revision, markdownText.Replace(review.Author), review.Recorded, markdownText.Replace(review.Description))
 		}
 	}
+}
+
+func writeMarkdownEvolution(doc *strings.Builder, evolution *project.ReportEvolution) {
+	fmt.Fprintf(doc, "\n## Verification evolution\n\nBase: %s · Head: %s\n\n", evolution.Base, evolution.Head)
+	if len(evolution.Requirements) == 0 {
+		doc.WriteString("No outcome changes or evidence gaps.\n")
+		return
+	}
+	fmt.Fprintln(doc, reportCounts(evolution.Counts))
+	for _, requirement := range evolution.Requirements {
+		fmt.Fprintf(doc, "\n### %s %s\n\n", markdownText.Replace(requirement.ID), markdownText.Replace(requirement.Title))
+		doc.WriteString("| Criterion | Kind | Check | Profile | Change | Base evidence | Head evidence | Reason |\n|---|---|---|---|---|---|---|---|\n")
+		for _, change := range requirement.Changes {
+			fmt.Fprintf(doc, "| %s | %s | %s | %s | %s | %s | %s | %s |\n",
+				markdownText.Replace(change.Criterion), change.Kind, markdownText.Replace(change.Selector), markdownText.Replace(change.Profile),
+				change.State, markdownEvolutionLink(change.Base), markdownEvolutionLink(change.Head), markdownText.Replace(change.Reason))
+		}
+	}
+}
+
+func markdownEvolutionLink(evidence *project.EvolutionEvidenceRef) string {
+	if evidence == nil {
+		return "—"
+	}
+	return fmt.Sprintf("[%s #%d](%s)", evidence.Result, evidence.ID, evidence.Fragment)
 }
 
 func evidenceContext(current bool) string {

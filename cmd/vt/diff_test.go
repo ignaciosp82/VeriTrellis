@@ -70,9 +70,9 @@ func TestChangedVerificationReportsRegression(t *testing.T) {
 		t.Fatalf("installation did not preserve the edited skill: %v", err)
 	}
 	write(sharedSkill, bundled)
-	write("openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n#### Scenario: SC-001 Changed\n\n#### Scenario: SC-002 Unrelated\n")
+	write("openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n#### Scenario: SC-001 Changed\n\n#### Scenario: SC-002 Unrelated\n\n#### Scenario: SC-003 Reviewed\n")
 	write("tasks.yaml", "tasks:\n  - id: TASK-001\n    title: Update behavior\n    files: [behavior.txt]\n  - id: TASK-002\n    title: Maintain interface <script>alert(1)</script>\n    source: work/tasks.md\n    files: [other.txt]\n")
-	write("mapping.yaml", "requirements:\n  - id: REQ-001\n    tasks: [TASK-002]\n    criteria:\n      - id: SC-001\n        tests: [changed]\n        tasks: [TASK-001, TASK-001]\n      - id: SC-002\n        tests: [unchanged]\n")
+	write("mapping.yaml", "requirements:\n  - id: REQ-001\n    tasks: [TASK-002]\n    criteria:\n      - id: SC-001\n        tests: [changed]\n        tasks: [TASK-001, TASK-001]\n      - id: SC-002\n        tests: [unchanged]\n      - id: SC-003\n        manual: true\n")
 	write("work/tasks.md", "# Tasks\n")
 	write("veritrellis.toml", fmt.Sprintf(`
 [paths]
@@ -110,13 +110,13 @@ timeout_seconds = 10
 	var requirementDetails project.RequirementDetails
 	detailsJSON := ok("requirement", "--format", "json", "REQ-001")
 	if err := json.Unmarshal([]byte(detailsJSON), &requirementDetails); err != nil ||
-		len(requirementDetails.Criteria) != 2 || len(requirementDetails.Criteria[0].Tests) != 1 ||
+		len(requirementDetails.Criteria) != 3 || len(requirementDetails.Criteria[0].Tests) != 1 ||
 		requirementDetails.Criteria[0].Tests[0].Selector != "changed" {
 		t.Fatalf("missing criterion mapping: %v\n%s", err, detailsJSON)
 	}
 	var initialReport project.VerificationReport
 	initialJSON := ok("report", "--format", "json")
-	if err := json.Unmarshal([]byte(initialJSON), &initialReport); err != nil || initialReport.Comparison != nil ||
+	if err := json.Unmarshal([]byte(initialJSON), &initialReport); err != nil || initialReport.Comparison != nil || initialReport.Evolution != nil ||
 		!strings.Contains(initialReport.ComparisonIssue, "HEAD^") || len(initialReport.Requirements) != 1 {
 		t.Fatalf("report should explain the missing base and retain status: %v\n%s", err, initialJSON)
 	}
@@ -141,8 +141,14 @@ timeout_seconds = 10
 		return preview, structured.Approval
 	}
 	profile := []string{"verify", "--requirement", "REQ-001", "--criterion", "SC-001", "--profile", "changed"}
+	review := func(result string) {
+		t.Helper()
+		ok("evidence", "add-manual", "--requirement", "REQ-001", "--criterion", "SC-003", "--author", "Reviewer",
+			"--result", result, "--description", "Reviewed behavior")
+	}
 	_, baseApproval := approve(profile)
 	ok(append(profile, "--approve", baseApproval)...)
+	review("passed")
 	verified := ok("report", "--format", "json")
 	var verifiedReport project.VerificationReport
 	if err := json.Unmarshal([]byte(verified), &verifiedReport); err != nil ||
@@ -154,6 +160,7 @@ timeout_seconds = 10
 	write("behavior.txt", "fail")
 	write("unknown.txt", "second")
 	commit("Regression")
+	regression := git("rev-parse", "HEAD")
 	args := []string{"verify", "--changed", "--base", base}
 	preview, approval := approve(args)
 	if !strings.Contains(preview, "Selected: REQ-001 / SC-001 [changed]") ||
@@ -188,12 +195,14 @@ timeout_seconds = 10
 			if check.State != "REGRESSION" || check.BaseEvidence == 0 || check.HeadEvidence == 0 {
 				t.Fatalf("regression lacks evidence: %+v", check)
 			}
+			checkMCP(t, root, executable, ok("status", "--format", "json"), check.HeadEvidence)
 		case "SC-002":
 			if check.State != "NOT_RUN" || check.Affected {
 				t.Fatalf("unrelated check was selected: %+v", check)
 			}
 		}
 	}
+	review("failed")
 	database := filepath.Join(root, ".veritrellis", "state.db")
 	beforeReport := readFile(t, database)
 	var report project.VerificationReport
@@ -222,8 +231,8 @@ timeout_seconds = 10
 		"- Task: TASK-002 Maintain interface",
 		"- Task: TASK-001 Update behavior",
 		"  - Implementation file: behavior.txt",
-		fmt.Sprintf("| %d | Current | FAILED | %s |", evidence[0].ID, report.Revision),
-		fmt.Sprintf("| %d | Historical | PASSED | %s |", evidence[1].ID, base),
+		fmt.Sprintf("</a>%d | Current | FAILED | %s |", evidence[0].ID, report.Revision),
+		fmt.Sprintf("</a>%d | Historical | PASSED | %s |", evidence[1].ID, base),
 		fmt.Sprintf("| REQ-001 | SC-001 | changed | changed | REGRESSION | %d | %d |", evidence[1].ID, evidence[0].ID),
 	} {
 		if !strings.Contains(markdown, line) {
@@ -248,10 +257,10 @@ timeout_seconds = 10
 	if strings.Contains(html, "<script") {
 		t.Fatal("HTML report rendered project data as script markup")
 	}
+	checkEvolutionFormats(t, report, markdown, html, "REGRESSION", "PASSED", "FAILED")
 	if afterReport := readFile(t, database); beforeReport != afterReport {
 		t.Fatal("report changed the verification database")
 	}
-	checkMCP(t, root, executable, ok("status", "--format", "json"), evidence[0].ID)
 	allPreview := ok("verify", "--all", "--dry-run")
 	_, allApproval, found := strings.Cut(allPreview, "Approval: ")
 	if !found || !strings.Contains(allPreview, "Selected: REQ-001 / SC-002 [unrelated]") {
@@ -271,9 +280,63 @@ timeout_seconds = 10
 		fullReport.Summary.CurrentTestOutcomes["PASSED"] != 1 || fullReport.Summary.CurrentTestOutcomes["FAILED"] != 1 {
 		t.Fatalf("missing current batch evidence: %v\n%s", err, out)
 	}
+	write("behavior.txt", "pass")
+	commit("Recover behavior")
+	_, recoveryApproval := approve(profile)
+	ok(append(profile, "--approve", recoveryApproval)...)
+	review("passed")
+	var recovered project.VerificationReport
+	if err := json.Unmarshal([]byte(ok("report", "--format", "json", "--base", regression)), &recovered); err != nil {
+		t.Fatal(err)
+	}
+	checkEvolutionFormats(t, recovered, ok("report", "--base", regression), ok("report", "--format", "html", "--base", regression), "FIXED", "FAILED", "PASSED")
+
+	recovery := git("rev-parse", "HEAD")
+	config := readFile(t, filepath.Join(root, "veritrellis.toml"))
+	write("veritrellis.toml", strings.Replace(config, "timeout_seconds = 10", "timeout_seconds = 11", 1))
+	commit("Change execution context")
+	var incompatible project.VerificationReport
+	if err := json.Unmarshal([]byte(ok("report", "--format", "json", "--base", recovery)), &incompatible); err != nil {
+		t.Fatal(err)
+	}
+	if incompatible.Evolution == nil || incompatible.Evolution.Counts["INCOMPARABLE"] != 1 ||
+		incompatible.Evolution.Counts["REGRESSION"] != 0 || incompatible.Evolution.Counts["FIXED"] != 0 {
+		t.Fatalf("expected the changed context to make historical evidence incomparable: %+v", incompatible.Evolution)
+	}
 	write("mapping.yaml", "requirements:\n  - id: REQ-001\n    tasks: [TASK-UNKNOWN]\n")
 	if _, err := vt("requirement", "REQ-001"); err == nil ||
 		!strings.Contains(err.Error(), `mapping "mapping.yaml": unknown task "TASK-UNKNOWN"`) {
 		t.Fatalf("expected a diagnostic for an undefined task: %v", err)
+	}
+}
+
+func checkEvolutionFormats(t *testing.T, report project.VerificationReport, markdown, html, state, before, after string) {
+	t.Helper()
+	evolution := report.Evolution
+	if evolution == nil || evolution.Base != report.Comparison.Base || evolution.Head != report.Revision ||
+		len(evolution.Requirements) != 1 || evolution.Requirements[0].ID != "REQ-001" ||
+		evolution.Counts[state] != 2 || evolution.Counts["MISSING_EVIDENCE"] != 1 {
+		t.Fatalf("unexpected evolution summary: %+v", evolution)
+	}
+	for _, change := range evolution.Requirements[0].Changes {
+		if change.Criterion == "SC-002" {
+			if change.State != "MISSING_EVIDENCE" || change.Head != nil || change.Reason == "" {
+				t.Fatalf("unexpected incomplete check: %+v", change)
+			}
+			continue
+		}
+		if change.State != state || change.Base == nil || change.Base.Result != before || change.Head == nil || change.Head.Result != after {
+			t.Fatalf("unexpected transition: %+v", change)
+		}
+		for _, reference := range []*project.EvolutionEvidenceRef{change.Base, change.Head} {
+			fragment := fmt.Sprintf("#evidence-%s-%d", change.Kind, reference.ID)
+			label := fmt.Sprintf("%s #%d", reference.Result, reference.ID)
+			anchor := strings.TrimPrefix(fragment, "#")
+			if reference.Fragment != fragment || !strings.Contains(markdown, "["+label+"]("+fragment+")") ||
+				!strings.Contains(markdown, `id="`+anchor+`"`) || !strings.Contains(html, `href="`+fragment+`">`+label) ||
+				!strings.Contains(html, `id="`+anchor+`"`) {
+				t.Fatalf("missing evidence link or target for %s", fragment)
+			}
+		}
 	}
 }
