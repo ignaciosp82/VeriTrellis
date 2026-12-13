@@ -19,12 +19,12 @@ func showReport(ctx context.Context, root string, args []string, out io.Writer) 
 	flags := flag.NewFlagSet("vt report", flag.ContinueOnError)
 	flags.SetOutput(out)
 	base := flags.String("base", "", "base revision")
-	format := flags.String("format", "markdown", "output format: markdown or json")
+	format := flags.String("format", "markdown", "output format: markdown, json, or html")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || (*format != "markdown" && *format != "json") {
-		return errors.New("use vt report [--format markdown|json] [--base <revision>]")
+	if flags.NArg() != 0 || (*format != "markdown" && *format != "json" && *format != "html") {
+		return errors.New("use vt report [--format markdown|json|html] [--base <revision>]")
 	}
 	report, err := project.GenerateReport(ctx, root, *base)
 	if err != nil {
@@ -34,6 +34,9 @@ func showReport(ctx context.Context, root string, args []string, out io.Writer) 
 		encoder := json.NewEncoder(out)
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(report)
+	}
+	if *format == "html" {
+		return writeHTMLReport(out, report)
 	}
 	return writeMarkdownReport(out, report)
 }

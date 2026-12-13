@@ -71,7 +71,7 @@ func TestChangedVerificationReportsRegression(t *testing.T) {
 	}
 	write(sharedSkill, bundled)
 	write("openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n#### Scenario: SC-001 Changed\n\n#### Scenario: SC-002 Unrelated\n")
-	write("tasks.yaml", "tasks:\n  - id: TASK-001\n    title: Update behavior\n    files: [behavior.txt]\n  - id: TASK-002\n    title: Maintain interface\n    source: work/tasks.md\n    files: [other.txt]\n")
+	write("tasks.yaml", "tasks:\n  - id: TASK-001\n    title: Update behavior\n    files: [behavior.txt]\n  - id: TASK-002\n    title: Maintain interface <script>alert(1)</script>\n    source: work/tasks.md\n    files: [other.txt]\n")
 	write("mapping.yaml", "requirements:\n  - id: REQ-001\n    tasks: [TASK-002]\n    criteria:\n      - id: SC-001\n        tests: [changed]\n        tasks: [TASK-001, TASK-001]\n      - id: SC-002\n        tests: [unchanged]\n")
 	write("work/tasks.md", "# Tasks\n")
 	write("veritrellis.toml", fmt.Sprintf(`
@@ -229,6 +229,24 @@ timeout_seconds = 10
 		if !strings.Contains(markdown, line) {
 			t.Fatalf("Markdown and JSON differ for %q:\n%s", line, markdown)
 		}
+	}
+	html := ok("report", "--format", "html", "--base", base)
+	for _, line := range []string{
+		"<!doctype html>",
+		`<span class="state">FAILED</span>`,
+		"Maintain interface &lt;script&gt;alert(1)&lt;/script&gt;",
+		"Implementation file: <code>behavior.txt</code>",
+		"<dt>Confirmed regressions</dt><dd>1</dd>",
+		fmt.Sprintf("<td>%d</td><td>Current</td><td>FAILED</td>", evidence[0].ID),
+		fmt.Sprintf("<td>%d</td><td>Historical</td><td>PASSED</td>", evidence[1].ID),
+		fmt.Sprintf("<td>REGRESSION</td><td>%d</td><td>%d</td>", evidence[1].ID, evidence[0].ID),
+	} {
+		if !strings.Contains(html, line) {
+			t.Fatalf("HTML report is missing %q", line)
+		}
+	}
+	if strings.Contains(html, "<script") {
+		t.Fatal("HTML report rendered project data as script markup")
 	}
 	if afterReport := readFile(t, database); beforeReport != afterReport {
 		t.Fatal("report changed the verification database")

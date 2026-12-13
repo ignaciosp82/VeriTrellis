@@ -614,9 +614,11 @@ In this design, `vt verify` without a selector would run all configured checks, 
 vt report
 vt report --format markdown
 vt report --format json
+vt report --format html
 ```
 
-Generate a complete report. HTML export is planned for a later iteration.
+Generate a complete report. The HTML export is a standalone document that uses
+the same data model as Markdown and JSON.
 
 ### 9.7. Requirement Details
 

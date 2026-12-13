@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriTrellis report · {{.Project}}</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #182238; background: #f3f5f8; }
+  body { margin: 0; }
+  main { max-width: 76rem; margin: auto; padding: clamp(1rem, 3vw, 3rem); }
+  header, section { background: white; border: 1px solid #d5deea; border-radius: .65rem; padding: clamp(1rem, 3vw, 1.75rem); margin-block: 0 1.25rem; }
+  h1, h2 { margin-top: 0; }
+  h3 { margin-bottom: .35rem; }
+  article + article { border-top: 1px solid #d5deea; margin-top: 1.25rem; padding-top: 1rem; }
+  nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
+  a { color: #174b93; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .85rem 1.5rem; }
+  dt { font-weight: 650; }
+  dd { margin: .25rem 0 0; }
+  p, li, code, td { overflow-wrap: anywhere; }
+  .state { display: inline-block; font-weight: 650; color: #173c70; background: #eaf1ff; padding: .18rem .5rem; border-radius: .3rem; }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-block: .65rem 1rem; }
+  caption, th, td { text-align: left; }
+  caption { font-weight: 650; margin-bottom: .35rem; }
+  th, td { padding: .55rem; border-bottom: 1px solid #d5deea; vertical-align: top; }
+  th { background: #eef2f8; }
+  .description { white-space: pre-wrap; }
+  @media print { :root { background: white; } main { max-width: none; padding: 0; } nav { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>VeriTrellis report · {{.Project}}</h1>
+  {{if .Revision}}<p>Revision <code>{{.Revision}}</code></p>{{end}}
+  {{if .ContextIssue}}<p>Verification context unavailable: {{.ContextIssue}}</p>{{end}}
+  <nav aria-label="Report sections">
+    <a href="#summary">Summary</a>
+    <a href="#requirements">Requirements and evidence</a>
+    <a href="#comparison">Regression comparison</a>
+    {{if .Actions}}<a href="#actions">Actions</a>{{end}}
+  </nav>
+</header>
+<section id="summary">
+  <h2>Summary</h2>
+  <dl>
+    <div><dt>Requirements</dt><dd>{{len .Requirements}} ({{counts .Summary.RequirementStates}})</dd></div>
+    <div><dt>Criteria</dt><dd>{{counts .Summary.CriterionStates}}</dd></div>
+    <div><dt>Automated criteria with mapped tests</dt><dd>{{.Summary.MappedCriteria}} of {{.Summary.AutomatedCriteria}}</dd></div>
+    <div><dt>Manual criteria</dt><dd>{{.Summary.ManualCriteria}}</dd></div>
+    <div><dt>Current test outcomes</dt><dd>{{counts .Summary.CurrentTestOutcomes}}</dd></div>
+    <div><dt>Evidence records</dt><dd>{{.Summary.AutomatedEvidence}} automated, {{.Summary.ManualEvidence}} manual</dd></div>
+    {{if .Summary.LastEvidence}}<div><dt>Latest evidence</dt><dd>{{.Summary.LastEvidence}}</dd></div>{{end}}
+  </dl>
+</section>
+<section id="requirements">
+  <h2>Requirements and evidence</h2>
+  {{range .Requirements}}{{$requirement := .}}
+  <article>
+    <h3>{{.ID}} {{.Title}}</h3>
+    <p><span class="state">{{.State}}</span> <code>{{.Source}}:{{.Line}}</code></p>
+    {{template "traceability" .}}
+    {{range .Criteria}}
+    <h4>{{.ID}} {{.Title}}</h4>
+    <p><span class="state">{{.State}}</span> <code>{{$requirement.Source}}:{{.Line}}</code></p>
+    {{template "traceability" .}}
+    {{if and .Manual (not .ManualReview)}}<p>Manual review pending.</p>{{end}}
+    {{if and (not .Manual) (not .Checks)}}<p>No mapped tests.</p>{{end}}
+    {{if .Checks}}<ul>{{range .Checks}}<li>{{.State}} <code>{{.Selector}}</code></li>{{end}}</ul>{{end}}
+    {{if .Evidence}}
+    <div class="table"><table>
+      <caption>Automated evidence</caption>
+      <thead><tr><th>Evidence</th><th>Context</th><th>Result</th><th>Revision</th><th>Selector</th><th>Profile</th><th>Recorded</th><th>Duration (ms)</th><th>Exit code</th></tr></thead>
+      <tbody>{{range .Evidence}}<tr><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.RecordedAt}}</td><td>{{.DurationMS}}</td><td>{{if ne .ExitCode nil}}{{.ExitCode}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
+    </table></div>
+    {{end}}
+    {{if .ManualHistory}}
+    <div class="table"><table>
+      <caption>Manual reviews</caption>
+      <thead><tr><th>Review</th><th>Context</th><th>Result</th><th>Revision</th><th>Author</th><th>Recorded</th><th>Description</th></tr></thead>
+      <tbody>{{range .ManualHistory}}<tr><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td>{{.Author}}</td><td>{{.Recorded}}</td><td class="description">{{.Description}}</td></tr>{{end}}</tbody>
+    </table></div>
+    {{end}}
+    {{end}}
+  </article>
+  {{else}}<p>No imported requirements.</p>{{end}}
+</section>
+<section id="comparison">
+  <h2>Regression comparison</h2>
+  {{with .Comparison}}
+  <p>Base <code>{{.Base}}</code> · Head <code>{{.Head}}</code></p>
+  <dl>
+    <div><dt>Confirmed regressions</dt><dd>{{$.Summary.ConfirmedRegressions}}</dd></div>
+    <div><dt>Blocked checks</dt><dd>{{$.Summary.BlockedChecks}}</dd></div>
+  </dl>
+  {{if or .Files .Unknown .Affected}}<ul>
+    {{range .Files}}<li>Changed file: {{.Change}} <code>{{.Path}}</code></li>{{end}}
+    {{range .Unknown}}<li>Unknown impact: <code>{{.}}</code></li>{{end}}
+    {{range .Affected}}<li>Potentially affected: {{.}}</li>{{end}}
+  </ul>{{end}}
+  {{if .Checks}}<div class="table"><table>
+    <caption>Compared checks</caption>
+    <thead><tr><th>Requirement</th><th>Criterion</th><th>Check</th><th>Profile</th><th>State</th><th>Base evidence</th><th>Head evidence</th><th>Reason</th></tr></thead>
+    <tbody>{{range .Checks}}<tr><td>{{.Requirement}}</td><td>{{.Criterion}}</td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.State}}</td><td>{{evidenceID .BaseEvidence}}</td><td>{{evidenceID .HeadEvidence}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody>
+  </table></div>{{end}}
+  {{else}}<p>Comparison unavailable: {{.ComparisonIssue}}</p>{{end}}
+</section>
+{{if .Actions}}
+<section id="actions"><h2>Actions</h2><ul>{{range .Actions}}<li>{{.}}</li>{{end}}</ul></section>
+{{end}}
+</main>
+</body>
+</html>
+{{define "traceability"}}
+{{if or .Files .Tasks}}
+<ul>
+  {{range .Files}}<li>Mapped file: <code>{{.}}</code></li>{{end}}
+  {{range .Tasks}}<li>Task: {{.ID}} {{.Title}} (declared in <code>{{.DeclaredIn}}</code>, linked from <code>{{join .LinkedFrom ", "}}</code>)
+    {{if or .Source .Files}}<ul>
+      {{if .Source}}<li>Task source: <code>{{.Source}}</code></li>{{end}}
+      {{range .Files}}<li>Implementation file: <code>{{.}}</code></li>{{end}}
+    </ul>{{end}}
+  </li>{{end}}
+</ul>
+{{end}}
+{{end}}
