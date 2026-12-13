@@ -5,6 +5,12 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[profiles.select-importer]
+selector = "veritrellis/cmd/vt::TestExplicitImporter"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestExplicitImporter$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.ci-check-selection]
 selector = "ci-check-selection"
 command = ["python", "scripts/self_verify.py", "--test-selection"]

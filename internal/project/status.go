@@ -92,7 +92,7 @@ func evaluateProjectStatus(ctx context.Context, root string, cfg configuration, 
 	if err != nil {
 		status.ContextIssue = err.Error()
 	}
-	sources, err := scanRequirements(root, cfg.Paths.Specifications)
+	sources, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 	if err != nil {
 		return Status{}, err
 	}

@@ -81,7 +81,7 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 	if err != nil {
 		return RevisionDiff{}, err
 	}
-	sources, err := scanRequirements(root, cfg.Paths.Specifications)
+	sources, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 	if err != nil {
 		return RevisionDiff{}, err
 	}

@@ -80,7 +80,7 @@ func PrepareVerification(ctx context.Context, root, requirementID, criterionID, 
 		return VerificationPlan{}, fmt.Errorf("unknown criterion %q for requirement %q", criterionID, requirementID)
 	}
 	criterion := details.Criteria[index]
-	items, err := scanRequirements(root, cfg.Paths.Specifications)
+	items, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 	if err != nil {
 		return VerificationPlan{}, err
 	}
