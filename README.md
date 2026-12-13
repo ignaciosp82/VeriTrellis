@@ -88,7 +88,11 @@ For all configured automated checks, start with
 manual criteria and checks without runnable profiles.
 
 A mapping identifies the intended test. The approved run records the evidence.
-An earlier result remains in history when its verification context changes.
+Use `vt history REQ-001` or `vt history --format json REQ-001` to see each
+recorded check attempt and manual review in chronological order, including
+retries on the same commit. Each entry shows its previous result for the same
+check or manual criterion when one exists. Use `vt status` for the requirement's
+current verification state.
 
 ## Coding agents
 
