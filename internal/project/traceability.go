@@ -77,7 +77,18 @@ func InspectRequirement(ctx context.Context, root, id string) (RequirementDetail
 	if !exists {
 		return RequirementDetails{}, errors.New("initialize the project with vt init first")
 	}
-	db, err := openReadOnlyDatabase(root, cfg.Storage.Database)
+	result, err := readRequirementHistory(ctx, root, cfg.Storage.Database, id)
+	if err != nil {
+		return RequirementDetails{}, err
+	}
+	if err := resolveTestLinks(root, cfg.Paths.Mappings, &result); err != nil {
+		return RequirementDetails{}, err
+	}
+	return result, nil
+}
+
+func readRequirementHistory(ctx context.Context, root, database, id string) (RequirementDetails, error) {
+	db, err := openReadOnlyDatabase(root, database)
 	if err != nil {
 		return RequirementDetails{}, fmt.Errorf("open project database: %w", err)
 	}
@@ -98,13 +109,7 @@ func InspectRequirement(ctx context.Context, root, id string) (RequirementDetail
 		}
 		return readCriterionHistory(ctx, conn, version, result.Criteria)
 	})
-	if err != nil {
-		return RequirementDetails{}, err
-	}
-	if err := resolveTestLinks(root, cfg.Paths.Mappings, &result); err != nil {
-		return RequirementDetails{}, err
-	}
-	return result, nil
+	return result, err
 }
 
 func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, criteria []CriterionDetails) error {

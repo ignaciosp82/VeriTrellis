@@ -142,6 +142,14 @@ requirements:
       - id: RPT-001-02
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: RPT-003
+    criteria:
+      - id: RPT-003-01
+        tests:
+          - "veritrellis/cmd/vt::TestVerificationHistory"
+      - id: RPT-003-02
+        tests:
+          - "veritrellis/cmd/vt::TestVerificationHistory"
   - id: TRC-004
     tasks: [TASK-TRACEABILITY]
     criteria:
