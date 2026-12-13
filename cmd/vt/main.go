@@ -35,7 +35,7 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve --project <path> | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt status [--format text|json] | vt report [--format markdown|json] [--base <revision>] | vt diff [--base <revision>] | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve --project <path> | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt status [--format text|json] | vt report [--format markdown|json] [--base <revision>] | vt diff [--base <revision>] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -169,6 +169,7 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	format := flags.String("format", "text", "preview format: text or json")
 	approval := flags.String("approve", "", "approve the plan with the digest shown by --dry-run")
 	changed := flags.Bool("changed", false, "select checks from explicitly linked changed files")
+	all := flags.Bool("all", false, "select all configured automated checks")
 	base := flags.String("base", "", "base revision for --changed")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -178,6 +179,12 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	}
 	if *format != "text" && (*format != "json" || !*dryRun) {
 		return errors.New("use --dry-run --format text|json for a verification preview")
+	}
+	if *all {
+		if *changed || *base != "" || *requirement != "" || *criterion != "" || *profile != "" {
+			return errors.New("--all cannot be combined with --changed, --base, --requirement, --criterion or --profile")
+		}
+		return verifyAll(ctx, root, *approval, *dryRun, *format, out)
 	}
 	if *changed {
 		if *requirement != "" || *criterion != "" || *profile != "" {

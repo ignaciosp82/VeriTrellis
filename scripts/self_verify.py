@@ -8,7 +8,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import tomllib
 import unittest
 
 
@@ -42,34 +41,25 @@ timeout_seconds = 45
 """
 
 
-def select_checks(requirement, profiles):
-    selected, excluded = [], []
-    for criterion in requirement.get("criteria") or []:
-        scope = (requirement["id"], criterion["id"])
-        if criterion.get("manual_sources"):
-            excluded.append((*scope, "manual review"))
-        for selector in dict.fromkeys(link["selector"] for link in criterion.get("tests", [])):
-            names = profiles.get(selector, [])
-            if names:
-                selected.extend((*scope, name) for name in names)
-            else:
-                excluded.append((*scope, f"no profile for {selector}"))
-    return selected, excluded
+def approved_checks(preview):
+    checks = [
+        (check["requirement"], check["criterion"], check["profile"])
+        for check in preview["checks"]
+    ]
+    if not checks or not preview.get("approval") or preview["blocked"]:
+        raise RuntimeError("no runnable full verification batch")
+    return checks
 
 
 class SelectionTest(unittest.TestCase):
-    def test_selects_configured_profiles(self):
-        item = {"id": "REQ-001", "criteria": [
-            {"id": "SC-001", "tests": [{"selector": "test"}, {"selector": "test"}]},
-            {"id": "SC-002", "manual_sources": ["mapping.yaml"]},
-            {"id": "SC-003", "tests": [{"selector": "unconfigured"}]},
-        ]}
-        selected, excluded = select_checks(item, {"test": ["first", "second"]})
-        self.assertEqual(selected, [("REQ-001", "SC-001", "first"), ("REQ-001", "SC-001", "second")])
-        self.assertEqual(excluded, [
-            ("REQ-001", "SC-002", "manual review"),
-            ("REQ-001", "SC-003", "no profile for unconfigured"),
-        ])
+    def test_requires_an_approvable_batch(self):
+        preview = {"checks": [{"requirement": "REQ-001", "criterion": "SC-001", "profile": "smoke"}],
+                   "approval": "digest", "blocked": []}
+        self.assertEqual(approved_checks(preview), [("REQ-001", "SC-001", "smoke")])
+        for invalid in (dict(preview, checks=[]), dict(preview, approval=""),
+                        dict(preview, blocked=[{"reason": "unavailable"}])):
+            with self.assertRaises(RuntimeError):
+                approved_checks(invalid)
 
 
 def verify(source, output, docker=False):
@@ -113,34 +103,17 @@ def verify(source, output, docker=False):
 
         vt("init")
         vt("requirements", "import", "--apply")
-        config = tomllib.loads((root / "veritrellis.toml").read_text(encoding="utf-8"))
-        profiles = {}
-        for name, profile in config["profiles"].items():
-            profiles.setdefault(profile["selector"], []).append(name)
-        checks, exclusions = [], []
-        status = json.loads(vt("status", "--format", "json"))
-        for entry in status["requirements"]:
-            if docker and entry["id"] != DOCKER_CHECK[0]:
-                continue
-            item = json.loads(vt("requirement", "--format", "json", entry["id"]))
-            selected, excluded = select_checks(item, profiles)
-            checks.extend(selected)
-            exclusions.extend(excluded)
-        if not checks:
-            raise RuntimeError("no configured checks selected")
+        preview = json.loads(vt("verify", "--all", "--dry-run", "--format", "json"))
+        checks = approved_checks(preview)
+        exclusions = preview["excluded"]
         if docker and checks != [DOCKER_CHECK]:
             raise RuntimeError(f"unexpected Docker verification plan: {checks}")
 
-        failures = []
-        for requirement, criterion, profile in checks:
-            args = ("verify", "--requirement", requirement, "--criterion", criterion, "--profile", profile)
-            print(f"Checking {requirement} / {criterion} [{profile}]", flush=True)
-            try:
-                plan = json.loads(vt(*args, "--dry-run", "--format", "json"))
-                vt(*args, "--approve", plan["approval"])
-            except (RuntimeError, ValueError, KeyError) as error:
-                print(error, flush=True)
-                failures.append((requirement, criterion, profile))
+        execution_error = None
+        try:
+            print(vt("verify", "--all", "--approve", preview["approval"]), end="", flush=True)
+        except RuntimeError as error:
+            execution_error = error
 
         report_text = vt("report", "--format", "json")
         report = json.loads(report_text)
@@ -155,10 +128,10 @@ def verify(source, output, docker=False):
         }
         exclusions_path = output.with_name("self-verification-exclusions.json")
         exclusions_path.write_text(json.dumps(exclusions, indent=2) + "\n", encoding="utf-8")
-        for requirement, criterion, reason in exclusions:
-            print(f"Excluded {requirement} / {criterion}: {reason}")
-        if failures or (missing := set(checks) - current):
-            raise RuntimeError(f"self-verification incomplete: {failures or sorted(missing)}")
+        if execution_error is not None:
+            raise execution_error
+        if missing := set(checks) - current:
+            raise RuntimeError(f"self-verification incomplete: {sorted(missing)}")
         if docker:
             criterion = next(
                 criterion for item in report["requirements"] if item["id"] == DOCKER_CHECK[0]

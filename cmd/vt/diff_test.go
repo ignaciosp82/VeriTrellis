@@ -234,6 +234,25 @@ timeout_seconds = 10
 		t.Fatal("report changed the verification database")
 	}
 	checkMCP(t, root, executable, ok("status", "--format", "json"), evidence[0].ID)
+	allPreview := ok("verify", "--all", "--dry-run")
+	_, allApproval, found := strings.Cut(allPreview, "Approval: ")
+	if !found || !strings.Contains(allPreview, "Selected: REQ-001 / SC-002 [unrelated]") {
+		t.Fatalf("full batch missed an unchanged criterion: %s", allPreview)
+	}
+	if _, err := vt("verify", "--all", "--approve", approval); err == nil || !strings.Contains(err.Error(), "BLOCKED") {
+		t.Fatalf("changed batch approval authorized the full batch: %v", err)
+	}
+	fullResult, err := vt("verify", "--all", "--approve", strings.TrimSpace(allApproval))
+	if err == nil || !strings.Contains(fullResult, "FAILED REQ-001 / SC-001") ||
+		!strings.Contains(fullResult, "PASSED REQ-001 / SC-002") {
+		t.Fatalf("full batch should finish after a failed check: %v\n%s", err, fullResult)
+	}
+	var fullReport project.VerificationReport
+	out = ok("report", "--format", "json")
+	if err := json.Unmarshal([]byte(out), &fullReport); err != nil ||
+		fullReport.Summary.CurrentTestOutcomes["PASSED"] != 1 || fullReport.Summary.CurrentTestOutcomes["FAILED"] != 1 {
+		t.Fatalf("missing current batch evidence: %v\n%s", err, out)
+	}
 	write("mapping.yaml", "requirements:\n  - id: REQ-001\n    tasks: [TASK-UNKNOWN]\n")
 	if _, err := vt("requirement", "REQ-001"); err == nil ||
 		!strings.Contains(err.Error(), `mapping "mapping.yaml": unknown task "TASK-UNKNOWN"`) {

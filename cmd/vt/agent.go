@@ -76,14 +76,19 @@ func writeVerificationPreview(out io.Writer, plans []project.VerificationPlan, c
 		Approval   string                `json:"approval,omitempty"`
 		Blocked    string                `json:"blocked,omitempty"`
 	}{
-		Checks: make([]previewCheck, 0, len(plans)), Comparison: comparison, Approval: approval, Blocked: blocked,
+		Checks: previewChecks(plans), Comparison: comparison, Approval: approval, Blocked: blocked,
 	}
+	return json.NewEncoder(out).Encode(preview)
+}
+
+func previewChecks(plans []project.VerificationPlan) []previewCheck {
+	checks := make([]previewCheck, 0, len(plans))
 	for _, plan := range plans {
-		preview.Checks = append(preview.Checks, previewCheck{
+		checks = append(checks, previewCheck{
 			Project: plan.Root, Revision: plan.Revision, Requirement: plan.Requirement, Criterion: plan.Criterion,
 			Profile: plan.Profile, Selector: plan.Selector, Command: plan.DisplayCommand(),
 			ResultFormat: plan.ResultFormat, TimeoutSeconds: plan.TimeoutSeconds, Execution: executionDescription(plan),
 		})
 	}
-	return json.NewEncoder(out).Encode(preview)
+	return checks
 }

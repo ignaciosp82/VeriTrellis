@@ -82,6 +82,11 @@ vt verify --requirement REQ-001 --criterion SC-001 --profile example --approve D
 vt report --format markdown
 ```
 
+For all configured automated checks, start with
+`vt verify --all --dry-run` and use the batch digest with
+`vt verify --all --approve DIGEST_FROM_PREVIEW`. The preview also lists
+manual criteria and checks without runnable profiles.
+
 A mapping identifies the intended test. The approved run records the evidence.
 An earlier result remains in history when its verification context changes.
 

@@ -90,6 +90,18 @@ timeout_seconds = 10
 		return strings.TrimSpace(approval)
 	}
 	approval := preview()
+	var batch struct {
+		Checks   []previewCheck       `json:"checks"`
+		Excluded []project.BatchCheck `json:"excluded"`
+		Approval string               `json:"approval"`
+	}
+	output := ok("verify", "--all", "--dry-run", "--format", "json")
+	if err := json.Unmarshal([]byte(output), &batch); err != nil ||
+		len(batch.Checks) != 1 || batch.Checks[0].Criterion != "SC-001" ||
+		len(batch.Excluded) != 1 || batch.Excluded[0].Criterion != "SC-002" ||
+		batch.Excluded[0].Reason != "manual review" || batch.Approval == "" || batch.Approval == approval {
+		t.Fatalf("unexpected full-batch preview: %v\n%s", err, output)
+	}
 	status := func() project.Status {
 		t.Helper()
 		out := ok("status", "--format", "json")

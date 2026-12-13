@@ -6,6 +6,16 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: EXE-007
+    criteria:
+      - id: EXE-007-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EXE-007-02
+        tests: ["veritrellis/cmd/vt::TestChangedVerificationReportsRegression"]
+  - id: CI-003
+    criteria:
+      - id: CI-003-01
+        tests: [ci-check-selection]
   - id: CI-001
     criteria:
       - id: CI-001-01

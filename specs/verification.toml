@@ -10,6 +10,12 @@ selector = "ci-check-selection"
 command = ["python", "scripts/self_verify.py", "--test-selection"]
 timeout_seconds = 30
 
+[profiles.verify-approval]
+selector = "veritrellis/cmd/vt::TestApprovedVerification"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestApprovedVerification$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.release-package]
 selector = "release-package"
 command = ["python", "scripts/release.py", "self-test"]

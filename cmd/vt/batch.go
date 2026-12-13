@@ -1,0 +1,86 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+
+	"veritrellis/internal/project"
+)
+
+func verifyAll(ctx context.Context, root, approval string, dryRun bool, format string, out io.Writer) error {
+	batch, err := project.PrepareAllVerification(ctx, root)
+	if err != nil {
+		return err
+	}
+	if dryRun {
+		if err := printBatchPreview(out, batch, format); err != nil {
+			return err
+		}
+		if len(batch.Blocked) != 0 {
+			return errors.New("BLOCKED: a configured check cannot be prepared")
+		}
+		return nil
+	}
+	if digest := batch.Approval(); digest == "" || approval != digest {
+		return errors.New("BLOCKED: approval does not match the full batch; run with --dry-run first")
+	}
+	failed := 0
+	for _, plan := range batch.Plans {
+		result, err := project.ExecuteVerification(ctx, plan, plan.Approval)
+		if err != nil {
+			return fmt.Errorf("%s / %s [%s]: %w", plan.Requirement, plan.Criterion, plan.Profile, err)
+		}
+		if _, err := fmt.Fprintf(out, "Result: %s %s / %s [%s], evidence %d\n",
+			result.Outcome, plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
+			return err
+		}
+		if result.Outcome != "PASSED" {
+			failed++
+		}
+	}
+	if failed != 0 {
+		return fmt.Errorf("%d of %d configured checks did not pass", failed, len(batch.Plans))
+	}
+	return nil
+}
+
+func printBatchPreview(out io.Writer, batch project.VerificationBatch, format string) error {
+	if format == "json" {
+		return json.NewEncoder(out).Encode(struct {
+			Revision string               `json:"revision"`
+			Checks   []previewCheck       `json:"checks"`
+			Excluded []project.BatchCheck `json:"excluded"`
+			Blocked  []project.BatchCheck `json:"blocked"`
+			Approval string               `json:"approval,omitempty"`
+		}{batch.Revision, previewChecks(batch.Plans), batch.Excluded, batch.Blocked, batch.Approval()})
+	}
+	if _, err := fmt.Fprintln(out, "Commit:", batch.Revision); err != nil {
+		return err
+	}
+	for _, plan := range batch.Plans {
+		if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTimeout: %d seconds\nExecution: %s\n",
+			plan.Requirement, plan.Criterion, plan.Profile, plan.DisplayCommand(), plan.TimeoutSeconds, executionDescription(plan)); err != nil {
+			return err
+		}
+	}
+	for _, group := range []struct {
+		label string
+		items []project.BatchCheck
+	}{
+		{"Excluded", batch.Excluded}, {"Blocked", batch.Blocked},
+	} {
+		for _, check := range group.items {
+			if _, err := fmt.Fprintf(out, "%s: %s / %s %s %s: %s\n", group.label, check.Requirement, check.Criterion, check.Selector, check.Profile, check.Reason); err != nil {
+				return err
+			}
+		}
+	}
+	if approval := batch.Approval(); approval != "" {
+		_, err := fmt.Fprintln(out, "Approval:", approval)
+		return err
+	}
+	return nil
+}
