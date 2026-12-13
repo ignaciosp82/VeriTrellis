@@ -23,8 +23,8 @@ MANIFEST = "SHA256SUMS.txt"
 
 
 def version_number(value):
-    if not re.fullmatch(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", value):
-        raise argparse.ArgumentTypeError("expected a stable version tag such as v0.1.0")
+    if not re.fullmatch(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-rc\.[1-9][0-9]*)?", value):
+        raise argparse.ArgumentTypeError("expected a version tag such as v0.1.0 or v0.2.0-rc.1")
     return value
 
 
