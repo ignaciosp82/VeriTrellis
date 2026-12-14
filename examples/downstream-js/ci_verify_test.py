@@ -1,9 +1,20 @@
 import unittest
 
-from ci_verify import all_current_checks_pass, summarize
+from ci_verify import all_current_checks_pass, comparison_base, summarize
 
 
 class VerificationSummaryTest(unittest.TestCase):
+    def test_selects_base_for_each_ci_mode(self):
+        sha = "a" * 40
+        for event, expected in [("detached", sha), ("merged_result", "HEAD^1"), ("merge_train", "HEAD^1")]:
+            env = {"CI_PIPELINE_SOURCE": "merge_request_event", "CI_MERGE_REQUEST_EVENT_TYPE": event,
+                   "CI_MERGE_REQUEST_DIFF_BASE_SHA": sha}
+            self.assertEqual(comparison_base(env), expected)
+        self.assertEqual(comparison_base({"CI_PIPELINE_SOURCE": "push"}), "")
+        self.assertEqual(comparison_base({"GITHUB_EVENT_NAME": "pull_request"}), "HEAD^1")
+        with self.assertRaises(ValueError):
+            comparison_base({"CI_PIPELINE_SOURCE": "merge_request_event", "CI_MERGE_REQUEST_DIFF_BASE_SHA": "--help"})
+
     def test_renders_confirmed_transitions_from_vt(self):
         for state, base, head in [("REGRESSION", "PASSED", "FAILED"), ("FIXED", "FAILED", "PASSED")]:
             with self.subTest(state=state):

@@ -1,0 +1,52 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+
+verify-veritrellis:
+  image: node:24-bookworm
+  variables:
+    GIT_DEPTH: "0"
+    VT_VERSION: v0.3.0
+  before_script:
+    - apt-get update -qq && apt-get install -y --no-install-recommends python3
+  script:
+    - |
+      set -eu
+      case "$(uname -sm)" in
+        'Linux x86_64') ;;
+        *) echo 'This job requires a Linux x64 runner.' >&2; exit 1 ;;
+      esac
+      scratch=$(mktemp -d)
+      trap 'rm -rf -- "$scratch"' EXIT
+      archive="vt_${VT_VERSION#v}_linux_amd64.tar.gz"
+      registry="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/veritrellis/$VT_VERSION"
+      curl --silent --show-error --fail --location --user "gitlab-ci-token:$CI_JOB_TOKEN" --output "$scratch/$archive" "$registry/$archive"
+      curl --silent --show-error --fail --location --user "gitlab-ci-token:$CI_JOB_TOKEN" --output "$scratch/SHA256SUMS.txt" "$registry/SHA256SUMS.txt"
+      (
+        cd "$scratch"
+        awk -v file="$archive" '$2 == file { print; count++ } END { if (count != 1) exit 1 }' SHA256SUMS.txt > selected.sha256
+        sha256sum --check --strict selected.sha256
+        tar -xzf "$archive" vt
+        case "$(./vt --version)" in
+          "vt $VT_VERSION ("*) ;;
+          *) echo 'Unexpected VeriTrellis version.' >&2; exit 1 ;;
+        esac
+      )
+      export PATH="$scratch:$PATH"
+      export VT_ARTIFACT_URL="${CI_JOB_URL}/artifacts/download"
+      result=0
+      python3 -B ci_verify.py verify --directory "$scratch" || result=$?
+      python3 -B ci_verify.py summary --directory "$scratch" || result=1
+      mkdir -p vt-artifacts
+      for name in vt-plan.json vt-base-plan.json vt-report.json vt-report.html vt-summary.md; do
+        if [ -f "$scratch/$name" ]; then cp "$scratch/$name" vt-artifacts/; fi
+      done
+      exit "$result"
+  artifacts:
+    when: always
+    expose_as: VeriTrellis evidence
+    paths:
+      - vt-artifacts/
