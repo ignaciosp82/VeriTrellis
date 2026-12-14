@@ -44,6 +44,11 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/vt" ./cmd/vt
           python examples/dependency-scan/pilot.py "$RUNNER_TEMP/vt" "$RUNNER_TEMP/dependency-scan"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exercise quality gates on the JavaScript pilot
+        run: python scripts/gate_pilot.py "$RUNNER_TEMP/vt" examples/downstream-js "$RUNNER_TEMP/quality-gates"
       - name: Verify the project with vt
         run: python scripts/self_verify.py --report "$RUNNER_TEMP/self-verification.json"
       - uses: actions/upload-artifact@v4
@@ -54,6 +59,7 @@ jobs:
             ${{ runner.temp }}/self-verification*.json
             ${{ runner.temp }}/self-verification.html
             ${{ runner.temp }}/dependency-scan/*.json
+            ${{ runner.temp }}/quality-gates/*.json
 
   docker-isolation:
     runs-on: ubuntu-latest
