@@ -176,6 +176,12 @@ requirements:
         tests: [http-openapi-contract]
       - id: CTR-001-02
         tests: [http-openapi-contract]
+  - id: MUT-001
+    criteria:
+      - id: MUT-001-01
+        tests: [http-mutation-outcomes]
+      - id: MUT-001-02
+        tests: [http-mutation-outcomes]
   - id: TRC-004
     tasks: [TASK-TRACEABILITY]
     criteria:

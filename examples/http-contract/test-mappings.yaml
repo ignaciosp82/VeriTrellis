@@ -4,3 +4,8 @@ requirements:
       - id: HTTP-001-01
         files: [service.py, openapi.json, contract_check.py]
         tests: [health-response-contract]
+  - id: HTTP-002
+    criteria:
+      - id: HTTP-002-01
+        files: [service.py, openapi.json, contract_check.py, mutation_pilot.py, mutation_pilot_test.py]
+        tests: [health-mutation-outcomes]

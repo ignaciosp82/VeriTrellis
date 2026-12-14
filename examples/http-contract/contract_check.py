@@ -7,12 +7,18 @@ from pathlib import Path
 import sys
 from threading import Thread
 
-from jsonschema import Draft202012Validator, ValidationError
+VIOLATION_PREFIX = "GET /health violates its OpenAPI contract: "
 
-from service import HealthHandler
+
+class ContractViolation(Exception):
+    pass
 
 
 def check_health():
+    from jsonschema import Draft202012Validator, ValidationError
+
+    from service import HealthHandler
+
     document = json.loads(Path(__file__).with_name("openapi.json").read_text(encoding="utf-8"))
     responses = document["paths"]["/health"]["get"]["responses"]
     schema = responses["200"]["content"]["application/json"]["schema"]
@@ -25,10 +31,17 @@ def check_health():
             connection.request("GET", "/health")
             response = connection.getresponse()
             if response.status != 200:
-                raise ValueError(f"expected HTTP 200, received {response.status}")
+                raise ContractViolation(f"expected HTTP 200, received {response.status}")
             if response.getheader("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                raise ValueError("expected Content-Type application/json")
-            Draft202012Validator(schema).validate(json.loads(response.read()))
+                raise ContractViolation("expected Content-Type application/json")
+            try:
+                payload = json.loads(response.read())
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise ContractViolation(f"invalid JSON response: {error}") from error
+            try:
+                Draft202012Validator(schema).validate(payload)
+            except ValidationError as error:
+                raise ContractViolation(error.message) from error
         finally:
             connection.close()
             server.shutdown()
@@ -38,8 +51,10 @@ def check_health():
 if __name__ == "__main__":
     try:
         check_health()
-    except (ValueError, ValidationError) as error:
-        detail = error.message if isinstance(error, ValidationError) else str(error)
-        print(f"GET /health violates its OpenAPI contract: {detail}", file=sys.stderr)
+    except ContractViolation as error:
+        print(VIOLATION_PREFIX + str(error), file=sys.stderr)
         raise SystemExit(1) from None
+    except Exception as error:
+        print(f"GET /health check could not run: {type(error).__name__}: {error}", file=sys.stderr)
+        raise SystemExit(2) from None
     print("GET /health matches its OpenAPI response contract")

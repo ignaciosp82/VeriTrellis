@@ -114,3 +114,8 @@ timeout_seconds = 30
 selector = "http-openapi-contract"
 command = ["python", "-B", "examples/http-contract/contract_check_test.py"]
 timeout_seconds = 30
+
+[profiles.http-mutation]
+selector = "http-mutation-outcomes"
+command = ["python", "-B", "examples/http-contract/mutation_pilot_test.py"]
+timeout_seconds = 45

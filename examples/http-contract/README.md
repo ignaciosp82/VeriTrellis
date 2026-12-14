@@ -12,8 +12,8 @@ Copy this directory into its own Git repository. Install the dependencies in a P
 python -m pip install -r requirements.txt
 vt init
 vt requirements import --apply
-vt verify --all --dry-run --format json
-vt verify --all --approve DIGEST_FROM_PREVIEW
+vt verify --requirement HTTP-001 --criterion HTTP-001-01 --profile http-contract --dry-run --format json
+vt verify --requirement HTTP-001 --criterion HTTP-001-01 --profile http-contract --approve DIGEST_FROM_PREVIEW
 ```
 
 Record the passing commit as `BASE_SHA`. Remove only the `version` entry from the object returned by `health()` in `service.py` and commit the change. Repeat the preview and approval with the new digest. The test exits unsuccessfully with `'version' is a required property`. Keep the same checkout and database so both revisions' evidence remains available.
@@ -25,3 +25,21 @@ vt report --base BASE_SHA --format html
 ```
 
 The evolution section shows `REGRESSION` for `HTTP-001-01`. The HTML report links the passing base and failing proposed evidence records.
+
+## Mutation pilot
+
+From the conforming revision, run `python -B mutation_pilot.py` to print the JSON mutation report. The pilot runs the unchanged OpenAPI check in a fresh temporary copy for each case.
+
+| Mutation | Expected result |
+|---|---|
+| Remove `version` | `KILLED` because the response violates the contract. |
+| Change `version` from `1.0.0` to `2.0.0` | `SURVIVED` because the schema requires a nonempty string and does not constrain its value. |
+| Raise an exception in the HTTP handler | `ERROR` because the check cannot obtain a response. |
+
+The command exits with code 2 if the baseline fails or a mutation has an execution error, code 1 if a mutation survives without an execution error, and code 0 if all mutations are detected. This example deliberately exits 2 and still emits all three classifications. `vt` records whether the test of those expected classifications passes, while `mutation_pilot.py` emits the per-mutation details.
+
+```sh
+vt verify --requirement HTTP-002 --criterion HTTP-002-01 --profile http-mutation --dry-run
+vt verify --requirement HTTP-002 --criterion HTTP-002-01 --profile http-mutation --approve DIGEST_FROM_PREVIEW
+vt history HTTP-002
+```
