@@ -1,0 +1,24 @@
+[paths]
+mappings = ["test-mappings.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[profiles.compliant]
+selector = "policy.py::test_policy[compliant]"
+command = ["python"]
+result_format = "pytest"
+timeout_seconds = 30
+
+[profiles.violation]
+selector = "policy.py::test_policy[violation]"
+command = ["python"]
+result_format = "pytest"
+timeout_seconds = 30
+
+[profiles.incomplete]
+selector = "policy.py::test_policy[incomplete]"
+command = ["python"]
+result_format = "pytest"
+timeout_seconds = 30

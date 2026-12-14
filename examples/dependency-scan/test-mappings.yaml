@@ -1,0 +1,9 @@
+requirements:
+  - id: SEC-001
+    criteria:
+      - id: SEC-001-01
+        tests: ["policy.py::test_policy[compliant]"]
+      - id: SEC-001-02
+        tests: ["policy.py::test_policy[violation]"]
+      - id: SEC-001-03
+        tests: ["policy.py::test_policy[incomplete]"]

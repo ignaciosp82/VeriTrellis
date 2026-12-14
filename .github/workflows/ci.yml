@@ -40,6 +40,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install pytest -r examples/http-contract/requirements.txt
+      - name: Verify dependency scan evidence
+        run: |
+          go build -o "$RUNNER_TEMP/vt" ./cmd/vt
+          python examples/dependency-scan/pilot.py "$RUNNER_TEMP/vt" "$RUNNER_TEMP/dependency-scan"
       - name: Verify the project with vt
         run: python scripts/self_verify.py --report "$RUNNER_TEMP/self-verification.json"
       - uses: actions/upload-artifact@v4
@@ -49,6 +53,7 @@ jobs:
           path: |
             ${{ runner.temp }}/self-verification*.json
             ${{ runner.temp }}/self-verification.html
+            ${{ runner.temp }}/dependency-scan/*.json
 
   docker-isolation:
     runs-on: ubuntu-latest

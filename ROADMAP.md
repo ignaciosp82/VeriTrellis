@@ -768,9 +768,9 @@ Measure whether linked tests detect changes to behavior. The [HTTP pilot](exampl
 
 ### 13.2. Security Testing
 
-Check locked dependencies against project policy. The [dependency scan proposal](openspec/changes/dependency-scan-pilot/) is open.
+Check locked dependencies against project policy. The [offline pilot](examples/dependency-scan/) verifies a single locked npm dependency against synthetic advisories under [SEC-001](openspec/specs/dependency-security/).
 
-**Proposed approach.** Select one scanner and lockfile. Validate structured output before applying a severity threshold. Preserve package, installed version, advisory and severity.
+**Proposed approach.** Extend the pilot to a maintained scanner with a versioned advisory source. Validate structured output before applying a severity threshold. Preserve package, installed version, advisory and severity.
 
 **Example.** `security.minimum_severity = "high"`
 
