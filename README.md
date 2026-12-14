@@ -1,9 +1,20 @@
 # VeriTrellis
 
+[![CI](https://github.com/ignaciosp82/VeriTrellis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ignaciosp82/VeriTrellis/actions/workflows/ci.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/ignaciosp82/VeriTrellis?logo=github)](https://github.com/ignaciosp82/VeriTrellis/releases/latest)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/ignaciosp82/VeriTrellis?logo=go)](https://go.dev/)
+[![Downloads](https://img.shields.io/github/downloads/ignaciosp82/VeriTrellis/total)](https://github.com/ignaciosp82/VeriTrellis/releases)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue)
+![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
+
+**From requirements to verifiable evidence.**
+
 VeriTrellis (`vt`) is a local-first CLI that links software requirements to tests
 and records which checks passed on a specific Git revision. It works with
 projects developed by people or coding agents and keeps evidence in a local
 SQLite database.
+
+[Getting Started](#install) · [Releases](https://github.com/ignaciosp82/VeriTrellis/releases) · [Roadmap](ROADMAP.md) · [Specifications](openspec/specs)
 
 ## What it does
 

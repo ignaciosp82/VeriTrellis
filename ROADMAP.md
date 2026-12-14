@@ -802,6 +802,12 @@ The next increment would validate adoption in a project with an existing build a
 
 The next increment would summarize trends across several executions, including coverage, regressions, and recoveries. Verify the trend on a project that passes, regresses, and recovers across three revisions, with incomplete evidence shown explicitly.
 
+### 13.7. Verification Badges
+
+Generate SVG badges from VeriTrellis results in CI so projects can show verification status, the share of requirements verified, and the number of regressions when a baseline is available. Link each badge to the report for the revision it represents.
+
+Show missing or incomplete evidence explicitly. Verify the badge output in a pilot that passes, regresses, and recovers across revisions, including a run without a comparison baseline.
+
 ## 14. First Release Scope (MVP)
 
 The first release focuses on a reliable verification engine. Its scope includes:
