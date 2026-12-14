@@ -1,0 +1,25 @@
+# CLI reference
+
+Run commands from the project root. Use `vt --version` to identify the installed build and `vt --help` for its command list. These pages describe the repository version. Older releases may have fewer commands.
+
+| Command | Description |
+| --- | --- |
+| [`vt init`](init.md) | Initialize local configuration and SQLite storage. |
+| [`vt scan`](scan.md) | Discover importable specifications without saving requirements. |
+| [`vt requirements import`](requirements-import.md) | Preview or apply requirement and criterion changes. |
+| [`vt requirement`](requirement.md) | Inspect source, criteria, task links, files, tests and evidence. |
+| [`vt status`](status.md) | Summarize verification coverage for the current revision. |
+| [`vt verify`](verify.md) | Preview and approve automated checks. |
+| [`vt evidence add-manual`](evidence.md) | Record a human review for a manual criterion. |
+| [`vt history`](history.md) | Read chronological attempts and reviews, including retries. |
+| [`vt diff`](diff.md) | Compare revisions and identify affected checks and regressions. |
+| [`vt report`](report.md) | Export states, evidence and revision comparisons. |
+| [`vt gate`](gate.md) | Evaluate quality policies against recorded evidence. |
+| [`vt integrate`](integrate.md) | Install the project skill for a coding agent. |
+| [`vt mcp serve`](mcp.md) | Serve read-only project queries over MCP stdio. |
+
+## Try the examples
+
+Copy the [JavaScript pilot](../../examples/downstream-js/) into a separate Git repository with Node.js available. Commit the files, run `vt init`, preview and apply the import, then inspect `DIS-001`. Output excerpts use illustrative IDs. Replace approval placeholders with the digest of the plan you reviewed. Examples with `HEAD~1` need at least two commits.
+
+See [configuration](../configuration.md), [test mappings](../test-mappings.md), [quality gates](../quality-gates.md) and [troubleshooting](../troubleshooting.md).

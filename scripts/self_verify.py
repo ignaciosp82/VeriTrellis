@@ -115,9 +115,9 @@ def verify(source, output, run_data, docker=False):
         scratch = Path(directory)
         root = scratch / "project"
         root.mkdir()
-        for name in ("cmd", "examples", "internal", "openspec/specs", "scripts", "specs"):
+        for name in ("cmd", "docs", "examples", "internal", "openspec/specs", "openspec/changes", "scripts", "specs"):
             shutil.copytree(source / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in ("go.mod", "go.sum"):
+        for name in ("go.mod", "go.sum", "README.md", "ROADMAP.md"):
             shutil.copy2(source / name, root / name)
         if docker:
             (root / "veritrellis.toml").write_text(docker_configuration(), encoding="utf-8")
