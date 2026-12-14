@@ -117,6 +117,7 @@ Codex and OpenCode can also use the read-only MCP server over stdio. See
   isolation model.
 - [Roadmap](ROADMAP.md) covers the product design and planned work.
 - [JavaScript CI example](examples/downstream-js/) shows how to verify scenarios in another repository using a pinned release and GitHub Actions.
+- [HTTP contract pilot](examples/http-contract/) maps an OpenAPI response test to a scenario and detects a missing-field regression between revisions.
 
 Run `go test ./...` and `go vet ./...` before submitting a change. Use
 [OpenSpec changes](openspec/changes/) for changes to supported behavior and
