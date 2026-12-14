@@ -1,0 +1,17 @@
+# Troubleshooting
+
+Start with `vt --version`, `vt --help` and `git status --short` in the project root. Capture the revision and the full diagnostic when reporting a problem.
+
+| Symptom | What to check |
+| --- | --- |
+| Command missing | Compare the installed help with the [command index](cli/README.md). Build from source for changes awaiting release. |
+| No specifications found | Run [scan](cli/scan.md). Check source paths, importer and file conventions in [configuration](configuration.md). |
+| Import conflict | Preview [the import](cli/requirements-import.md), locate duplicate IDs and correct the source before applying. |
+| Check excluded | Inspect [requirement details](cli/requirement.md). Compare criterion ID, test selector and profile with the [mapping](test-mappings.md). |
+| Dirty worktree | Review uncommitted changes. Store report output outside the checkout and commit intended changes before collecting evidence. |
+| Execution blocked | Check the selected execution mode, local executable or Docker image. Review the [security model](security.md). |
+| Approval mismatch | Preview the same selection again and review the new command and revision before approving. |
+| Historical pass but current status pending | Compare the latest attempt with current source, revision, profile and environment. Reimport changed criteria and verify again. |
+| Missing comparison | Fetch the ancestor and collect both revisions in one database. See [diff](cli/diff.md). |
+| Gate returns 2 | Read each JSON rule's reason. Supply an explicit base for regressions and resolve missing evidence. See [quality gates](quality-gates.md). |
+| MCP client cannot start | Configure absolute paths and reserve standard output for protocol messages. See [MCP](cli/mcp.md). |

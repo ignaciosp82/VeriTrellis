@@ -1,9 +1,8 @@
 # Architecture
 
 `cmd/vt` exposes the CLI. Application services coordinate project discovery,
-configuration and persistence. The requirements and evidence rules will be kept
-independent of the CLI, SQLite, Git and test runners so that a future MCP
-server can use the same services.
+configuration and persistence. The CLI and the local read-only MCP server
+share project queries for requirements and evidence.
 
 The initial entry point is `vt init`. It operates on the current directory,
 looks for specification files and test framework markers, and prepares local

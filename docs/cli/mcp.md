@@ -1,0 +1,41 @@
+# vt mcp serve
+
+Serve read-only project queries over MCP stdio.
+
+## Usage
+
+```text
+vt mcp serve --project <path>
+```
+
+## Arguments and options
+
+| Argument | Meaning |
+| --- | --- |
+| `--project` | Required path to an initialized project. Prefer an absolute path. |
+
+## Prerequisites
+
+Initialize the project and import requirements. Configure a [client](../architecture.md#local-mcp-server) to launch the server and exchange JSON-RPC messages over standard input and output.
+
+## Examples
+
+```sh
+vt mcp serve --project /absolute/path/to/project
+```
+
+## Example output
+
+The server waits for a client handshake. A tools/list response includes get_project_status.
+
+## Exit codes
+
+0 on success and 1 on error.
+
+## Common errors
+
+If the client cannot connect, check the executable and project paths. Use the CLI for imports and approved verification runs.
+
+## Related commands
+
+[vt integrate](integrate.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)

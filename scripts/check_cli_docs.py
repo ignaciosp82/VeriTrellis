@@ -1,0 +1,90 @@
+"""Check the published CLI index, argument lists, links and safe examples."""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+CLI = DOCS / "cli"
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def check_links(path):
+    for target in re.findall(r"\]\(([^)]+)\)", read(path)):
+        if target.startswith(("https://", "http://")):
+            continue
+        name, _, anchor = target.partition("#")
+        dest = path.parent / name if name else path
+        if not dest.exists():
+            raise ValueError(f"{path}: missing {target}")
+        if anchor:
+            headings = re.findall(r"^#+ (.+)$", read(dest), re.MULTILINE)
+            if anchor not in [h.lower().replace(" ", "-") for h in headings]:
+                raise ValueError(f"{path}: missing heading {target}")
+
+
+def check_reference(binary):
+    help_text = subprocess.check_output([binary, "--help"], text=True)
+    commands = {}
+    for usage in help_text.removeprefix("Usage: ").split(" | vt "):
+        name = re.match(r"[a-z-]+(?: [a-z][a-z-]*)*", usage.removeprefix("vt ")).group()
+        commands.setdefault(name, set()).update(re.findall(r"--[a-z-]+", usage))
+
+    for index in (ROOT / "README.md", CLI / "README.md"):
+        rows = re.findall(r"^\| \[`vt ([a-z -]+)`\]\(([^)]+)\)", read(index), re.MULTILINE)
+        if sorted(name for name, _ in rows) != sorted(commands):
+            raise ValueError(f"{index}: expected {sorted(commands)}, found {rows}")
+        for name, link in rows:
+            page = read(index.parent / link)
+            options = set(re.findall(r"^\| `(--[a-z-]+)`", page, re.MULTILINE))
+            syntax = page.split("## Usage")[1].split("## Arguments")[0]
+            if not page.startswith("# vt " + name + "\n") or options != commands[name] or set(re.findall(r"--[a-z-]+", syntax)) != options:
+                raise ValueError(f"{name}: expected {commands[name]}, found {options}")
+
+    for name, flags in commands.items():
+        if name in ("init", "scan", "requirements import"):
+            continue
+        proc = subprocess.run([binary, *name.split(), "--help"], capture_output=True, text=True)
+        actual = {"--" + flag for flag in re.findall(r"^  -([a-z-]+)\b", proc.stdout + proc.stderr, re.MULTILINE)}
+        if actual != flags:
+            raise ValueError(f"{name}: parser flags {actual} differ from help {flags}")
+
+    check_links(ROOT / "README.md")
+    for page in CLI.glob("*.md"):
+        check_links(page)
+    for guide in ("configuration", "test-mappings", "quality-gates", "troubleshooting"):
+        check_links(DOCS / (guide + ".md"))
+
+
+def check_examples(binary, root):
+    root.mkdir()
+    shutil.copytree(ROOT / "examples/downstream-js/openspec", root / "openspec")
+    for name in ("init", "scan", "requirements-import", "requirement", "status", "history", "report", "integrate"):
+        page = read(CLI / (name + ".md"))
+        examples = page.split("```sh\n")[1].split("```")[0].splitlines()
+        expected = page.split("```text\n")[-1].splitlines()[0]
+        output = []
+        for example in examples:
+            if ">" in example:
+                continue
+            command, *args = example.split()
+            if command != "vt" or args[0] not in ("init", "scan", "requirements", "requirement", "status", "history", "report", "integrate"):
+                raise ValueError(f"unexpected example {example}")
+            output.append(subprocess.check_output([binary, *args], cwd=root, text=True))
+        if expected not in "".join(output):
+            raise ValueError(f"{name}: expected {expected!r}, received {output}")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as temp:
+        binary = Path(temp) / ("vt.exe" if os.name == "nt" else "vt")
+        subprocess.run(["go", "build", "-mod=readonly", "-o", binary, "./cmd/vt"], cwd=ROOT, check=True)
+        check_reference(binary)
+        check_examples(binary, Path(temp) / "discount")
+        print("CLI reference and examples verified.")

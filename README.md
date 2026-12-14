@@ -76,79 +76,27 @@ vt requirement IMP-002
 vt status
 ```
 
-For your own project, configure specification paths and a mapping file in
-`veritrellis.toml`. Map the test selector to the imported **criterion ID** and
-configure a verification profile with the same selector. The
-[implementation guide](docs/implementation-plan.md#verify-each-change-with-veritrellis)
-walks through a complete example using this repository's test mappings and
-profiles.
+To run a check, [map a criterion to a test](docs/test-mappings.md) and commit the configuration. On a clean revision, run `vt verify --all --dry-run`. Review the commands and use the printed digest with `vt verify --all --approve DIGEST_FROM_PREVIEW`. Inspect the results with `vt status`.
 
-On a clean Git revision with a configured mapping and profile, preview the
-command before approving the run. Replace the example IDs, profile name, and
-approval digest with the values for your project.
+## CLI reference
 
-```sh
-vt verify --requirement REQ-001 --criterion SC-001 --profile example --dry-run
-vt verify --requirement REQ-001 --criterion SC-001 --profile example --approve DIGEST_FROM_PREVIEW
-vt report --format markdown
-```
+Use `vt --help` to check your installed version against the [command index](docs/cli/README.md).
 
-For all configured automated checks, start with
-`vt verify --all --dry-run` and use the batch digest with
-`vt verify --all --approve DIGEST_FROM_PREVIEW`. The preview also lists
-manual criteria and checks without runnable profiles.
-
-A mapping identifies the intended test. The approved run records the evidence.
-Use `vt history REQ-001` or `vt history --format json REQ-001` to see each
-recorded check attempt and manual review in chronological order, including
-retries on the same commit. Each entry shows its previous result for the same
-check or manual criterion when one exists. Use `vt status` for the requirement's
-current verification state.
-
-Use `vt report --base <revision> --format html` to compare an ancestor with
-the current clean revision. The evolution summary groups regressions,
-recoveries, and evidence gaps by requirement. Available base and head outcomes
-link to their evidence rows in Markdown and HTML. JSON includes the same
-evidence IDs and fragments.
-
-## Quality gates
-
-Commit a policy such as [release.toml](examples/downstream-js/release.toml).
-With a build from this branch, run the following in a clean checkout after
-recording both revisions' evidence in the same project database.
-
-```sh
-vt gate --policy release.toml --base HEAD~1 --format json
-```
-
-Set either or both integer limits under `[quality_gates]`. The minimum verified
-percentage (0–100) uses all imported requirements and compares before rounding.
-Pending criteria or an empty scope make this metric unavailable.
-`maximum_regressions` counts confirmed automated check regressions and requires
-an explicit base. Missing or incomparable evidence makes that comparison
-incomplete. A confirmed excess still fails the rule.
-
-| Exit | Decision |
+| Command | Description |
 | --- | --- |
-| 0 | PASSED, all rules satisfied or waived |
-| 1 | FAILED, at least one confirmed unwaived violation |
-| 2 | INDETERMINATE, required evidence or comparison base missing |
-| 3 | Command error, such as invalid TOML or an invalid revision |
-
-Omit `--format json` for text. Both formats show thresholds and observations.
-Each rule allows one optional exception. Append a table like this to the policy.
-
-```toml
-[[exceptions]]
-rule = "maximum_regressions"
-owner = "release-team"
-reason = "Known failure tracked in issue 123"
-expires = 2026-01-01T00:00:00Z
-```
-
-This example has expired. Before expiry, a violation retains its failed result
-with `waived=true`. Evidence gaps still prevent approval. Review policy changes
-in CI alongside the code. The gate reads existing evidence without running tests.
+| [`vt init`](docs/cli/init.md) | Initialize local configuration and SQLite storage. |
+| [`vt scan`](docs/cli/scan.md) | Discover importable specifications without saving requirements. |
+| [`vt requirements import`](docs/cli/requirements-import.md) | Preview or apply requirement and criterion changes. |
+| [`vt requirement`](docs/cli/requirement.md) | Inspect source, criteria, task links, files, tests and evidence. |
+| [`vt status`](docs/cli/status.md) | Summarize verification coverage for the current revision. |
+| [`vt verify`](docs/cli/verify.md) | Preview and approve automated checks. |
+| [`vt evidence add-manual`](docs/cli/evidence.md) | Record a human review for a manual criterion. |
+| [`vt history`](docs/cli/history.md) | Read chronological attempts and reviews, including retries. |
+| [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |
+| [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
+| [`vt gate`](docs/cli/gate.md) | Evaluate quality policies against recorded evidence. |
+| [`vt integrate`](docs/cli/integrate.md) | Install the project skill for a coding agent. |
+| [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |
 
 ## Coding agents
 
@@ -158,7 +106,12 @@ guides agents through mapping tests, previewing plans, and reading evidence.
 Codex and OpenCode can also use the read-only MCP server over stdio. See
 [client configuration](docs/architecture.md#local-mcp-server).
 
-## Documentation and development
+## Documentation
+
+- [Configuration](docs/configuration.md) covers project settings, profiles and isolation.
+- [Test mappings](docs/test-mappings.md) connects scenarios, files, tasks and tests.
+- [Quality gates](docs/quality-gates.md) explains thresholds and exceptions in CI.
+- [Troubleshooting](docs/troubleshooting.md) covers common diagnostics.
 
 - [Current specifications](openspec/specs/) define supported behavior.
 - [Architecture and configuration](docs/architecture.md) describe import sources,
@@ -168,6 +121,8 @@ Codex and OpenCode can also use the read-only MCP server over stdio. See
 - [Roadmap](ROADMAP.md) covers the product design and planned work.
 - [JavaScript CI example](examples/downstream-js/) shows how to verify scenarios in another repository using a pinned release and GitHub Actions.
 - [HTTP contract pilot](examples/http-contract/) maps an OpenAPI response test to a scenario and detects a missing-field regression between revisions.
+
+## Development
 
 Run `go test ./...` and `go vet ./...` before submitting a change. Use
 [OpenSpec changes](openspec/changes/) for changes to supported behavior and

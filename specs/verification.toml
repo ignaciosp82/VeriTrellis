@@ -5,6 +5,11 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[profiles.cli-reference]
+selector = "cli-reference"
+command = ["python", "-B", "scripts/check_cli_docs.py"]
+timeout_seconds = 180
+
 [profiles.quality-gates]
 selector = "veritrellis/internal/project::TestQualityGates"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestQualityGates$", "./internal/project"]
