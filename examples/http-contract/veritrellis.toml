@@ -1,0 +1,11 @@
+[paths]
+mappings = ["test-mappings.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[profiles.http-contract]
+selector = "health-response-contract"
+command = ["python", "-B", "contract_check.py"]
+timeout_seconds = 15

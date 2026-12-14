@@ -109,3 +109,8 @@ timeout_seconds = 120
 selector = "actions-evolution-summary"
 command = ["python", "-B", "examples/downstream-js/ci_verify_test.py"]
 timeout_seconds = 30
+
+[profiles.http-openapi-contract]
+selector = "http-openapi-contract"
+command = ["python", "-B", "examples/http-contract/contract_check_test.py"]
+timeout_seconds = 30

@@ -1,0 +1,6 @@
+requirements:
+  - id: HTTP-001
+    criteria:
+      - id: HTTP-001-01
+        files: [service.py, openapi.json, contract_check.py]
+        tests: [health-response-contract]
