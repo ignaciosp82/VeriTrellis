@@ -54,11 +54,11 @@ VeriTrellis should answer one question reliably. **Can we demonstrate that the s
 7. **Extensibility.** The architecture supports new test types and integrations.
 8. **Transparency.** The tool explains why a requirement is verified, failed, or pending.
 9. **Security.** Code execution and project changes require explicit controls.
-10. **Interoperability.** VeriTrellis can work alongside SpecTorque, Agent Braid, and other development systems.
+10. **Interoperability.** VeriTrellis consumes documented specification formats and integrates with existing test tools.
 
 ## 2. Relationship to the Existing Ecosystem
 
-VeriTrellis is designed to complement SpecTorque and Agent Braid.
+VeriTrellis connects specification sources to project-owned tests and implementation links.
 
 ### 2.1. SpecTorque Integration
 
@@ -75,25 +75,13 @@ The adapter should:
 
 Specification quality analysis remains SpecTorque's responsibility. The VeriTrellis adapter consumes its documents and reports. Inspect the repository and documented interfaces before relying on an API. Use file-based import when a stable interface is unavailable.
 
-### 2.2. Agent Braid Integration
+### 2.2. Task Traceability
 
-Agent Braid analyzes interactions, dependencies, and potential conflicts between tasks performed by different agents. VeriTrellis can use that task information to relate tasks to implementation results.
-
-The integration should:
-
-- Import task identifiers.
-- Identify tasks related to each requirement.
-- Record responsible agents when the information is available.
-- Identify code changes associated with tasks.
-- Verify task outcomes.
-- Detect regressions after changes are integrated.
-- Record evidence that tasks satisfy their acceptance criteria.
-
-Agent Braid retains responsibility for coordination. VeriTrellis adds verification after implementation and as changes continue. The integration uses documented formats and adapters so it is independent of Agent Braid's internal data structures.
+Project mappings connect requirements to task identifiers and implementation files. Use `vt requirement <id>` to inspect these links alongside tests and evidence. Task scheduling and agent coordination stay with the project's own tools.
 
 ### 2.3. Independence
 
-VeriTrellis must work with neither integration installed. It supports:
+VeriTrellis works independently of external specification tools. It supports:
 
 - Projects with conventional Markdown specifications
 - Projects without a prior planning system
@@ -340,7 +328,7 @@ Represents a verifiable condition within a requirement.
 
 ### 5.4. Task
 
-Represents a development task. It may come from Agent Braid or another system.
+Represents a development task identified by the project.
 
 - `id`
 - `external_id`
@@ -471,10 +459,6 @@ execution_mode = "restricted"
 allow_network = false
 
 [integrations.spectorque]
-enabled = false
-path = "."
-
-[integrations.agent_braid]
 enabled = false
 path = "."
 ```
@@ -766,47 +750,203 @@ Link to or cite original logs and evidence when possible. A web interface can fo
 
 ## 13. Delivered Capabilities and Next Increments
 
-Each section records the available behavior, the next proposed increment, and how to verify it. The [current OpenSpec specifications](openspec/specs/) define delivered behavior.
+The [current specifications](openspec/specs/) define shipped behavior. Each increment below proposes a first implementation and a way to verify it. Command and configuration examples illustrate the intended interface. Consult the [README](README.md) for supported usage. Section 16 gives the proposed delivery order.
 
 ### 13.1. Mutation Testing
 
-The [HTTP mutation pilot](examples/http-contract/#mutation-pilot) runs three controlled changes in temporary copies and reports `KILLED`, `SURVIVED`, and `ERROR`. `vt` verifies the expected classifications, and the pilot writes the detailed JSON separately.
+Measure whether linked tests detect changes to behavior. The [HTTP pilot](examples/http-contract/#mutation-pilot) already classifies three controlled mutations.
 
-The next increment would consume the structured output of an existing mutation tool. Verify on a small fixture that detected mutations, survivors, and execution errors can be traced to the selected revision and test, and that execution errors do not count as detections.
+**Proposed approach.** Import one external mutation report. Preserve the tool version, revision, mutant location and test identifiers where available. Calculate the score as killed divided by killed plus survived, with an empty denominator shown as unknown.
+
+**Example.** `mutation.report = "mutations.json"`
+
+**Dependencies.** A versioned report fixture and explicit test mappings.
+
+**Acceptance and verification.** Compare killed, survived, uncovered and execution-error fixtures against the source report. Show each count separately and flag incomplete runs even when all scored mutants were killed.
+
+**Outside this increment.** Generating mutations in the core or guessing links to requirements.
 
 ### 13.2. Security Testing
 
-The next increment is a dependency scanning pilot. A mapped check runs an approved scanner against a committed lockfile and applies an explicit severity policy. The report identifies the affected dependency and advisory for a policy violation and records an incomplete scan as an execution error.
+Check locked dependencies against project policy. The [dependency scan proposal](openspec/changes/dependency-scan-pilot/) is open.
 
-Verify three deterministic cases in CI using scanner report fixtures: a completed scan that meets policy, a completed scan with a finding that violates policy, and a scan whose output cannot establish a result. Later increments can cover exposed secrets and insecure configurations.
+**Proposed approach.** Select one scanner and lockfile. Validate structured output before applying a severity threshold. Preserve package, installed version, advisory and severity.
+
+**Example.** `security.minimum_severity = "high"`
+
+**Dependencies.** An approved execution profile, committed lockfile and deterministic scanner fixtures.
+
+**Acceptance and verification.** Run the fixtures through vt in CI. Expect PASSED for compliance, FAILED for a policy violation, ERROR for malformed results and TIMEOUT for an expired attempt. Check diagnostics in the report.
+
+**Outside this increment.** Secret scanning, static analysis and configuration checks need separate policies and pilots.
 
 ### 13.3. Contract Testing
 
-The [HTTP contract pilot](examples/http-contract/) maps an OpenAPI response test to an imported scenario and demonstrates a missing-field regression between revisions.
+Detect API incompatibilities. The [HTTP pilot](examples/http-contract/) checks an OpenAPI response and detects a missing required field.
 
-The next increment would verify a second service that already uses an OpenAPI validator. Document how to map its check to an imported criterion, and verify that a passing response and an incompatible response produce revision-bound evidence in CI.
+**Proposed approach.** Map an existing validator in a second service to an imported criterion. Record the operation, contract revision and validator outcome.
+
+**Example.** `contract.operation = "GET /health"`
+
+**Dependencies.** A pinned validator, a service fixture and revision comparisons.
+
+**Acceptance and verification.** Run a compatible response, remove a required field, then restore it. Confirm regression and recovery in CI. An unavailable service must yield an inconclusive check.
+
+**Outside this increment.** Consumer-driven contracts, schema compatibility across releases, AsyncAPI and GraphQL are later candidates.
 
 ### 13.4. AI-Assisted Verification
 
-Start with suggestions for acceptance criteria that lack linked tests. Show the criterion and proposed test or selector, and require explicit human approval before saving a mapping. Verify that dismissing a suggestion leaves project state intact and that approving a mapping still requires a test run before the criterion can be verified.
+Help reviewers find tests for uncovered criteria. Current mappings require explicit links.
+
+**Proposed approach.** Offer ranked selectors from a local test inventory with a rationale. Preview the mapping diff. Require consent before sending project data to a remote provider and record the reviewer decision.
+
+**Example.** `suggestions.provider = "local"`
+
+**Dependencies.** A test inventory, mapping validation and a review interface.
+
+**Acceptance and verification.** Use a deterministic provider. Reject an unknown selector, dismiss a valid suggestion without changing mappings, then approve it. Verify that only a separate successful run supplies passing test evidence.
+
+**Outside this increment.** Automatic test approval, autonomous execution and mandatory hosted services.
 
 ### 13.5. Continuous Verification
 
-The [JavaScript templates](examples/downstream-js/) publish revision comparisons and evidence artifacts for GitHub pull requests and GitLab merge requests. Regression and recovery were verified in the GitHub pilot and a private local GitLab CE pilot.
+Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js/) demonstrated regression and recovery on GitHub Actions and a local GitLab CE instance.
 
-The next increment would validate adoption in a project with an existing build and test workflow. Confirm that the template can run alongside that pipeline, retains evidence on failure, and distinguishes missing baseline evidence from a confirmed regression.
+**Proposed approach.** Run alongside existing jobs, resolve the comparison base and retain reports on failure. Use incremental checks on pull requests and full checks on releases.
+
+**Example.** `vt report --base <revision> --format html`
+
+**Dependencies.** CI access to revision history and baseline evidence. Blocking policies depend on Section 13.10.
+
+**Acceptance and verification.** Exercise a passing change, regression, recovery and missing baseline in a downstream pipeline. Inspect the archived report after each run and confirm the original test job still reports its own outcome.
+
+**Outside this increment.** Replacing the project build or treating missing history as a confirmed regression.
 
 ### 13.6. Verification History
 
-`vt history` shows recorded attempts and manual reviews for one requirement. `vt report --base` summarizes evolution between two revisions and links outcomes to their evidence.
+Track changes over several revisions. Current history covers individual requirements and reports compare two revisions.
 
-The next increment would summarize trends across several executions, including coverage, regressions, and recoveries. Verify the trend on a project that passes, regresses, and recovers across three revisions, with incomplete evidence shown explicitly.
+**Proposed approach.** Order observations along a selected ancestry path. Show verified requirements over the total in scope at each revision. Track additions and removals separately and expose links to attempts.
+
+**Example.** `vt history --trend --limit 10`
+
+**Dependencies.** Stable requirement identifiers and recorded runs. Cross-machine trends depend on Section 13.12.
+
+**Acceptance and verification.** Replay pass, failure and recovery across three revisions. Expect one regression and one recovery. Repeat with missing evidence in the middle and show a gap. Repeated attempts must not inflate revision counts.
+
+**Outside this increment.** Inferring outcomes across gaps or deleting historical runs automatically.
 
 ### 13.7. Verification Badges
 
-Generate SVG badges from VeriTrellis results in CI so projects can show verification status, the share of requirements verified, and the number of regressions when a baseline is available. Link each badge to the report for the revision it represents.
+Publish verification results in project READMEs. The current repository badges describe CI and distribution.
 
-Show missing or incomplete evidence explicitly. Verify the badge output in a pilot that passes, regresses, and recovers across revisions, including a run without a comparison baseline.
+**Proposed approach.** Render SVG and Shields-compatible JSON from the report model. Generate Markdown links to the revision report. Show status, verified requirements divided by all in scope, and regressions against a supplied base.
+
+**Example.** `vt badges --base <revision> --format svg --output badges`
+
+**Dependencies.** Revision reports and a CI publication location. Mutation and security indicators depend on Sections 13.1 and 13.2.
+
+**Acceptance and verification.** Compare labels with JSON reports for pass, regression and recovery. Use green for success, red for confirmed failure and grey for unknown. Show unavailable for an empty denominator or absent comparison. Check links and escape SVG text.
+
+**Outside this increment.** Hosting a badge service or embedding private evidence in public assets.
+
+### 13.8. Advanced Impact Analysis
+
+Identify indirect effects of a change. Current selection relies on explicit links.
+
+**Proposed approach.** Read a project-supplied dependency graph. Traverse reverse dependencies and explain each candidate with a path and origin. Keep inferred candidates distinct from explicit links.
+
+**Example.** `impact.graph = "dependencies.json"`
+
+**Dependencies.** A versioned graph, Git changes and traceability mappings.
+
+**Acceptance and verification.** Change a shared dependency in a fixture with a cycle. List each affected criterion once, explain the path and flag missing graph data as unknown. Compare the selection with a full run.
+
+**Outside this increment.** Claiming that unlinked requirements are unaffected or silently narrowing full verification.
+
+### 13.9. Advanced MCP Integration
+
+Allow agents to request reviewed actions. The [current server](openspec/specs/local-mcp/) exposes local read-only queries.
+
+**Proposed approach.** Start with a verification preview. Bind approval to the project, revision, profile and exact operation. Reuse CLI authorization and record the request and outcome.
+
+**Example.** `mcp.allow_verification_requests = true`
+
+**Dependencies.** Shared execution policy, an approval channel and audit records.
+
+**Acceptance and verification.** Check that default sessions cannot execute. Deny a stale or replayed approval and confirm one approved request records the same evidence as the CLI.
+
+**Outside this increment.** Arbitrary shell commands. Mapping proposals and manual evidence writes require separate permissions and specifications.
+
+### 13.10. Quality Gates
+
+Give CI a reproducible acceptance decision. Existing reports expose the underlying results.
+
+**Proposed approach.** Evaluate versioned project rules against a report. Start with maximum regressions and minimum verified percentage. Record observed values, thresholds and time-limited exceptions with owner and reason.
+
+**Example.** `vt gate --policy release.toml`
+
+**Dependencies.** Report metrics, explicit comparison base for regression rules and documented exit codes.
+
+**Acceptance and verification.** Test exact thresholds, one violation, missing inputs and an expired exception. Require distinct pass, violation and indeterminate outcomes. Only a pass returns zero. Compare local and CI decisions for identical input.
+
+**Outside this increment.** Changing stored evidence or silently waiving missing metrics.
+
+### 13.11. Plugin and Adapter System
+
+Allow new formats without core changes. Current adapters ship with vt.
+
+**Proposed approach.** Pilot a versioned JSON interface for an external importer. Validate identifiers and schema before applying the import. Require an explicitly approved executable.
+
+**Example.** `vt import --adapter example --input requirements.json`
+
+**Dependencies.** A documented protocol, compatibility fixtures and execution controls.
+
+**Acceptance and verification.** Compare a reference import with expected identifiers and criteria. Reject incompatible versions, malformed output and timeouts with no partial writes.
+
+**Outside this increment.** Automatic plugin discovery or installation. Runners and exporters follow after the importer contract stabilizes.
+
+### 13.12. Evidence Portability
+
+Reuse evidence across CI jobs and developer machines. Results currently live in local SQLite databases and exported reports.
+
+**Proposed approach.** Export a versioned bundle with project identity, commit, configuration fingerprints, run IDs and artifact digests. Validate provenance under an explicit trust policy before importing transactionally.
+
+**Example.** `vt evidence export --revision HEAD --output run.zip`
+
+**Dependencies.** Stable evidence identifiers, a manifest schema and a trusted source for provenance.
+
+**Acceptance and verification.** Round-trip a run between clean workspaces. Reimport it without duplicates. Reject altered artifacts, path traversal and foreign projects. Keep valid older evidence historical when the current context differs.
+
+**Outside this increment.** Transferring credentials, approving commands or granting trust based on a checksum alone.
+
+### 13.13. Test Quality Analysis
+
+Identify unreliable checks. Existing history records individual attempts.
+
+**Proposed approach.** Group comparable attempts by selector, revision and execution context. Flag mixed pass and failure results after a configurable sample minimum. Link the observations behind each flag.
+
+**Example.** `quality.minimum_attempts = 5`
+
+**Dependencies.** Comparable execution fingerprints and retained attempts from Section 13.6.
+
+**Acceptance and verification.** Replay a stable test, a mixed sequence and a timeout-only sequence. Flag only the mixed sequence with enough samples. Show execution errors separately and split observations after a context change.
+
+**Outside this increment.** Automatically disabling tests or inferring redundancy from identical outcomes.
+
+### 13.14. Release Verification
+
+Give maintainers a consolidated assessment for a release candidate. Current reports compare two revisions.
+
+**Proposed approach.** Resolve tags to commits and assemble a release report with scope, verified counts, regressions, missing evidence, policy decisions and links to supporting artifacts.
+
+**Example.** `vt release verify --base v0.3.0 --target <candidate>`
+
+**Dependencies.** Revision reports, quality gates and portable evidence for distributed builds.
+
+**Acceptance and verification.** Compare a candidate with its predecessor. Run passing, regressing and incomplete candidates. Confirm every decision resolves to evidence for the intended commit and that missing required artifacts prevent approval.
+
+**Outside this increment.** Publishing releases, signing binaries or overriding maintainer approval.
 
 ## 14. First Release Scope (MVP)
 
@@ -834,11 +974,11 @@ The first release focuses on a reliable verification engine. Its scope includes:
 20. Architecture ready for MCP and external tools.
 21. Downloadable `vt` executables for Windows, macOS, and Linux.
 
-The MVP includes recognition and file-based import of SpecTorque output and establishes extension contracts for Agent Braid and MCP. Agent Braid task import, MCP, HTML reporting, and AI assistance belong to later iterations in the release plan. The [current specifications](openspec/specs/) record capabilities delivered to date, including the read-only MCP server.
+The MVP includes file-based SpecTorque import. Subsequent work delivered the local read-only MCP server and standalone HTML reports. Sections 13.4 and 13.9 cover proposed AI assistance and authorized MCP actions.
 
 ## 15. Project Acceptance Criteria
 
-The initial release targets CA-001 through CA-012 and CA-015 through CA-017. CA-013 and CA-014 apply to the later integrations. These design criteria guide the roadmap. The corresponding [OpenSpec specifications](openspec/specs/) define current behavior.
+These criteria record the original release goals and subsequent integrations. The [current specifications](openspec/specs/) define delivered behavior.
 
 ### CA-001. Initialization
 
@@ -886,7 +1026,7 @@ A verification run can produce both Markdown and JSON reports using the same nor
 
 ### CA-012. Independence
 
-The system works without AI services and without installed copies of SpecTorque or Agent Braid.
+The system works without AI services or installed specification tools.
 
 ### CA-013. MCP
 
@@ -894,7 +1034,7 @@ Claude Code, Codex, and OpenCode should be able to launch the local server over 
 
 ### CA-014. Integration
 
-Given compatible Agent Braid task data, the adapter imports the data and links tasks to requirements while leaving source documents intact. CA-002 covers the import of SpecTorque output.
+Given a mapped task and implementation file, `vt requirement <id>` shows their links to the requirement alongside its checks and evidence. Source documents remain intact.
 
 ### CA-015. Manual Review
 
@@ -910,7 +1050,7 @@ The workflow records individual pytest case evidence in a Python project and evi
 
 ## 16. Development Roadmap
 
-The original rollout planned six phases for the MVP and a seventh for integrations. The [current OpenSpec specifications](openspec/specs/) track delivered behavior independently of this sequence.
+Phases 1–7 record the original rollout and delivered integrations. Phases 8–11 propose an order for the increments in Section 13. Each increment needs an OpenSpec change and verification with vt before it is considered delivered.
 
 ### Phase 1 — Foundations
 
@@ -964,20 +1104,31 @@ The original rollout planned six phases for the MVP and a seventh for integratio
 
 **Outcome**. An MVP usable by others.
 
-### Phase 7 — Post-MVP Integrations
+### Phase 7 — Delivered Integrations and Pilots
 
-- Import tasks from Agent Braid through an adapter for documented formats.
-- Provide a local read-only MCP server over `stdio`, reuse the same services as the CLI, and test with Claude Code, Codex, and OpenCode.
-- Document interfaces and test interoperability using CA-013 and CA-014.
-- Generate HTML reports from the same model as Markdown and JSON.
+The local read-only MCP server and standalone HTML reports are available. The JavaScript CI, HTTP contract and mutation pilots demonstrate specific workflows. Client compatibility in CA-013 requires a separate check for each client.
 
-**Outcome**. Agent ecosystem integration and HTML export.
+### Phase 8 — CI Decisions and Visibility
+
+Start with dependency scanning (13.2), then quality gates (13.10) and badges (13.7). Validate them together in an existing downstream pipeline (13.5). The job decision, badge and report should agree for the same revision and policy.
+
+### Phase 9 — Evidence and Change Analysis
+
+Move evidence between environments (13.12), build multi-revision history (13.6) and evaluate indirect impact (13.8). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
+
+### Phase 10 — External Tools and Agent Workflows
+
+Extend mutation and contract pilots (13.1, 13.3), test the external adapter interface (13.11), then add authorized MCP requests (13.9) and reviewed AI suggestions (13.4). Demonstrate that proposed mappings require approval and that verified results trace back to actual checks.
+
+### Phase 11 — Test Reliability and Release Readiness
+
+Use comparable attempts to identify unreliable tests (13.13) and consolidate the release assessment (13.14). Verify that maintainers can trace the decision to the candidate commit and inspect missing or conflicting evidence.
 
 ## 17. Out of Scope
 
 VeriTrellis verifies, documents, and demonstrates the degree to which software meets its requirements. The following are outside its scope:
 
-- Replacing SpecTorque, Agent Braid, or test frameworks
+- Replacing specification tools or test frameworks
 - Implementing features in the application under verification
 - Guaranteeing that software is defect-free
 - Treating compilation as proof of correctness
@@ -1020,7 +1171,7 @@ Build a maintainable, tested, and documented verification engine for existing so
 2. Identify the components, dependencies, and data contracts.
 3. Define the technical architecture.
 4. Distinguish required MVP work from future features.
-5. Check input formats and Agent Braid contracts against documentation or representative artifacts. Use interfaces that can be verified.
+5. Check input formats and adapter contracts against documentation or representative artifacts. Use interfaces that can be verified.
 6. Use a separate adapter and document its limits when an integration has no stable interface.
 7. Build the deterministic core and its tests first.
 8. Keep AI provider dependencies to what the feature requires.
