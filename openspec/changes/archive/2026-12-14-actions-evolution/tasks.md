@@ -6,7 +6,7 @@
 
 Approved vt runs recorded `PASSED` for `CI-005-01` and `CI-005-02`. Local runs of the pilot workflow helper on GitHub's exact merge revisions confirmed `REGRESSION` with exit code 1 and `FIXED` with exit code 0. Both generated evidence-linked HTML and JSON reports.
 
-Hosted verification remains pending. GitHub rejected both jobs before assigning a runner and cited account payments or the Actions spending limit.
+GitHub initially rejected both jobs before assigning a runner. Both ran on retry. The regression job failed as expected and the recovery job passed. Each published the evolution summary and uploaded the HTML and JSON reports.
 
 - [Regression pilot run](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49275942519)
 - [Recovery pilot run](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49275946872)
