@@ -8,6 +8,12 @@ Pushes run on Linux x64, Windows x64, and macOS Arm64. Pull requests and the int
 
 For pull requests, the job verifies the first parent of GitHub's proposed merge commit and then the proposed merge itself in the same workspace. A failing baseline can provide recovery evidence. The proposed merge determines the check result. The job summary lists the affected requirements, outcome changes and evidence gaps reported by `vt`. Its artifact link downloads both available plans and the HTML and JSON reports, even when verification fails. HTML links each available outcome to the evidence row.
 
+## GitLab CI
+
+Copy `.gitlab-ci.yml` and `ci_verify.py` to the project root and use a Linux x64 runner. In the project's Generic Package Registry, create package `veritrellis`, version `v0.3.0`, containing the original `vt_0.3.0_linux_amd64.tar.gz` and `SHA256SUMS.txt` from the official release. The job downloads both with its own `CI_JOB_TOKEN` and checks the archive before running `vt`. [Generic Package Registry documentation](https://docs.gitlab.com/user/packages/generic_packages/)
+
+A detached merge request compares the GitLab diff base with the proposed source revision. Merged results and merge trains compare the first parent with the proposed merge commit. The job keeps both revisions in one workspace so evidence can be compared, and gates on the proposed revision. Read the evolution in the job log or the **VeriTrellis evidence** artifacts, which include Markdown, HTML, JSON and the available plans on both success and failure. Push pipelines verify their checked-out revision. [GitLab merge request pipelines](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/)
+
 ## Pilot validation
 
 With `v0.3.0-rc.1` and `v0.3.0` from the official releases, `vt` recorded a regression (`PASSED` → `FAILED`) and a recovery (`FAILED` → `PASSED`) in the private JavaScript pilot. Each run uploaded both plans and the HTML and JSON reports.

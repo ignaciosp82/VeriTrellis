@@ -164,6 +164,12 @@ requirements:
         tests: [actions-evolution-summary]
       - id: CI-005-02
         tests: [actions-evolution-summary]
+  - id: CI-006
+    criteria:
+      - id: CI-006-01
+        tests: [actions-evolution-summary]
+      - id: CI-006-02
+        tests: [actions-evolution-summary]
   - id: TRC-004
     tasks: [TASK-TRACEABILITY]
     criteria:
