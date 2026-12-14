@@ -37,6 +37,7 @@
   {{if .ContextIssue}}<p>Verification context unavailable: {{.ContextIssue}}</p>{{end}}
   <nav aria-label="Report sections">
     <a href="#summary">Summary</a>
+    {{if .Evolution}}<a href="#evolution">Verification evolution</a>{{end}}
     <a href="#requirements">Requirements and evidence</a>
     <a href="#comparison">Regression comparison</a>
     {{if .Actions}}<a href="#actions">Actions</a>{{end}}
@@ -54,6 +55,22 @@
     {{if .Summary.LastEvidence}}<div><dt>Latest evidence</dt><dd>{{.Summary.LastEvidence}}</dd></div>{{end}}
   </dl>
 </section>
+{{with .Evolution}}
+<section id="evolution">
+  <h2>Verification evolution</h2>
+  <p>Base <code>{{.Base}}</code> · Head <code>{{.Head}}</code></p>
+  {{if .Counts}}<p>{{counts .Counts}}</p>{{end}}
+  {{range .Requirements}}
+  <article>
+    <h3>{{.ID}} {{.Title}}</h3>
+    <div class="table"><table>
+      <thead><tr><th>Criterion</th><th>Kind</th><th>Check</th><th>Profile</th><th>Change</th><th>Base evidence</th><th>Head evidence</th><th>Reason</th></tr></thead>
+      <tbody>{{range .Changes}}<tr><td>{{.Criterion}}</td><td>{{.Kind}}</td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.State}}</td><td>{{template "evolutionEvidence" .Base}}</td><td>{{template "evolutionEvidence" .Head}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody>
+    </table></div>
+  </article>
+  {{else}}<p>No outcome changes or evidence gaps.</p>{{end}}
+</section>
+{{end}}
 <section id="requirements">
   <h2>Requirements and evidence</h2>
   {{range .Requirements}}{{$requirement := .}}
@@ -72,14 +89,14 @@
     <div class="table"><table>
       <caption>Automated evidence</caption>
       <thead><tr><th>Evidence</th><th>Context</th><th>Result</th><th>Revision</th><th>Selector</th><th>Profile</th><th>Recorded</th><th>Duration (ms)</th><th>Exit code</th></tr></thead>
-      <tbody>{{range .Evidence}}<tr><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.RecordedAt}}</td><td>{{.DurationMS}}</td><td>{{if ne .ExitCode nil}}{{.ExitCode}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .Evidence}}<tr id="{{.Anchor}}"><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.RecordedAt}}</td><td>{{.DurationMS}}</td><td>{{if ne .ExitCode nil}}{{.ExitCode}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
     </table></div>
     {{end}}
     {{if .ManualHistory}}
     <div class="table"><table>
       <caption>Manual reviews</caption>
       <thead><tr><th>Review</th><th>Context</th><th>Result</th><th>Revision</th><th>Author</th><th>Recorded</th><th>Description</th></tr></thead>
-      <tbody>{{range .ManualHistory}}<tr><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td>{{.Author}}</td><td>{{.Recorded}}</td><td class="description">{{.Description}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .ManualHistory}}<tr id="{{.Anchor}}"><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td>{{.Author}}</td><td>{{.Recorded}}</td><td class="description">{{.Description}}</td></tr>{{end}}</tbody>
     </table></div>
     {{end}}
     {{end}}
@@ -112,6 +129,7 @@
 </main>
 </body>
 </html>
+{{define "evolutionEvidence"}}{{with .}}<a href="{{.Fragment}}">{{.Result}} #{{.ID}}</a>{{else}}—{{end}}{{end}}
 {{define "traceability"}}
 {{if or .Files .Tasks}}
 <ul>

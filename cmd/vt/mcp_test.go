@@ -91,7 +91,7 @@ func checkMCP(t *testing.T, root, executable, statusJSON string, evidenceID int6
 	}
 	var details project.RequirementDetails
 	call("get_requirement_details", map[string]any{"id": "REQ-001"}, &details)
-	if len(details.Criteria) != 2 || len(details.Criteria[0].Tests) != 1 || details.Criteria[0].Tests[0].Selector != "changed" {
+	if len(details.Criteria) != 3 || len(details.Criteria[0].Tests) != 1 || details.Criteria[0].Tests[0].Selector != "changed" {
 		t.Fatalf("unexpected details: %+v", details)
 	}
 	var failures struct {
@@ -108,7 +108,7 @@ func checkMCP(t *testing.T, root, executable, statusJSON string, evidenceID int6
 		Pending []string `json:"pending_criteria"`
 	}
 	call("get_requirement_coverage", map[string]any{"id": "REQ-001"}, &coverage)
-	if !slices.Equal(coverage.Mapped, []string{"SC-001", "SC-002"}) || !slices.Equal(coverage.Pending, []string{"SC-002"}) {
+	if !slices.Equal(coverage.Mapped, []string{"SC-001", "SC-002"}) || !slices.Equal(coverage.Pending, []string{"SC-002", "SC-003"}) {
 		t.Fatalf("unexpected coverage: %+v", coverage)
 	}
 	var impact project.PathImpact

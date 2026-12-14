@@ -94,6 +94,12 @@ retries on the same commit. Each entry shows its previous result for the same
 check or manual criterion when one exists. Use `vt status` for the requirement's
 current verification state.
 
+Use `vt report --base <revision> --format html` to compare an ancestor with
+the current clean revision. The evolution summary groups regressions,
+recoveries, and evidence gaps by requirement. Available base and head outcomes
+link to their evidence rows in Markdown and HTML. JSON includes the same
+evidence IDs and fragments.
+
 ## Coding agents
 
 Install the shared project skill with `vt integrate --agent claude-code`,

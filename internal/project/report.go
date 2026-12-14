@@ -14,6 +14,7 @@ type VerificationReport struct {
 	Requirements    []ReportRequirement `json:"requirements"`
 	Comparison      *RevisionDiff       `json:"comparison,omitempty"`
 	ComparisonIssue string              `json:"comparison_issue,omitempty"`
+	Evolution       *ReportEvolution    `json:"evolution,omitempty"`
 	Actions         []string            `json:"actions"`
 }
 
@@ -51,6 +52,7 @@ type ReportCriterion struct {
 
 type ReportEvidence struct {
 	ID         int64  `json:"id"`
+	Anchor     string `json:"anchor"`
 	Result     string `json:"result"`
 	Revision   string `json:"revision"`
 	Selector   string `json:"selector"`
@@ -63,7 +65,8 @@ type ReportEvidence struct {
 
 type ReportManualReview struct {
 	ManualEvidence
-	Current bool `json:"current"`
+	Anchor  string `json:"anchor"`
+	Current bool   `json:"current"`
 }
 
 // GenerateReport reads the verification database once for both views.
@@ -128,6 +131,9 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 		}
 		report.Requirements = append(report.Requirements, row)
 	}
+	if report.Comparison != nil {
+		report.Evolution = summarizeEvolution(report.Comparison, report.Requirements)
+	}
 	if report.Summary.ConfirmedRegressions > 0 {
 		report.Actions = append(report.Actions, "Review confirmed regressions and their base and head evidence.")
 	}
@@ -163,7 +169,7 @@ func reportCriterion(summary *ReportSummary, status CriterionStatus, details Cri
 	}
 	for _, evidence := range details.Evidence {
 		row.Evidence = append(row.Evidence, ReportEvidence{
-			ID: evidence.ID, Result: evidence.Result, Revision: evidence.Revision, Selector: evidence.Selector,
+			ID: evidence.ID, Anchor: evidenceAnchor("automated", evidence.ID), Result: evidence.Result, Revision: evidence.Revision, Selector: evidence.Selector,
 			Profile: evidence.profile, RecordedAt: evidence.Recorded, DurationMS: evidence.durationMS,
 			ExitCode: evidence.exitCode, Current: current[evidence.ID],
 		})
@@ -171,7 +177,7 @@ func reportCriterion(summary *ReportSummary, status CriterionStatus, details Cri
 		summary.LastEvidence = max(summary.LastEvidence, evidence.Recorded)
 	}
 	for _, review := range details.ManualEvidence {
-		row.ManualHistory = append(row.ManualHistory, ReportManualReview{ManualEvidence: review,
+		row.ManualHistory = append(row.ManualHistory, ReportManualReview{ManualEvidence: review, Anchor: evidenceAnchor("manual", review.ID),
 			Current: status.ManualReview != nil && status.ManualReview.ID == review.ID})
 		summary.ManualEvidence++
 		summary.LastEvidence = max(summary.LastEvidence, review.Recorded)
