@@ -764,31 +764,43 @@ No automated evidence available.
 
 Link to or cite original logs and evidence when possible. A web interface can follow delivery of the core engine.
 
-## 13. Future Capabilities
+## 13. Delivered Capabilities and Next Increments
+
+Each section records the available behavior, the next proposed increment, and how to verify it. The [current OpenSpec specifications](openspec/specs/) define delivered behavior.
 
 ### 13.1. Mutation Testing
 
-Make controlled code changes to check whether tests detect the introduced faults. This measures a suite's ability to detect defects beyond the number of tests.
+The [HTTP mutation pilot](examples/http-contract/#mutation-pilot) runs three controlled changes in temporary copies and reports `KILLED`, `SURVIVED`, and `ERROR`. `vt` verifies the expected classifications, and the pilot writes the detailed JSON separately.
+
+The next increment would consume the structured output of an existing mutation tool. Verify on a small fixture that detected mutations, survivors, and execution errors can be traced to the selected revision and test, and that execution errors do not count as detections.
 
 ### 13.2. Security Testing
 
-Integrate security analysis tools with configurable checks for vulnerable dependencies, exposed secrets, insecure configurations, authentication and authorization issues, input validation, and common application security risks.
+The next increment is a dependency scanning pilot. A mapped check runs an approved scanner against a committed lockfile and applies an explicit severity policy. The report identifies the affected dependency and advisory for a policy violation and records an incomplete scan as an execution error.
+
+Verify three deterministic cases in CI using scanner report fixtures: a completed scan that meets policy, a completed scan with a finding that violates policy, and a scan whose output cannot establish a result. Later increments can cover exposed secrets and insecure configurations.
 
 ### 13.3. Contract Testing
 
-Verify contracts between services, endpoints, and components.
+The [HTTP contract pilot](examples/http-contract/) maps an OpenAPI response test to an imported scenario and demonstrates a missing-field regression between revisions.
+
+The next increment would verify a second service that already uses an OpenAPI validator. Document how to map its check to an imported criterion, and verify that a passing response and an incompatible response produce revision-bound evidence in CI.
 
 ### 13.4. AI-Assisted Verification
 
-Use AI models to analyze complex acceptance criteria, propose test scenarios, identify edge cases, suggest requirement-to-code links, explain results, and propose remediation tasks. Keep AI suggestions separate from verified evidence.
+Start with suggestions for acceptance criteria that lack linked tests. Show the criterion and proposed test or selector, and require explicit human approval before saving a mapping. Verify that dismissing a suggestion leaves project state intact and that approving a mapping still requires a test run before the criterion can be verified.
 
 ### 13.5. Continuous Verification
 
-Integrate with GitHub Actions, GitLab CI, and other CI/CD systems. Each pull request could show affected requirements, executed tests, detected regressions, compliance status, and associated evidence.
+The [JavaScript templates](examples/downstream-js/) publish revision comparisons and evidence artifacts for GitHub pull requests and GitLab merge requests. Regression and recovery were verified in the GitHub pilot and a private local GitLab CE pilot.
+
+The next increment would validate adoption in a project with an existing build and test workflow. Confirm that the template can run alongside that pipeline, retains evidence on failure, and distinguishes missing baseline evidence from a confirmed regression.
 
 ### 13.6. Verification History
 
-Track project quality over time so users can see which requirements improved or regressed, which regressions occurred, how many tests were added, which agents contributed to changes, and which issues were resolved.
+`vt history` shows recorded attempts and manual reviews for one requirement. `vt report --base` summarizes evolution between two revisions and links outcomes to their evidence.
+
+The next increment would summarize trends across several executions, including coverage, regressions, and recoveries. Verify the trend on a project that passes, regresses, and recovers across three revisions, with incomplete evidence shown explicitly.
 
 ## 14. First Release Scope (MVP)
 
