@@ -104,3 +104,8 @@ selector = "veritrellis/cmd/vt::TestVerificationHistory"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationHistory$", "./cmd/vt"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.actions-evolution-summary]
+selector = "actions-evolution-summary"
+command = ["python", "-B", "examples/downstream-js/ci_verify_test.py"]
+timeout_seconds = 30
