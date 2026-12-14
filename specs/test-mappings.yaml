@@ -6,6 +6,16 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: GAT-001
+    criteria:
+      - id: GAT-001-01
+        tests: ["veritrellis/internal/project::TestQualityGates"]
+      - id: GAT-001-02
+        tests: ["veritrellis/internal/project::TestQualityGates"]
+      - id: GAT-001-03
+        tests: ["veritrellis/internal/project::TestQualityGates"]
+      - id: GAT-001-04
+        tests: ["veritrellis/internal/project::TestQualityGates"]
   - id: SEC-001
     criteria:
       - id: SEC-001-01

@@ -23,8 +23,17 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Getwd, os.Stdout)
 	stop()
+	if errors.Is(err, errGateIncomplete) {
+		os.Exit(2)
+	}
+	if errors.Is(err, errGateFailed) {
+		os.Exit(1)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "vt:", err)
+		if len(os.Args) > 1 && os.Args[1] == "gate" {
+			os.Exit(3)
+		}
 		os.Exit(1)
 	}
 }
@@ -35,7 +44,7 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve --project <path> | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt status [--format text|json] | vt report [--format markdown|json|html] [--base <revision>] | vt diff [--base <revision>] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve --project <path> | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt report [--format markdown|json|html] [--base <revision>] | vt diff [--base <revision>] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -63,6 +72,8 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return integrate(root, args[1:], out)
 	case args[0] == "report":
 		return showReport(ctx, root, args[1:], out)
+	case args[0] == "gate":
+		return showGate(ctx, root, args[1:], out)
 	case args[0] == "history":
 		return showHistory(ctx, root, args[1:], out)
 	case args[0] == "diff":

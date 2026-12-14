@@ -880,11 +880,11 @@ Allow agents to request reviewed actions. The [current server](openspec/specs/lo
 
 ### 13.10. Quality Gates
 
-Give CI a reproducible acceptance decision. Existing reports expose the underlying results.
+The [quality gate](README.md#quality-gates) evaluates current report evidence for local and CI decisions.
 
-**Proposed approach.** Evaluate versioned project rules against a report. Start with maximum regressions and minimum verified percentage. Record observed values, thresholds and time-limited exceptions with owner and reason.
+**Implemented behavior.** Evaluate maximum automated regressions and minimum verified percentage. Record observed values, thresholds and time-limited exceptions with owner and reason.
 
-**Example.** `vt gate --policy release.toml`
+**Example.** `vt gate --policy release.toml --base HEAD~1 --format json`
 
 **Dependencies.** Report metrics, explicit comparison base for regression rules and documented exit codes.
 
