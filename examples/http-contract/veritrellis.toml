@@ -9,3 +9,8 @@ allow_network = true
 selector = "health-response-contract"
 command = ["python", "-B", "contract_check.py"]
 timeout_seconds = 15
+
+[profiles.http-mutation]
+selector = "health-mutation-outcomes"
+command = ["python", "-B", "mutation_pilot_test.py"]
+timeout_seconds = 45

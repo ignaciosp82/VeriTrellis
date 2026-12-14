@@ -1,9 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from jsonschema import ValidationError
-
-from contract_check import check_health
+from contract_check import ContractViolation, check_health
 
 
 class HealthContractTest(unittest.TestCase):
@@ -12,7 +10,7 @@ class HealthContractTest(unittest.TestCase):
 
     def test_rejects_a_missing_version(self):
         with patch("service.health", return_value={"status": "ok"}):
-            with self.assertRaisesRegex(ValidationError, "'version' is a required property"):
+            with self.assertRaisesRegex(ContractViolation, "'version' is a required property"):
                 check_health()
 
 
