@@ -5,6 +5,12 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[profiles.interactive-report]
+selector = "veritrellis/cmd/vt::TestInteractiveReport"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestInteractiveReport$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 180
+
 [profiles.cli-reference]
 selector = "cli-reference"
 command = ["python", "-B", "scripts/check_cli_docs.py"]

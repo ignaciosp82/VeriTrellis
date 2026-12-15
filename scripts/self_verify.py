@@ -110,7 +110,28 @@ class SelectionTest(unittest.TestCase):
             self.assertIn(expected, summary)
 
 
-def verify(source, output, run_data, docker=False):
+def pilot_results(directory):
+    def read(name):
+        return json.loads((directory / name).read_text(encoding="utf-8"))
+
+    results = []
+    for case in ("missing-base", "missing-head", "regression", "recovery"):
+        gate = read(f"quality-gates/{case}.json")
+        metrics = [f"{rule['name']} = {rule['observed']} ({rule['result']})"
+                   for rule in gate["rules"]]
+        results.append({"title": f"JavaScript · {case}", "result": gate["result"],
+                        "detail": " · ".join([gate["revision"][:8], *metrics])})
+    for criterion in read("dependency-scan/vt.json")["requirements"][0]["criteria"]:
+        evidence = criterion["evidence_history"][0]
+        record = read(f"dependency-scan/{evidence['profile']}.json")
+        details = [f"{v['name']} {v['version']} · {v['advisory']} · {v['severity']}"
+                   for v in record.get("violations", [])]
+        results.append({"title": "npm · " + criterion["title"], "result": evidence["result"],
+                        "detail": record.get("error") or " · ".join(details) or criterion["id"]})
+    return results
+
+
+def verify(source, output, run_data, docker=False, pilots=False):
     with tempfile.TemporaryDirectory(prefix="vt-self-verify-") as directory:
         scratch = Path(directory)
         root = scratch / "project"
@@ -175,7 +196,12 @@ def verify(source, output, run_data, docker=False):
         report = json.loads(report_text)
         output.write_text(report_text, encoding="utf-8")
         run_data["results"] = current_results(report)
-        output.with_suffix(".html").write_text(vt("report", "--format", "html"), encoding="utf-8")
+        html_args = ["report", "--format", "html"]
+        if pilots:
+            path = scratch / "pilots.json"
+            path.write_text(json.dumps(pilot_results(output.parent)), encoding="utf-8")
+            html_args.extend(["--pilots", str(path)])
+        output.with_suffix(".html").write_text(vt(*html_args), encoding="utf-8")
         if execution_error is not None:
             raise execution_error
         if incomplete := [check for check in checks if run_data["results"].get(check) != "PASSED"]:
@@ -194,6 +220,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-selection", action="store_true")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--pilots", action="store_true", help="include CI pilot artifacts next to the report")
     parser.add_argument("--docker", action="store_true", help="run the Docker isolation scenario")
     args = parser.parse_args()
     if args.test_selection:
@@ -202,7 +229,7 @@ if __name__ == "__main__":
         run_data = {"preview": {}, "results": {}}
         passed = False
         try:
-            verify(Path(__file__).resolve().parents[1], args.report.resolve(), run_data, args.docker)
+            verify(Path(__file__).resolve().parents[1], args.report.resolve(), run_data, args.docker, args.pilots)
             passed = True
         finally:
             if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
