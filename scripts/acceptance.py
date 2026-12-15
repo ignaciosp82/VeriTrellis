@@ -164,7 +164,7 @@ def offline(root):
     fixture(root, "offline", False)
     shutil.copy2(shutil.which("vt"), root / "vt")
     output = run(root, "docker", "run", "--rm", "--network", "none", "--pull=never",
-                 "--user", "65532:65532", "--read-only", "--tmpfs", "/work:rw,nosuid,nodev",
+                 "--user", "65532:65532", "--read-only", "--tmpfs", "/work:rw,nosuid,nodev,mode=1777",
                  "-v", f"{root}:/source:ro", "-w", "/work", self_verify.DOCKER_IMAGE,
                  "sh", "-ec", """if command -v openspec; then exit 1; fi
 cp -R /source/openspec /source/veritrellis.toml /source/mapping.yaml .
