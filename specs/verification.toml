@@ -5,6 +5,12 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[profiles.init-project]
+selector = "veritrellis/cmd/vt::TestInitGitProject"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestInitGitProject$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.interactive-report]
 selector = "veritrellis/cmd/vt::TestInteractiveReport"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestInteractiveReport$", "./cmd/vt"]

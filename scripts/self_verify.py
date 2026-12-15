@@ -61,7 +61,24 @@ def current_results(report):
     }
 
 
-def summarize(preview, results, passed):
+def check_selected(checks, results):
+    incomplete = [check for check in checks if results.get(check) != "PASSED"]
+    if incomplete:
+        raise RuntimeError(f"self-verification incomplete: {incomplete}")
+
+
+def check_coverage(report, gaps):
+    states = {(item["id"], criterion["id"]): criterion["state"]
+              for item in report["requirements"] for criterion in item["criteria"]}
+    pending = {key for key, state in states.items() if state == "PENDING"}
+    invalid = {key for key, state in states.items() if state not in {"VERIFIED", "PENDING"}}
+    expected = {(key.rsplit("-", 1)[0], key) for key in gaps}
+    if not states or invalid or expected != pending:
+        raise RuntimeError(f"coverage drift: unreviewed={sorted(pending - expected)}, "
+                           f"resolved or removed={sorted(expected - pending)}, failed={sorted(invalid)}")
+
+
+def summarize(preview, results, passed, counts=None):
     checks = [
         (check["requirement"], check["criterion"], check["profile"])
         for check in preview.get("checks", [])
@@ -70,8 +87,13 @@ def summarize(preview, results, passed):
     exclusions = [check["reason"] for check in preview.get("excluded", [])]
     missing = outcomes.count(None)
     passing = outcomes.count("PASSED")
+    coverage = ""
+    if counts:
+        coverage = (f"**Verified criteria: {counts['VERIFIED']}/{sum(counts.values())}** "
+                    f"({counts['PENDING']} pending, {counts['FAILED']} failed)\n\n")
     return (
-        f"### VeriTrellis verification · {'Passed' if passed else 'Failed'}\n\n"
+        f"### VeriTrellis selected checks · {'Passed' if passed else 'Failed'}\n\n"
+        f"{coverage}"
         "| Check outcome | Count |\n| --- | ---: |\n"
         f"| Selected | {len(checks)} |\n"
         f"| Passed with current evidence | {passing} |\n"
@@ -86,6 +108,27 @@ def summarize(preview, results, passed):
 
 
 class SelectionTest(unittest.TestCase):
+    def test_selected_checks_require_current_passing_results(self):
+        key = ("T-001", "T-001-01", "smoke")
+        for result in (None, "FAILED", "SKIPPED", "TIMEOUT", "ERROR"):
+            with self.assertRaisesRegex(RuntimeError, "T-001-01"):
+                check_selected([key], {} if result is None else {key: result})
+        check_selected([key], {key: "PASSED"})
+
+    def test_coverage_inventory(self):
+        criterion = {"id": "T-001-01", "state": "PENDING"}
+        report = {"requirements": [{"id": "T-001", "criteria": [criterion]}]}
+        gaps = {"T-001-01": "needs a test"}
+        check_coverage(report, gaps)
+        with self.assertRaisesRegex(RuntimeError, "T-001-01"):
+            check_coverage(report, {})
+        for state in ("VERIFIED", "FAILED"):
+            criterion["state"] = state
+            with self.assertRaisesRegex(RuntimeError, "T-001-01"):
+                check_coverage(report, gaps)
+        counts = {"VERIFIED": 1, "PENDING": 1, "FAILED": 0}
+        self.assertIn("Verified criteria: 1/2", summarize({}, {}, True, counts))
+
     def test_requires_an_approvable_batch(self):
         preview = {"checks": [{"requirement": "REQ-001", "criterion": "SC-001", "profile": "smoke"}],
                    "approval": "digest", "blocked": []}
@@ -196,6 +239,7 @@ def verify(source, output, run_data, docker=False, pilots=False):
         report = json.loads(report_text)
         output.write_text(report_text, encoding="utf-8")
         run_data["results"] = current_results(report)
+        run_data["counts"] = report["summary"]["criterion_states"]
         html_args = ["report", "--format", "html"]
         if pilots:
             path = scratch / "pilots.json"
@@ -204,9 +248,10 @@ def verify(source, output, run_data, docker=False, pilots=False):
         output.with_suffix(".html").write_text(vt(*html_args), encoding="utf-8")
         if execution_error is not None:
             raise execution_error
-        if incomplete := [check for check in checks if run_data["results"].get(check) != "PASSED"]:
-            raise RuntimeError(f"self-verification incomplete: {incomplete}")
-        if docker:
+        check_selected(checks, run_data["results"])
+        if not docker:
+            check_coverage(report, json.loads((root / "specs/coverage-gaps.json").read_text(encoding="utf-8")))
+        else:
             criterion = next(
                 criterion for item in report["requirements"] if item["id"] == DOCKER_CHECK[0]
                 for criterion in item["criteria"] if criterion["id"] == DOCKER_CHECK[1]
@@ -234,6 +279,6 @@ if __name__ == "__main__":
         finally:
             if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with Path(summary_path).open("a", encoding="utf-8") as summary:
-                    summary.write(summarize(run_data["preview"], run_data["results"], passed))
+                    summary.write(summarize(run_data["preview"], run_data["results"], passed, run_data.get("counts")))
     else:
         parser.error("--report is required")

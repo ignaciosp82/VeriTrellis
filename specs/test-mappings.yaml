@@ -6,6 +6,121 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: IMP-001
+    criteria:
+      - id: IMP-001-01
+        tests:
+          - "veritrellis/cmd/vt::TestImportOpenSpecProject"
+          - "veritrellis/cmd/vt::TestImportGenericMarkdown"
+          - "veritrellis/cmd/vt::TestImportNativeFormat"
+          - "veritrellis/cmd/vt::TestImportSpecKit"
+          - "veritrellis/cmd/vt::TestImportSpecKitty"
+          - "veritrellis/cmd/vt::TestImportKiro"
+          - "veritrellis/cmd/vt::TestImportBMAD"
+          - "veritrellis/cmd/vt::TestImportZeeSpec"
+          - "veritrellis/cmd/vt::TestImportSpecTorque"
+      - id: IMP-001-03
+        tests: ["veritrellis/cmd/vt::TestImportGenericMarkdown"]
+  - id: INIT-001
+    criteria:
+      - id: INIT-001-01
+        tests: ["veritrellis/cmd/vt::TestInitGitProject"]
+      - id: INIT-001-02
+        tests: ["veritrellis/cmd/vt::TestInitGitProject"]
+  - id: IMP-003
+    criteria:
+      - id: IMP-003-01
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+      - id: IMP-003-02
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+      - id: IMP-003-03
+        tests: ["veritrellis/cmd/vt::TestImportGenericMarkdown"]
+  - id: IMP-005
+    criteria:
+      - id: IMP-005-01
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+  - id: IMP-006
+    criteria:
+      - id: IMP-006-01
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+  - id: IMP-007
+    criteria:
+      - id: IMP-007-01
+        tests: ["veritrellis/cmd/vt::TestImportGenericMarkdown"]
+      - id: IMP-007-02
+        tests: ["veritrellis/cmd/vt::TestImportGenericMarkdown"]
+  - id: TRC-001
+    criteria:
+      - id: TRC-001-01
+        tests: ["veritrellis/cmd/vt::TestChangedVerificationReportsRegression"]
+  - id: TRC-002
+    criteria:
+      - id: TRC-002-01
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+  - id: TRC-003
+    criteria:
+      - id: TRC-003-01
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+      - id: TRC-003-02
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+  - id: EVD-001
+    criteria:
+      - id: EVD-001-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-001-02
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: EVD-002
+    criteria:
+      - id: EVD-002-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-002-02
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: EVD-003
+    criteria:
+      - id: EVD-003-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-003-02
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: EVD-006
+    criteria:
+      - id: EVD-006-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-006-02
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: EVD-007
+    criteria:
+      - id: EVD-007-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-007-02
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-007-03
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: EXE-001
+    criteria:
+      - id: EXE-001-02
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: EXE-002
+    criteria:
+      - id: EXE-002-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EXE-002-02
+        tests: ["veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"]
+  - id: EXE-003
+    criteria:
+      - id: EXE-003-01
+        tests: ["veritrellis/internal/project::TestPytestRunner"]
+      - id: EXE-003-02
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: EXE-004
+    criteria:
+      - id: EXE-004-01
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+  - id: CI-007
+    criteria:
+      - id: CI-007-01
+        tests: ["ci-check-selection"]
+      - id: CI-007-02
+        tests: ["ci-check-selection"]
   - id: RPT-005
     criteria:
       - id: RPT-005-01
@@ -99,7 +214,7 @@ requirements:
   - id: EVD-005
     criteria:
       - id: EVD-005-01
-        manual: true
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
   - id: IMP-008
     criteria:
       - id: IMP-008-01
@@ -188,23 +303,13 @@ requirements:
       - id: RPT-004-02
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
-  - id: CI-005
-    criteria:
-      - id: CI-005-01
-        tests: [actions-evolution-summary]
-      - id: CI-005-02
-        tests: [actions-evolution-summary]
   - id: CI-006
     criteria:
-      - id: CI-006-01
-        tests: [actions-evolution-summary]
       - id: CI-006-02
         tests: [actions-evolution-summary]
   - id: CTR-001
     criteria:
       - id: CTR-001-01
-        tests: [http-openapi-contract]
-      - id: CTR-001-02
         tests: [http-openapi-contract]
   - id: MUT-001
     criteria:

@@ -171,7 +171,7 @@ timeout_seconds = 10
 		t.Fatalf("preview created evidence:\n%s", details)
 	}
 	details := ok("requirement", "REQ-001")
-	for _, line := range []string{"Task: TASK-002 Maintain interface", "Task source: work/tasks.md",
+	for _, line := range []string{"Criterion: SC-001 Changed", "Mapped test: changed", "PASSED changed at commit " + base, "Task: TASK-002 Maintain interface", "Task source: work/tasks.md",
 		"Task: TASK-001 Update behavior (declared in tasks.yaml, linked from mapping.yaml)", "Implementation file: behavior.txt"} {
 		if !strings.Contains(details, line) {
 			t.Fatalf("missing traceability for %q:\n%s", line, details)
