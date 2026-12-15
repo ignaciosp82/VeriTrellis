@@ -584,3 +584,14 @@ select {
     order: 1;
   }
 }
+
+.coverage { margin: -10px 0 24px; }
+.support-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 16px; }
+.support { display: flex; gap: 16px; align-items: center; font-weight: 600; }
+.support strong { font-size: 28px; color: var(--green); font-variant-numeric: tabular-nums; }
+.support small { display: block; font-weight: 400; }
+.coverage p, .support small { color: var(--muted); font-size: 13px; }
+.distribution { flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
+.distribution button { font-size: 13px; padding: 5px 10px; }
+.tools.facets { padding-top: 0; border-top: none; }
+.facets select { flex: 1 1 175px; min-width: 0; }

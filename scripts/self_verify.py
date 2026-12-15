@@ -27,6 +27,9 @@ def docker_configuration():
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
         raise RuntimeError(f"unexpected local Docker image ID: {image}")
     return f"""
+[project]
+name = "VeriTrellis"
+
 [paths]
 mappings = ["specs/test-mappings.yaml"]
 

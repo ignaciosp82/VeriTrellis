@@ -21,6 +21,8 @@ import (
 )
 
 type verificationProfile struct {
+	EvidenceType   string   `toml:"evidence_type,omitempty"`
+	EvidenceOrigin string   `toml:"evidence_origin,omitempty"`
 	Selector       string   `toml:"selector"`
 	Command        []string `toml:"command"`
 	TimeoutSeconds int      `toml:"timeout_seconds"`
@@ -29,6 +31,8 @@ type verificationProfile struct {
 }
 
 type VerificationPlan struct {
+	EvidenceType                                              string `json:"evidence_type,omitempty"`
+	EvidenceOrigin                                            string `json:"evidence_origin,omitempty"`
 	Root, Revision, Requirement, Criterion, Profile, Selector string
 	MappingSources                                            []string
 	CriterionContent                                          string
@@ -139,6 +143,9 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 	default:
 		return resolvedProfile{}, fmt.Errorf("unsupported result format %q", profile.ResultFormat)
 	}
+	if err := profile.validateEvidence(); err != nil {
+		return resolvedProfile{}, err
+	}
 	resolved := resolvedProfile{verificationProfile: profile, command: slices.Clone(profile.Command)}
 	if mode == "docker" {
 		docker, err := resolveDocker(ctx, profile.Image)
@@ -173,6 +180,7 @@ func buildVerificationPlan(root, revision, database string, details RequirementD
 		return VerificationPlan{}, fmt.Errorf("profile %q is not mapped to criterion %q", profileName, criterion.ID)
 	}
 	plan := VerificationPlan{
+		EvidenceType: profile.EvidenceType, EvidenceOrigin: profile.EvidenceOrigin,
 		Root: root, Revision: revision, Requirement: details.ID, Criterion: criterion.ID,
 		Profile: profileName, Selector: profile.Selector, Command: profile.command, TimeoutSeconds: profile.TimeoutSeconds, ResultFormat: profile.ResultFormat,
 		MappingSources: mappings, CriterionContent: criterion.Title + "\n" + criterion.Body,
@@ -324,12 +332,13 @@ func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval st
 		if err != nil {
 			return err
 		}
+		kind, origin := current.evidenceSource()
 		return conn.QueryRowContext(ctx, `
 			INSERT INTO verification_evidence
-			  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING id`, plan.criterionID, plan.Revision, plan.Selector, plan.Profile, plan.Approval,
-			plan.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds()).Scan(&result.ID)
+			plan.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin).Scan(&result.ID)
 	})
 	return result, err
 }

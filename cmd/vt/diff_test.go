@@ -83,6 +83,7 @@ execution_mode = "local"
 allow_network = true
 
 [profiles.changed]
+evidence_type = "test"
 selector = "changed"
 command = [%q, "-test.run=^TestVerificationSubprocess$", "--", "from-file"]
 timeout_seconds = 10
@@ -154,7 +155,7 @@ timeout_seconds = 10
 	if err := json.Unmarshal([]byte(verified), &verifiedReport); err != nil ||
 		len(verifiedReport.Requirements) != 1 || verifiedReport.Requirements[0].Criteria[0].State != "VERIFIED" ||
 		len(verifiedReport.Requirements[0].Criteria[0].Evidence) != 1 ||
-		!verifiedReport.Requirements[0].Criteria[0].Evidence[0].Current {
+		!verifiedReport.Requirements[0].Criteria[0].Evidence[0].Current || verifiedReport.Requirements[0].Criteria[0].Evidence[0].Type != "test" || verifiedReport.Summary.DirectTestCriteria != 1 {
 		t.Fatalf("approved mapping did not produce current evidence: %v\n%s", err, verified)
 	}
 	write("behavior.txt", "fail")

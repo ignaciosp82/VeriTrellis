@@ -27,7 +27,7 @@ func TestInteractiveReport(t *testing.T) {
 		if strings.Contains(page, attack) || strings.Count(page, "<script") != 2 || !strings.Contains(page, "<script>"+dashboardJS+"</script>") {
 			t.Fatal("unexpected executable content")
 		}
-		for _, anchor := range []string{"evidence-automated-1", "evidence-manual-2", "full", "dashboard"} {
+		for _, anchor := range []string{"evidence-automated-1", "evidence-manual-2", "full", "dashboard", "evidence_type", "origin", "method", "freshness"} {
 			if !strings.Contains(page, `id="`+anchor+`"`) {
 				t.Fatal(anchor)
 			}

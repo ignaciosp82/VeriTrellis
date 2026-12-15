@@ -1,3 +1,6 @@
+[project]
+name = "VeriTrellis"
+
 [paths]
 mappings = ["specs/test-mappings.yaml"]
 
@@ -20,6 +23,7 @@ timeout_seconds = 180
 [profiles.cli-reference]
 selector = "cli-reference"
 command = ["python", "-B", "scripts/check_cli_docs.py"]
+evidence_type = "documentation"
 timeout_seconds = 180
 
 [profiles.quality-gates]
@@ -31,6 +35,7 @@ timeout_seconds = 120
 [profiles.dependency-policy]
 selector = "dependency-policy"
 command = ["python", "-B", "examples/dependency-scan/check_policy.py"]
+evidence_type = "analysis"
 timeout_seconds = 30
 
 [profiles.select-importer]
@@ -42,6 +47,7 @@ timeout_seconds = 120
 [profiles.ci-check-selection]
 selector = "ci-check-selection"
 command = ["python", "scripts/self_verify.py", "--test-selection"]
+evidence_type = "test"
 timeout_seconds = 30
 
 [profiles.verify-approval]
@@ -53,6 +59,7 @@ timeout_seconds = 120
 [profiles.release-package]
 selector = "release-package"
 command = ["python", "scripts/release.py", "self-test"]
+evidence_type = "artifact"
 timeout_seconds = 180
 
 [profiles.import-scenario]
@@ -136,84 +143,121 @@ timeout_seconds = 120
 [profiles.actions-evolution-summary]
 selector = "actions-evolution-summary"
 command = ["python", "-B", "examples/downstream-js/ci_verify_test.py"]
+evidence_type = "test"
 timeout_seconds = 30
 
 [profiles.http-openapi-contract]
 selector = "http-openapi-contract"
 command = ["python", "-B", "examples/http-contract/contract_check_test.py"]
+evidence_type = "test"
 timeout_seconds = 30
 
 [profiles.http-mutation]
 selector = "http-mutation-outcomes"
 command = ["python", "-B", "examples/http-contract/mutation_pilot_test.py"]
+evidence_type = "analysis"
 timeout_seconds = 45
 
 [profiles.ci-docker-replay]
 selector = "ci-docker-replay"
 command = ["python", "-B", "scripts/acceptance.py", "isolation"]
+evidence_type = "infrastructure"
+evidence_origin = "docker"
 timeout_seconds = 180
 
 [profiles.acceptance-isolation]
 selector = "acceptance-isolation"
 command = ["python", "-B", "scripts/acceptance.py", "isolation"]
+evidence_type = "infrastructure"
+evidence_origin = "docker"
 timeout_seconds = 180
 
 [profiles.isolation-replay]
 selector = "examples/isolation/check.py"
 command = ["python", "-B", "scripts/acceptance.py", "isolation"]
+evidence_type = "infrastructure"
+evidence_origin = "docker"
 timeout_seconds = 180
 
 [profiles.acceptance-missing]
 selector = "acceptance-missing"
 command = ["python", "-B", "scripts/acceptance.py", "missing"]
+evidence_type = "test"
 timeout_seconds = 180
 
 [profiles.acceptance-contract]
 selector = "acceptance-contract"
 command = ["python", "-B", "scripts/acceptance.py", "contract"]
+evidence_type = "test"
 timeout_seconds = 180
 
 [profiles.acceptance-precedence]
 selector = "acceptance-precedence"
 command = ["python", "-B", "scripts/acceptance.py", "precedence"]
+evidence_type = "test"
 timeout_seconds = 180
 
 [profiles.acceptance-latest]
 selector = "acceptance-latest"
 command = ["python", "-B", "scripts/acceptance.py", "latest"]
+evidence_type = "test"
 timeout_seconds = 180
 
 [profiles.acceptance-links]
 selector = "acceptance-links"
 command = ["python", "-B", "scripts/acceptance.py", "links"]
+evidence_type = "test"
 timeout_seconds = 180
 
 [profiles.acceptance-timeout]
 selector = "acceptance-timeout"
 command = ["python", "-B", "scripts/acceptance.py", "timeout"]
+evidence_type = "test"
 timeout_seconds = 180
 
 [profiles.acceptance-offline]
 selector = "acceptance-offline"
 command = ["python", "-B", "scripts/acceptance.py", "offline"]
+evidence_type = "test"
+evidence_origin = "docker"
 timeout_seconds = 180
 
 [profiles.receipt-ci-005-01]
 selector = "receipt-ci-005-01"
 command = ["python", "-B", "scripts/pilot_receipts.py", "CI-005-01"]
+evidence_type = "receipt"
+evidence_origin = "github-actions"
 timeout_seconds = 30
 
 [profiles.receipt-ci-006-01]
 selector = "receipt-ci-006-01"
 command = ["python", "-B", "scripts/pilot_receipts.py", "CI-006-01"]
+evidence_type = "receipt"
+evidence_origin = "gitlab-ci"
 timeout_seconds = 30
 
 [profiles.receipt-dst-002-01]
 selector = "receipt-dst-002-01"
 command = ["python", "-B", "scripts/pilot_receipts.py", "DST-002-01"]
+evidence_type = "receipt"
+evidence_origin = "github-actions"
 timeout_seconds = 30
 
 [profiles.receipt-dst-003-01]
 selector = "receipt-dst-003-01"
 command = ["python", "-B", "scripts/pilot_receipts.py", "DST-003-01"]
+evidence_type = "receipt"
+evidence_origin = "github-actions"
 timeout_seconds = 30
+
+[profiles.legacy-evidence]
+selector = "veritrellis/internal/project::TestLegacyEvidenceClassification"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestLegacyEvidenceClassification$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.evidence-support]
+selector = "veritrellis/internal/project::TestEvidenceSupport"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceSupport$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120

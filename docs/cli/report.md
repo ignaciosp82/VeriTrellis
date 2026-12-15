@@ -42,6 +42,40 @@ vt report --base HEAD~1 --format html > ../verification.html
 # VeriTrellis report: discount
 ```
 
+## Evidence classification
+
+Set the project name and declare the purpose of generic commands in `veritrellis.toml`.
+
+```toml
+[project]
+name = "Discount service"
+
+[profiles.discount]
+selector = "negative-discount"
+command = ["node", "--test", "discount.test.mjs"]
+timeout_seconds = 30
+evidence_type = "test"
+evidence_origin = "local"
+```
+
+Types are `test`, `documentation`, `analysis`, `infrastructure`, `artifact` and `receipt`.
+Go test JSON and pytest default to test. Generic commands default to unclassified.
+Origins are `local`, `docker`, `github-actions`, `gitlab-ci` and `external`.
+The default follows the runner, with external as the default for local receipt checks.
+Use receipt for a check of previously recorded results. Its method is recorded and
+its selected evidence is marked reused. Manual reviews are classified automatically.
+These declarations describe the approved profile and do not authenticate a provider.
+
+The HTML overview and JSON summary count verified criteria with a selected passing
+direct test (`direct_test_criteria`) and with a recorded result, external provider
+or manual approval (`external_or_manual_criteria`). Both percentages use all criteria
+as the denominator. They may overlap. The type distribution counts selected records.
+Historical records and superseded results on the same revision (stale) contribute
+to neither metric. Older databases retain unknown provenance after migration.
+
+Combine type, origin, method and freshness filters to match a single observation.
+Use the evidence tab to export one CSV row per matching observation.
+
 ## Exit codes
 
 0 on success and 1 on error.
