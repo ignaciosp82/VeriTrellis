@@ -77,6 +77,10 @@ jobs:
           python-version: '3.12'
       - name: Verify the Docker isolation boundary with vt
         run: python scripts/self_verify.py --docker --report "$RUNNER_TEMP/docker-isolation.json"
+      - name: Exercise offline import with visible diagnostics
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/vt" ./cmd/vt
+          PATH="$RUNNER_TEMP:$PATH" python -B scripts/acceptance.py offline
       - uses: actions/upload-artifact@v4
         if: always()
         with:

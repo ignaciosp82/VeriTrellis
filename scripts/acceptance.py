@@ -164,12 +164,15 @@ def offline(root):
     fixture(root, "offline", False)
     shutil.copy2(shutil.which("vt"), root / "vt")
     output = run(root, "docker", "run", "--rm", "--network", "none", "--pull=never",
-                 "-v", f"{root}:/work", "-w", "/work", self_verify.DOCKER_IMAGE,
+                 "--user", "65532:65532", "--read-only", "--tmpfs", "/work:rw,nosuid,nodev",
+                 "-v", f"{root}:/source:ro", "-w", "/work", self_verify.DOCKER_IMAGE,
                  "sh", "-ec", """if command -v openspec; then exit 1; fi
-./vt init
-./vt scan | grep REQ-001
-./vt requirements import --apply
-./vt requirement REQ-001""")
+cp -R /source/openspec /source/veritrellis.toml /source/mapping.yaml .
+/source/vt init
+/source/vt scan > scan.txt
+grep REQ-001 scan.txt
+/source/vt requirements import --apply
+/source/vt requirement REQ-001""")
     assert "SC-001" in output, output
 
 
