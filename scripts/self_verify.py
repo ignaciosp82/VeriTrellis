@@ -187,6 +187,7 @@ def verify(source, output, run_data, docker=False, pilots=False):
             (root / "veritrellis.toml").write_text(docker_configuration(), encoding="utf-8")
         else:
             shutil.copy2(root / "specs/verification.toml", root / "veritrellis.toml")
+            (scratch / "missing-comparison").mkdir()
         binary = scratch / ("vt.exe" if os.name == "nt" else "vt")
         subprocess.run(["go", "build", "-mod=readonly", "-o", str(binary), "./cmd/vt"],
                        cwd=root, env=dict(os.environ, CGO_ENABLED="0"), check=True)
@@ -194,10 +195,14 @@ def verify(source, output, run_data, docker=False, pilots=False):
         def git(*args):
             subprocess.run(["git", *args], cwd=root, check=True)
 
+        env = dict(os.environ, PATH=str(scratch) + os.pathsep + os.environ["PATH"])
+        if docker:
+            env["VT_HOST_ONLY"] = "should not enter the container"
+
         def invoke_vt(*args):
             return subprocess.run(
                 [str(binary), *args], cwd=root, text=True, capture_output=True,
-                env=dict(os.environ, VT_HOST_ONLY="should not enter the container") if docker else None,
+                env=env,
             )
         def vt(*args):
             result = invoke_vt(*args)
@@ -250,6 +255,9 @@ def verify(source, output, run_data, docker=False, pilots=False):
             raise execution_error
         check_selected(checks, run_data["results"])
         if not docker:
+            retained = scratch / "missing-comparison"
+            if retained.is_dir():
+                shutil.copytree(retained, output.parent / retained.name, dirs_exist_ok=True)
             check_coverage(report, json.loads((root / "specs/coverage-gaps.json").read_text(encoding="utf-8")))
         else:
             criterion = next(

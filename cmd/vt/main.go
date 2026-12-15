@@ -87,11 +87,19 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 	case len(args) == 1 && args[0] == "init":
 		return initialize(ctx, root, out)
 	case len(args) == 1 && args[0] == "scan":
-		items, err := project.ScanRequirements(root)
+		items, automatic, err := project.ScanRequirements(root)
 		if err != nil {
 			return err
 		}
+		warned := false
 		for _, item := range items {
+			// Spec Kitty also accepts the legacy Spec Kit grammar.
+			if automatic && !warned && item.Format == requirements.FormatSpecKit {
+				if _, err := fmt.Fprintln(out, "Ambiguous format: Spec Kit files also match Spec Kitty. Using Spec Kit by default. Set paths.importer to override."); err != nil {
+					return err
+				}
+				warned = true
+			}
 			if err := printRequirement(out, item.Format, item); err != nil {
 				return err
 			}

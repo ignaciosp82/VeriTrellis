@@ -12,12 +12,13 @@ import (
 	"veritrellis/internal/requirements"
 )
 
-func ScanRequirements(root string) ([]requirements.Requirement, error) {
+func ScanRequirements(root string) ([]requirements.Requirement, bool, error) {
 	cfg, _, err := loadConfiguration(filepath.Join(root, ConfigFile), filepath.Base(root))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
+	items, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
+	return items, cfg.Paths.Importer == "" || cfg.Paths.Importer == "auto", err
 }
 
 func scanRequirements(root string, patterns []string, importer string) ([]requirements.Requirement, error) {

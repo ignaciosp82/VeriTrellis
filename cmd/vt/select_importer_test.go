@@ -47,14 +47,19 @@ func TestExplicitImporter(t *testing.T) {
 	example := readFile(t, filepath.Join("..", "..", "examples", "spec-kit", "001-preferences", "spec.md"))
 	write("spec.md", example)
 	write("veritrellis.toml", "[paths]\nspecifications = [\"spec.md\"]\n")
-	if scan := ok("scan"); !strings.Contains(scan, "Spec Kit spec.md#FR-001") {
+	if scan := ok("scan"); !strings.Contains(scan, "Spec Kit spec.md#FR-001") || !strings.Contains(scan, "Ambiguous format: Spec Kit files also match Spec Kitty") {
 		t.Fatalf("automatic recognition changed: %s", scan)
 	}
 	write("veritrellis.toml", "[paths]\nimporter = \"spec-kitty\"\nspecifications = [\"spec.md\"]\n")
-	if scan := ok("scan"); !strings.Contains(scan, "Spec Kitty spec.md#FR-001") || strings.Contains(scan, "Spec Kit spec.md#") {
+	if scan := ok("scan"); !strings.Contains(scan, "Spec Kitty spec.md#FR-001") || strings.Contains(scan, "Ambiguous") {
 		t.Fatalf("the selected parser did not override recognition: %s", scan)
 	}
 
+	git("init", "--quiet")
+	ok("init")
+	if preview := ok("requirements", "import"); !strings.Contains(preview, "add spec.md#FR-001") {
+		t.Fatalf("explicit preview: %s", preview)
+	}
 	write("requirements-copy.md", "### Requirement 1: Example\n\n#### Acceptance Criteria\n\n1. Accept valid data\n")
 	write("mapping.yaml", "requirements:\n  - id: requirements-copy.md#1\n    criteria:\n      - id: \"1.1\"\n        tests: [smoke]\n")
 	config := fmt.Sprintf(`
@@ -73,11 +78,9 @@ command = [%q, "-test.run=^TestVerificationSubprocess$", "--", "pass"]
 timeout_seconds = 10
 `, filepath.ToSlash(executable))
 	write("veritrellis.toml", config)
-	git("init", "--quiet")
 	git("config", "--local", "core.autocrlf", "false")
-	git("add", ".")
+	git("add", "spec.md", "requirements-copy.md", "mapping.yaml", "veritrellis.toml")
 	git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "Fixture")
-	ok("init")
 	ok("requirements", "import", "--apply")
 	preview := ok("verify", "--requirement", "requirements-copy.md#1", "--criterion", "1.1", "--profile", "smoke", "--dry-run")
 	if !strings.Contains(preview, "Approval: ") {

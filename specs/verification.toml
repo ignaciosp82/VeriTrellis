@@ -147,3 +147,53 @@ timeout_seconds = 30
 selector = "http-mutation-outcomes"
 command = ["python", "-B", "examples/http-contract/mutation_pilot_test.py"]
 timeout_seconds = 45
+
+[profiles.ci-docker-replay]
+selector = "ci-docker-replay"
+command = ["python", "-B", "scripts/acceptance.py", "isolation"]
+timeout_seconds = 180
+
+[profiles.acceptance-isolation]
+selector = "acceptance-isolation"
+command = ["python", "-B", "scripts/acceptance.py", "isolation"]
+timeout_seconds = 180
+
+[profiles.isolation-replay]
+selector = "examples/isolation/check.py"
+command = ["python", "-B", "scripts/acceptance.py", "isolation"]
+timeout_seconds = 180
+
+[profiles.acceptance-missing]
+selector = "acceptance-missing"
+command = ["python", "-B", "scripts/acceptance.py", "missing"]
+timeout_seconds = 180
+
+[profiles.acceptance-contract]
+selector = "acceptance-contract"
+command = ["python", "-B", "scripts/acceptance.py", "contract"]
+timeout_seconds = 180
+
+[profiles.acceptance-precedence]
+selector = "acceptance-precedence"
+command = ["python", "-B", "scripts/acceptance.py", "precedence"]
+timeout_seconds = 180
+
+[profiles.acceptance-latest]
+selector = "acceptance-latest"
+command = ["python", "-B", "scripts/acceptance.py", "latest"]
+timeout_seconds = 180
+
+[profiles.acceptance-links]
+selector = "acceptance-links"
+command = ["python", "-B", "scripts/acceptance.py", "links"]
+timeout_seconds = 180
+
+[profiles.acceptance-timeout]
+selector = "acceptance-timeout"
+command = ["python", "-B", "scripts/acceptance.py", "timeout"]
+timeout_seconds = 180
+
+[profiles.acceptance-offline]
+selector = "acceptance-offline"
+command = ["python", "-B", "scripts/acceptance.py", "offline"]
+timeout_seconds = 180

@@ -8,6 +8,8 @@ tasks:
 requirements:
   - id: IMP-001
     criteria:
+      - id: IMP-001-02
+        tests: ["veritrellis/cmd/vt::TestExplicitImporter"]
       - id: IMP-001-01
         tests:
           - "veritrellis/cmd/vt::TestImportOpenSpecProject"
@@ -55,6 +57,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestChangedVerificationReportsRegression"]
   - id: TRC-002
     criteria:
+      - id: TRC-002-02
+        tests: ["acceptance-links"]
       - id: TRC-002-01
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
   - id: TRC-003
@@ -83,6 +87,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
   - id: EVD-006
     criteria:
+      - id: EVD-006-03
+        tests: ["acceptance-latest"]
       - id: EVD-006-01
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EVD-006-02
@@ -97,10 +103,14 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
   - id: EXE-001
     criteria:
+      - id: EXE-001-01
+        tests: ["acceptance-links"]
       - id: EXE-001-02
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
   - id: EXE-002
     criteria:
+      - id: EXE-002-03
+        tests: ["acceptance-timeout"]
       - id: EXE-002-01
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EXE-002-02
@@ -309,6 +319,8 @@ requirements:
         tests: [actions-evolution-summary]
   - id: CTR-001
     criteria:
+      - id: CTR-001-02
+        tests: ["acceptance-contract"]
       - id: CTR-001-01
         tests: [http-openapi-contract]
   - id: MUT-001
@@ -326,3 +338,23 @@ requirements:
       - id: TRC-004-02
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: CI-002
+    criteria:
+      - id: CI-002-01
+        tests: ["ci-docker-replay"]
+  - id: CI-008
+    criteria:
+      - id: CI-008-01
+        tests: ["acceptance-isolation"]
+  - id: CI-005
+    criteria:
+      - id: CI-005-02
+        tests: ["acceptance-missing"]
+  - id: EVD-004
+    criteria:
+      - id: EVD-004-01
+        tests: ["acceptance-precedence"]
+  - id: IMP-004
+    criteria:
+      - id: IMP-004-01
+        tests: ["acceptance-offline"]

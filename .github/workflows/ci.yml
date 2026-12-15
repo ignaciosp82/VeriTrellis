@@ -58,6 +58,7 @@ jobs:
           path: |
             ${{ runner.temp }}/self-verification*.json
             ${{ runner.temp }}/self-verification.html
+            ${{ runner.temp }}/missing-comparison/*
             ${{ runner.temp }}/dependency-scan/*.json
             ${{ runner.temp }}/quality-gates/*.json
 
