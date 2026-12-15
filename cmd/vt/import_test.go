@@ -64,7 +64,9 @@ func TestImportOpenSpecProject(t *testing.T) {
 	if !strings.Contains(preview, "add IMP-002") || count("SELECT count(*) FROM requirement") != 0 {
 		t.Fatalf("preview should report import and leave storage empty:\n%s", preview)
 	}
-	ok("requirements", "import", "--apply")
+	if applied := ok("requirements", "import", "--apply"); !strings.Contains(applied, "add IMP-002") || !strings.Contains(applied, "Scenario: IMP-002-01") {
+		t.Fatalf("apply omitted the reviewed import plan: %s", applied)
+	}
 	if details := ok("requirement", "IMP-002"); !strings.Contains(details, "Criterion: IMP-002-01 Import an OpenSpec scenario") ||
 		!strings.Contains(details, "Mapped test: veritrellis/cmd/vt::TestImportOpenSpecProject (specs/test-mappings.yaml)") ||
 		strings.Contains(details, "Historical evidence") {
@@ -102,8 +104,12 @@ func TestImportOpenSpecProject(t *testing.T) {
 		!strings.Contains(err.Error(), `mapping "specs/test-mappings.yaml": unknown criterion "IMP-002-99"`) {
 		t.Fatalf("expected a diagnostic for an unknown criterion, got %v", err)
 	}
+	beforeCount := count("SELECT count(*) FROM criterion")
 	if out := ok("requirements", "import", "--apply"); !strings.Contains(out, "unchanged IMP-002") {
 		t.Fatalf("expected unchanged reimport:\n%s", out)
+	}
+	if count("SELECT count(*) FROM criterion") != beforeCount || count("SELECT id FROM criterion WHERE external_id='IMP-002-01'") != rowID || count("SELECT count(*) FROM requirement WHERE external_id='IMP-002'") != 1 {
+		t.Fatal("unchanged import replaced the criterion or created duplicates")
 	}
 	before := count("SELECT count(*) FROM requirement")
 	writeSpec("openspec/specs/conflict/spec.md", "## Requirements\n\n### Requirement: IMP-002 Conflicting source\n")

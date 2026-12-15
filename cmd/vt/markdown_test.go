@@ -59,6 +59,7 @@ func TestImportGenericMarkdown(t *testing.T) {
 	}
 	ok("requirements", "import", "--apply")
 	if details := ok("requirement", "REQ-001"); !strings.Contains(details, "Store the user's preference.") ||
+		!strings.Contains(details, "Source: "+source+":13") ||
 		!strings.Contains(details, "Criterion: AC-001 Preserve the choice ("+source+":18)") ||
 		!strings.Contains(details, "Criterion: SC-002 Display the saved choice ("+source+":20)") {
 		t.Fatalf("missing persisted criterion or source:\n%s", details)
@@ -70,11 +71,20 @@ func TestImportGenericMarkdown(t *testing.T) {
 		t.Fatal("import changed the source file")
 	}
 	write("openspec/specs/conflict/spec.md", "## Requirements\n\n### Requirement: REQ-001 Conflicting capability\n")
+	if out, _ := runVT("requirements", "import"); !strings.Contains(out, "conflict REQ-001") ||
+		!strings.Contains(ok("requirement", "REQ-001"), "REQ-001 Save preferences") {
+		t.Fatalf("preview failed to disclose conflict or changed stored data: %s", out)
+	}
 	if out, err := runVT("requirements", "import", "--apply"); err == nil || !strings.Contains(out, "conflict REQ-001") {
 		t.Fatalf("expected a cross-format ID collision, got %v:\n%s", err, out)
 	}
 	if details := ok("requirement", "REQ-001"); !strings.Contains(details, "REQ-001 Save preferences") {
 		t.Fatalf("conflicting import changed the existing requirement:\n%s", details)
+	}
+	write("docs/provider.md", "# Unknown provider\n\n## REQ-777: Read fallback text\n")
+	write("veritrellis.toml", "[paths]\nimporter = \"markdown\"\nspecifications = [\"docs/provider.md\"]\n")
+	if preview := ok("requirements", "import"); !strings.Contains(preview, "add REQ-777 Read fallback text") {
+		t.Fatalf("explicit Markdown fallback omitted the requirement: %s", preview)
 	}
 	write("veritrellis.toml", "[paths]\nspecifications = [\"../outside.md\"]\n")
 	if _, err := runVT("scan"); err == nil || !strings.Contains(err.Error(), "relative to the project") {

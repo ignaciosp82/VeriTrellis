@@ -1,0 +1,17 @@
+{
+  "CI-002-01": "The Docker job validates isolation in a separate snapshot.",
+  "CI-005-01": "Summary unit tests do not attest a GitHub pull request artifact or job exit.",
+  "CI-005-02": "Missing evidence rendering is tested separately from artifact retention.",
+  "CI-006-01": "A real GitLab merge request trace and retained artifacts are required.",
+  "CTR-001-02": "The missing field assertion alone does not demonstrate a vt regression across revisions.",
+  "DST-002-01": "Requires downstream platform jobs with the published binary.",
+  "DST-003-01": "Requires an official candidate and both downstream transition jobs.",
+  "EVD-004-01": "Exercise failure and blocked check precedence in both orders.",
+  "EVD-006-03": "Exercise a pass followed by failure under an identical plan.",
+  "EXE-001-01": "Assert source commands stay inert through scan, import and verification.",
+  "EXE-002-03": "Exercise an approved timeout and inspect persisted evidence.",
+  "EXE-006-01": "The digest-pinned profile and evidence belong to the separate Docker job.",
+  "IMP-001-02": "Test ambiguity reporting before explicit selection.",
+  "IMP-004-01": "Exercise import without network or producer tools.",
+  "TRC-002-02": "Prove that a requirement-only test cannot verify a criterion."
+}

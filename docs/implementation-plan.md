@@ -53,11 +53,14 @@ Confirm `vt status --format json` reports `IMP-002-01` as verified and
 `IMP-002` as partially verified. Create another commit and confirm the earlier
 outcome becomes historical while the criterion returns to pending.
 
-To exercise manual verification, inspect the stored result with
-`vt requirement IMP-002` on the same revision. Then record your observation
-for `EVD-005-01`, the project's first manually mapped scenario, with
-`vt evidence add-manual`. Verify that `vt status` includes the review and
-that it returns to pending on another revision.
+The approved verification test now inspects the stored result for
+`EVD-005-01` automatically. To exercise manual verification, use a separate
+[manual criterion](test-mappings.md#manual-review) in a disposable project.
+Confirm that the review returns to pending on another revision.
+
+The [self-verification inventory](../specs/coverage-gaps.json) lists criteria
+still pending in the main job. Remove an entry when its test is linked and
+passes. Inspect the complete report as well as the selected checks.
 
 For generic Markdown, copy `ROADMAP.md` into the disposable Git project
 and add it to `[paths].specifications`. Verify that `vt scan` lists its

@@ -17,6 +17,13 @@ import (
 
 func TestApprovedVerification(t *testing.T) {
 	root := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "started")
+	assertIdle := func() {
+		t.Helper()
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Fatalf("unexpected runner invocation: %v", err)
+		}
+	}
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -68,9 +75,9 @@ allow_network = true
 
 [profiles.smoke]
 selector = "smoke"
-command = [%q, "-test.run=^TestVerificationSubprocess$", "--", %q]
+command = [%q, "-test.run=^TestVerificationSubprocess$", "--", %q, %q]
 timeout_seconds = 10
-`, filepath.ToSlash(executable), mode)
+`, filepath.ToSlash(executable), mode, filepath.ToSlash(marker))
 	}
 	write("veritrellis.toml", config("pass"))
 	git("init", "--quiet")
@@ -90,6 +97,7 @@ timeout_seconds = 10
 		return strings.TrimSpace(approval)
 	}
 	approval := preview()
+	assertIdle()
 	var batch struct {
 		Checks   []previewCheck       `json:"checks"`
 		Excluded []project.BatchCheck `json:"excluded"`
@@ -121,11 +129,16 @@ timeout_seconds = 10
 		t.Fatal("preview or unapproved execution produced evidence")
 	}
 	write("untracked.txt", "dirty")
+	assertIdle()
 	if _, err := vt(append(slices.Clone(base), "--approve", approval)...); err == nil || !strings.Contains(err.Error(), "clean Git worktree") {
 		t.Fatalf("expected dirty worktree to be rejected, got %v", err)
 	}
 	if err := os.Remove(filepath.Join(root, "untracked.txt")); err != nil {
 		t.Fatal(err)
+	}
+	assertIdle()
+	if strings.Contains(ok("requirement", "REQ-001"), "Historical evidence") {
+		t.Fatal("dirty run wrote evidence")
 	}
 	if out := ok(append(slices.Clone(base), "--approve", approval)...); !strings.Contains(out, "Result: PASSED") {
 		t.Fatalf("unexpected result: %s", out)
@@ -133,8 +146,15 @@ timeout_seconds = 10
 	if history := ok("requirement", "REQ-001"); !strings.Contains(history, "PASSED smoke at commit "+revision) {
 		t.Fatalf("missing evidence: %s", history)
 	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	current := status().Requirements[0].Criteria[0]
+	if current.ID != "SC-001" || len(current.Checks) != 1 || current.Checks[0].Selector != "smoke" || len(current.Checks[0].Evidence) != 1 || current.Checks[0].Evidence[0].Profile != "smoke" || current.Checks[0].Evidence[0].Result != "PASSED" {
+		t.Fatalf("incorrect current check attribution: %+v", current)
+	}
 	if got := status(); got.Revision != revision || got.Requirements[0].State != "PARTIALLY_VERIFIED" ||
-		got.CriterionCounts["VERIFIED"] != 1 || !got.Requirements[0].Criteria[1].Manual {
+		got.CriterionCounts["VERIFIED"] != 1 || got.CriterionCounts["PENDING"] != 1 || got.Requirements[0].Criteria[1].State != "PENDING" || !got.Requirements[0].Criteria[1].Manual {
 		t.Fatalf("manual criterion should remain pending after the automated pass: %+v", got)
 	}
 	reviewArgs := func(criterion, result string) []string {
@@ -144,9 +164,14 @@ timeout_seconds = 10
 	if _, err := vt(reviewArgs("SC-001", "passed")...); err == nil || !strings.Contains(err.Error(), "not configured for manual review") {
 		t.Fatalf("expected rejection for the automated criterion, got %v", err)
 	}
+	if strings.Contains(ok("requirement", "REQ-001"), "Historical manual review") {
+		t.Fatal("rejected review stored evidence")
+	}
 	ok(reviewArgs("SC-002", "passed")...)
 	if got := status(); got.Requirements[0].State != "VERIFIED" || got.CriterionCounts["VERIFIED"] != 2 ||
-		got.Requirements[0].Criteria[1].ManualReview == nil || got.Requirements[0].Criteria[1].ManualReview.Author != "Reviewer" {
+		got.Requirements[0].Criteria[1].ManualReview == nil || got.Requirements[0].Criteria[1].ManualReview.Author != "Reviewer" ||
+		got.Requirements[0].Criteria[1].ManualReview.Recorded == "" || got.Requirements[0].Criteria[1].ManualReview.Revision != revision ||
+		got.Requirements[0].Criteria[1].ManualReview.Description != "Inspected the observed result." {
 		t.Fatalf("expected the current review to complete verification: %+v", got)
 	}
 	ok(reviewArgs("SC-002", "failed")...)
@@ -168,12 +193,16 @@ timeout_seconds = 10
 	git("add", "veritrellis.toml")
 	git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "Changed profile")
 	if got := status(); got.Revision == revision || got.Requirements[0].State != "NEEDS_REVIEW" ||
-		got.CriterionCounts["VERIFIED"] != 0 || got.Requirements[0].Criteria[1].ManualReview != nil {
+		got.CriterionCounts["VERIFIED"] != 0 || got.Requirements[0].Criteria[0].State != "PENDING" || got.Requirements[0].Criteria[1].ManualReview != nil {
 		t.Fatalf("older evidence should not verify the new revision: %+v", got)
 	}
 	if _, err := vt(append(slices.Clone(base), "--approve", approval)...); err == nil || !strings.Contains(err.Error(), "approval does not match") {
 		t.Fatalf("expected stale approval to be rejected, got %v", err)
 	}
+	if !strings.Contains(ok("requirement", "REQ-001"), "PASSED smoke at commit "+revision) {
+		t.Fatal("previous evidence disappeared")
+	}
+	assertIdle()
 	out, err := vt(append(slices.Clone(base), "--approve", preview())...)
 	if err == nil || !strings.Contains(out, "Result: FAILED") {
 		t.Fatalf("expected a recorded failure and nonzero status, got %v: %s", err, out)
@@ -191,6 +220,11 @@ func TestVerificationSubprocess(t *testing.T) {
 	at := slices.Index(os.Args, "--")
 	if at == -1 || at+1 >= len(os.Args) {
 		return
+	}
+	if at+2 < len(os.Args) {
+		if err := os.WriteFile(os.Args[at+2], []byte("started"), 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if os.Args[at+1] == "fail" {
 		os.Exit(1)
