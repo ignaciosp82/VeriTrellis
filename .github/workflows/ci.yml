@@ -32,6 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -50,7 +51,7 @@ jobs:
       - name: Exercise quality gates on the JavaScript pilot
         run: python scripts/gate_pilot.py "$RUNNER_TEMP/vt" examples/downstream-js "$RUNNER_TEMP/quality-gates"
       - name: Verify the project with vt
-        run: python scripts/self_verify.py --pilots --report "$RUNNER_TEMP/self-verification.json"
+        run: python scripts/self_verify.py --compare-parent --pilots --report "$RUNNER_TEMP/self-verification.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

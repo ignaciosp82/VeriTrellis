@@ -197,3 +197,23 @@ timeout_seconds = 180
 selector = "acceptance-offline"
 command = ["python", "-B", "scripts/acceptance.py", "offline"]
 timeout_seconds = 180
+
+[profiles.receipt-ci-005-01]
+selector = "receipt-ci-005-01"
+command = ["python", "-B", "scripts/pilot_receipts.py", "CI-005-01"]
+timeout_seconds = 30
+
+[profiles.receipt-ci-006-01]
+selector = "receipt-ci-006-01"
+command = ["python", "-B", "scripts/pilot_receipts.py", "CI-006-01"]
+timeout_seconds = 30
+
+[profiles.receipt-dst-002-01]
+selector = "receipt-dst-002-01"
+command = ["python", "-B", "scripts/pilot_receipts.py", "DST-002-01"]
+timeout_seconds = 30
+
+[profiles.receipt-dst-003-01]
+selector = "receipt-dst-003-01"
+command = ["python", "-B", "scripts/pilot_receipts.py", "DST-003-01"]
+timeout_seconds = 30

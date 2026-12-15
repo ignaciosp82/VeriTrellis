@@ -100,3 +100,12 @@ The main plan SHALL exercise the Docker boundary on a fresh snapshot and reject 
 
 - **WHEN** the main plan runs its isolation probe
 - **THEN** the probe checks the approved Docker selector, current passing evidence and absence of container output on the host
+
+### Requirement: CI-009 Compare self-verification snapshots
+
+When CI supplies a source parent, self-verification SHALL verify the base and head in one database and identify their source commits.
+
+#### Scenario: CI-009-01 Report the source comparison
+
+- **WHEN** the main job verifies a source revision with a parent
+- **THEN** its report contains both snapshot revisions and evidence for shared checks, and the job records both source commits

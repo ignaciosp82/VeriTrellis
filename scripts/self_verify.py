@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -174,14 +175,27 @@ def pilot_results(directory):
     return results
 
 
-def verify(source, output, run_data, docker=False, pilots=False):
+def check_comparison(report, base, head, source_base, source_head, output):
+    comparison = report.get("comparison") or {}
+    if not base or base == head or (comparison.get("base"), comparison.get("head")) != (base, head):
+        raise RuntimeError("Missing or incorrect self-verification comparison")
+    if not any(c.get("base_evidence") and c.get("head_evidence") for c in comparison["checks"]):
+        raise RuntimeError("No shared check has evidence on both revisions")
+    provenance = {"base": {"source": source_base, "snapshot": base},
+                  "head": {"source": source_head, "snapshot": head}}
+    output.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+
+
+def verify(source, output, run_data, docker=False, pilots=False, compare_parent=False):
     with tempfile.TemporaryDirectory(prefix="vt-self-verify-") as directory:
         scratch = Path(directory)
         root = scratch / "project"
         root.mkdir()
-        for name in ("cmd", "docs", "examples", "internal", "openspec/specs", "openspec/changes", "scripts", "specs"):
+        directories = ("cmd", "docs", "examples", "internal", "openspec/specs", "openspec/changes", "scripts", "specs")
+        files = ("go.mod", "go.sum", "README.md", "ROADMAP.md")
+        for name in directories:
             shutil.copytree(source / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in ("go.mod", "go.sum", "README.md", "ROADMAP.md"):
+        for name in files:
             shutil.copy2(source / name, root / name)
         if docker:
             (root / "veritrellis.toml").write_text(docker_configuration(), encoding="utf-8")
@@ -210,11 +224,44 @@ def verify(source, output, run_data, docker=False, pilots=False):
                 raise RuntimeError(f"vt {' '.join(args)} failed:\n{result.stdout}{result.stderr}")
             return result.stdout
 
+        def snapshot(label):
+            git("add", "--force", "--all", "--", ".", ":(exclude).veritrellis")
+            git("-c", "user.name=ignaciosp82", "-c", "user.email=5981108+ignaciosp82@users.noreply.github.com",
+                "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", label)
+            return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+
+        def revision(ref):
+            return subprocess.check_output(["git", "rev-parse", "--verify", ref], cwd=source, text=True).strip()
+
+        if compare_parent:
+            source_base, source_head = revision("HEAD^1"), revision("HEAD")
+            proposed = scratch / "proposed"
+            root.rename(proposed)
+            archive = scratch / "base.tar"
+            subprocess.run(["git", "archive", "-o", archive, source_base, "--", *directories, *files],
+                           cwd=source, check=True)
+            with tarfile.open(archive) as base_tree:
+                base_tree.extractall(root, filter="data")
+            shutil.copy2(root / "specs/verification.toml", root / "veritrellis.toml")
+
         git("init", "--quiet")
         git("config", "--local", "core.autocrlf", "false")
-        git("add", "--force", ".")
-        git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test",
-            "-c", "commit.gpgsign=false", "commit", "-qm", "Self-verification snapshot")
+        if compare_parent:
+            base = snapshot("Base " + source_base)
+            vt("init")
+            vt("requirements", "import", "--apply")
+            plan = json.loads(vt("verify", "--all", "--dry-run", "--format", "json"))
+            approved_checks(plan)
+            baseline = invoke_vt("verify", "--all", "--approve", plan["approval"])
+            if baseline.returncode not in (0, 1):
+                raise RuntimeError(baseline.stdout + baseline.stderr)
+            # Keep the same worktree path and database to match verification fingerprints.
+            previous = scratch / "previous"
+            root.rename(previous)
+            proposed.rename(root)
+            for name in (".git", ".veritrellis"):
+                (previous / name).rename(root / name)
+        head = snapshot("Head " + source_head if compare_parent else "Self-verification snapshot")
         if docker:
             with (root / ".git/info/exclude").open("a", encoding="utf-8") as exclude:
                 exclude.write("\n/host-only.txt\n")
@@ -243,12 +290,26 @@ def verify(source, output, run_data, docker=False, pilots=False):
         report_text = vt("report", "--format", "json")
         report = json.loads(report_text)
         output.write_text(report_text, encoding="utf-8")
+        if compare_parent:
+            check_comparison(report, base, head, source_base, source_head,
+                             output.with_name(output.stem + "-revisions.json"))
         run_data["results"] = current_results(report)
         run_data["counts"] = report["summary"]["criterion_states"]
         html_args = ["report", "--format", "html"]
         if pilots:
             path = scratch / "pilots.json"
-            path.write_text(json.dumps(pilot_results(output.parent)), encoding="utf-8")
+            cards = pilot_results(output.parent)
+            receipts = json.loads((root / "specs/pilot-receipts.json").read_text(encoding="utf-8"))
+            for scenario, receipt in receipts.items():
+                jobs = receipt["jobs"]
+                version = jobs[0]["package"].split("_")[1]
+                provider = "GitHub Actions" if "run" in jobs[0] else "GitLab CE"
+                cards.append({"title": f"{provider} · {scenario}", "result": "RECORDED",
+                              "detail": f"Release v{version} · {len(jobs)} jobs · {jobs[0]['time'][:10]}"})
+            if compare_parent:
+                cards.append({"title": "Source commits", "result": "COMPARED",
+                              "detail": source_base[:12] + " → " + source_head[:12]})
+            path.write_text(json.dumps(cards), encoding="utf-8")
             html_args.extend(["--pilots", str(path)])
         output.with_suffix(".html").write_text(vt(*html_args), encoding="utf-8")
         if execution_error is not None:
@@ -273,6 +334,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-selection", action="store_true")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--compare-parent", action="store_true", help="verify the first parent before HEAD")
     parser.add_argument("--pilots", action="store_true", help="include CI pilot artifacts next to the report")
     parser.add_argument("--docker", action="store_true", help="run the Docker isolation scenario")
     args = parser.parse_args()
@@ -282,7 +344,8 @@ if __name__ == "__main__":
         run_data = {"preview": {}, "results": {}}
         passed = False
         try:
-            verify(Path(__file__).resolve().parents[1], args.report.resolve(), run_data, args.docker, args.pilots)
+            verify(Path(__file__).resolve().parents[1], args.report.resolve(), run_data, args.docker,
+                   args.pilots, args.compare_parent)
             passed = True
         finally:
             if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):

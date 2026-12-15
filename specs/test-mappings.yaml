@@ -315,6 +315,8 @@ requirements:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
   - id: CI-006
     criteria:
+      - id: CI-006-01
+        tests: ["receipt-ci-006-01"]
       - id: CI-006-02
         tests: [actions-evolution-summary]
   - id: CTR-001
@@ -348,6 +350,8 @@ requirements:
         tests: ["acceptance-isolation"]
   - id: CI-005
     criteria:
+      - id: CI-005-01
+        tests: ["receipt-ci-005-01"]
       - id: CI-005-02
         tests: ["acceptance-missing"]
   - id: EVD-004
@@ -358,3 +362,15 @@ requirements:
     criteria:
       - id: IMP-004-01
         tests: ["acceptance-offline"]
+  - id: DST-002
+    criteria:
+      - id: DST-002-01
+        tests: ["receipt-dst-002-01"]
+  - id: DST-003
+    criteria:
+      - id: DST-003-01
+        tests: ["receipt-dst-003-01"]
+  - id: CI-009
+    criteria:
+      - id: CI-009-01
+        tests: ["acceptance-contract"]

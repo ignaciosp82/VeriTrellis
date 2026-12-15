@@ -150,6 +150,10 @@ def contract(root):
     assert "'version' is a required property" in diagnostic, diagnostic
     verify(root, 1, *args)
     data = report(root, "--base", base)
+    provenance = root.parent / "revisions.json"
+    self_verify.check_comparison(data, base, head, base, head, provenance)
+    assert json.loads(provenance.read_text()) == {
+        "base": {"source": base, "snapshot": base}, "head": {"source": head, "snapshot": head}}
     check = next(c for c in data["comparison"]["checks"] if c["criterion"] == args[1])
     assert check["state"] == "REGRESSION", check
     history = data["requirements"][0]["criteria"][0]["evidence_history"]
