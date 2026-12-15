@@ -254,7 +254,7 @@ timeout_seconds = 10
 			t.Fatalf("HTML report is missing %q", line)
 		}
 	}
-	if strings.Contains(html, "<script") {
+	if strings.Count(html, "<script") != 2 || !strings.Contains(html, "<script>"+dashboardJS+"</script>") {
 		t.Fatal("HTML report rendered project data as script markup")
 	}
 	checkEvolutionFormats(t, report, markdown, html, "REGRESSION", "PASSED", "FAILED")

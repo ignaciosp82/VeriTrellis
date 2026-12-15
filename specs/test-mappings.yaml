@@ -6,6 +6,12 @@ tasks:
       - internal/project/revision_diff.go
       - cmd/vt/report.go
 requirements:
+  - id: RPT-005
+    criteria:
+      - id: RPT-005-01
+        tests: ["veritrellis/cmd/vt::TestInteractiveReport"]
+      - id: RPT-005-02
+        tests: ["veritrellis/cmd/vt::TestInteractiveReport"]
   - id: DOC-001
     criteria:
       - id: DOC-001-01

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,12 +20,13 @@ func showReport(ctx context.Context, root string, args []string, out io.Writer) 
 	flags := flag.NewFlagSet("vt report", flag.ContinueOnError)
 	flags.SetOutput(out)
 	base := flags.String("base", "", "base revision")
+	pilotPath := flags.String("pilots", "", "optional JSON array of CI pilot outcomes for HTML")
 	format := flags.String("format", "markdown", "output format: markdown, json, or html")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || (*format != "markdown" && *format != "json" && *format != "html") {
-		return errors.New("use vt report [--format markdown|json|html] [--base <revision>]")
+	if flags.NArg() != 0 || (*pilotPath != "" && *format != "html") || (*format != "markdown" && *format != "json" && *format != "html") {
+		return errors.New("use vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>]")
 	}
 	report, err := project.GenerateReport(ctx, root, *base)
 	if err != nil {
@@ -36,7 +38,25 @@ func showReport(ctx context.Context, root string, args []string, out io.Writer) 
 		return encoder.Encode(report)
 	}
 	if *format == "html" {
-		return writeHTMLReport(out, report)
+		var pilots []pilotResult
+		if *pilotPath != "" {
+			raw, err := os.ReadFile(*pilotPath)
+			if err != nil {
+				return err
+			}
+			if err := json.Unmarshal(raw, &pilots); err != nil {
+				return err
+			}
+			if pilots == nil {
+				return errors.New("expected a JSON array of pilot results")
+			}
+			for _, p := range pilots {
+				if strings.TrimSpace(p.Title) == "" || strings.TrimSpace(p.Result) == "" {
+					return errors.New("each pilot requires a title and result")
+				}
+			}
+		}
+		return writeHTMLReport(out, report, pilots)
 	}
 	return writeMarkdownReport(out, report)
 }

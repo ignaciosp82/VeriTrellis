@@ -45,9 +45,11 @@ type ReportRequirement struct {
 
 type ReportCriterion struct {
 	CriterionStatus
-	Line          int                  `json:"line"`
-	Evidence      []ReportEvidence     `json:"evidence_history"`
-	ManualHistory []ReportManualReview `json:"manual_history"`
+	Body           string               `json:"body,omitempty"`
+	MissingProfile bool                 `json:"missing_profile,omitempty"`
+	Line           int                  `json:"line"`
+	Evidence       []ReportEvidence     `json:"evidence_history"`
+	ManualHistory  []ReportManualReview `json:"manual_history"`
 }
 
 type ReportEvidence struct {
@@ -119,6 +121,10 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 		}
 	}
 	var pendingManual bool
+	configured := make(map[string]bool)
+	for _, profile := range cfg.Profiles {
+		configured[profile.Selector] = true
+	}
 	for i, requirement := range status.Requirements {
 		item := items[i]
 		row := ReportRequirement{ID: requirement.ID, Title: requirement.Title, State: requirement.State,
@@ -126,7 +132,13 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 			Source: item.Source, Line: item.Line, Criteria: make([]ReportCriterion, 0, len(requirement.Criteria))}
 		for j, criterion := range requirement.Criteria {
 			details := item.Criteria[j]
-			row.Criteria = append(row.Criteria, reportCriterion(&report.Summary, criterion, details))
+			entry := reportCriterion(&report.Summary, criterion, details)
+			for _, check := range criterion.Checks {
+				if !configured[check.Selector] {
+					entry.MissingProfile = true
+				}
+			}
+			row.Criteria = append(row.Criteria, entry)
 			pendingManual = pendingManual || criterion.Manual && criterion.State == statePending
 		}
 		report.Requirements = append(report.Requirements, row)
@@ -150,7 +162,7 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 }
 
 func reportCriterion(summary *ReportSummary, status CriterionStatus, details CriterionDetails) ReportCriterion {
-	row := ReportCriterion{CriterionStatus: status, Line: details.Line,
+	row := ReportCriterion{CriterionStatus: status, Line: details.Line, Body: details.Body,
 		Evidence: []ReportEvidence{}, ManualHistory: []ReportManualReview{}}
 	if status.Manual {
 		summary.ManualCriteria++
