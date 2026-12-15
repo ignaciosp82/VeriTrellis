@@ -16,6 +16,10 @@ This command takes no arguments or options.
 
 Run from the project root. Configure paths for sources outside automatic discovery.
 
+Spec Kitty also accepts legacy Spec Kit documents. Automatic scans warn about
+this overlap and default to Spec Kit. Set `importer = "spec-kitty"` under
+`[paths]` with explicit `specifications` to select Spec Kitty for scan and import.
+
 ## Examples
 
 ```sh
