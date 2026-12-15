@@ -37,14 +37,15 @@ type CriterionDetails struct {
 }
 
 type HistoricalEvidence struct {
-	ID                int64  `json:"id"`
-	Result            string `json:"result"`
-	Revision          string `json:"revision"`
-	Selector          string `json:"selector"`
-	Recorded          string `json:"recorded_at"`
-	profile, planHash string
-	exitCode          *int
-	durationMS        int64
+	evidenceType, origin string
+	ID                   int64  `json:"id"`
+	Result               string `json:"result"`
+	Revision             string `json:"revision"`
+	Selector             string `json:"selector"`
+	Recorded             string `json:"recorded_at"`
+	profile, planHash    string
+	exitCode             *int
+	durationMS           int64
 }
 
 type TestLink struct {
@@ -114,7 +115,7 @@ func readRequirementHistory(ctx context.Context, root, database, id string) (Req
 
 func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, criteria []CriterionDetails) error {
 	if version >= 3 {
-		if err := readEvidence(ctx, conn, criteria); err != nil {
+		if err := readEvidence(ctx, conn, criteria, version); err != nil {
 			return err
 		}
 	}
@@ -154,10 +155,14 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string) (Requiremen
 	return result, rows.Err()
 }
 
-func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails) error {
+func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
+	columns := "'unclassified', 'unknown'"
+	if version >= 5 {
+		columns = "evidence_type, evidence_origin"
+	}
 	for i := range criteria {
 		rows, err := conn.QueryContext(ctx, `
-			SELECT id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms FROM verification_evidence
+			SELECT id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms, `+columns+` FROM verification_evidence
 			WHERE criterion_id = ? ORDER BY id DESC`, criteria[i].rowID)
 		if err != nil {
 			return err
@@ -165,7 +170,7 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetai
 		for rows.Next() {
 			var evidence HistoricalEvidence
 			if err := rows.Scan(&evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
-				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS); err != nil {
+				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS, &evidence.evidenceType, &evidence.origin); err != nil {
 				rows.Close()
 				return err
 			}

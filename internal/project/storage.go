@@ -103,7 +103,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 4
+const schemaVersion = 5
 
 func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
 	var version, owner int
@@ -221,6 +221,13 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 			PRAGMA user_version = 4`); err != nil {
 			return err
 		}
+	}
+	if version < 5 {
+		_, err := conn.ExecContext(ctx, `
+			ALTER TABLE verification_evidence ADD COLUMN evidence_type TEXT NOT NULL DEFAULT 'unclassified';
+			ALTER TABLE verification_evidence ADD COLUMN evidence_origin TEXT NOT NULL DEFAULT 'unknown';
+			PRAGMA user_version = 5`)
+		return err
 	}
 	return nil
 }

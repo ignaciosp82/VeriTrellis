@@ -1,0 +1,72 @@
+package project
+
+import (
+	"context"
+	"database/sql"
+	"testing"
+)
+
+func TestLegacyEvidenceClassification(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err = migrate(ctx, conn, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = conn.ExecContext(ctx, `
+	ALTER TABLE verification_evidence DROP COLUMN evidence_type;
+	ALTER TABLE verification_evidence DROP COLUMN evidence_origin;
+	PRAGMA user_version=4;
+	INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms)
+	VALUES(1,'old','test','smoke','plan','env','[]','PASSED',1)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []int{4, 5} {
+		if version == 5 {
+			if err = migrate(ctx, conn, "demo"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows := []CriterionDetails{{rowID: 1}}
+		if err = readEvidence(ctx, conn, rows, version); err != nil {
+			t.Fatal(err)
+		}
+		e := rows[0].Evidence[0]
+		if e.evidenceType != "unclassified" || e.origin != "unknown" || e.Result != "PASSED" {
+			t.Fatal(e)
+		}
+	}
+}
+
+func TestEvidenceSupport(t *testing.T) {
+	s := ReportSummary{EvidenceTypes: map[string]int{}}
+	verified := CriterionStatus{State: stateVerified}
+	test := ReportEvidence{EvidenceClassification: classifyEvidence("test", "local", true, "b", "b", &s), Current: true, Result: "PASSED"}
+	receipt := ReportEvidence{EvidenceClassification: classifyEvidence("receipt", "gitlab-ci", true, "b", "b", &s), Current: true, Result: "PASSED"}
+	s.countSupport(ReportCriterion{CriterionStatus: verified, Evidence: []ReportEvidence{test, test, receipt, receipt}})
+	s.countSupport(ReportCriterion{CriterionStatus: verified, ManualHistory: []ReportManualReview{{Current: true, ManualEvidence: ManualEvidence{Result: "PASSED"}}}})
+	test.Current = false
+	s.countSupport(ReportCriterion{CriterionStatus: verified, Evidence: []ReportEvidence{test}})
+	s.countSupport(ReportCriterion{CriterionStatus: CriterionStatus{State: "FAILED"}, Evidence: []ReportEvidence{receipt}})
+	if s.DirectTestCriteria != 1 || s.ExternalOrManualCriteria != 2 || receipt.Freshness != "reused" || s.EvidenceTypes["receipt"] != 1 {
+		t.Fatal(s)
+	}
+	if classifyEvidence("test", "local", false, "a", "b", &s).Freshness != "historical" || classifyEvidence("test", "local", false, "b", "b", &s).Freshness != "stale" {
+		t.Fatal("freshness")
+	}
+	if kind, _ := (VerificationPlan{ResultFormat: "exit-code"}).evidenceSource(); kind != "unclassified" {
+		t.Fatal(kind)
+	}
+	if (verificationProfile{EvidenceType: "manual"}).validateEvidence() == nil {
+		t.Fatal("manual classification accepted")
+	}
+}

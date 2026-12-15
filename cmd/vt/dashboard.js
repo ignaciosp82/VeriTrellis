@@ -21,6 +21,14 @@
     row.evidence.map((e) => ({ ...row, e })),
   );
   const labels = {
+    test: "Test", analysis: "Análisis", documentation: "Documentación",
+    infrastructure: "Infraestructura", artifact: "Artefacto", receipt: "Registro externo",
+    manual: "Revisión manual", unclassified: "Sin clasificar", unknown: "Desconocido",
+    local: "Local", docker: "Docker", "github-actions": "GitHub Actions",
+    "gitlab-ci": "GitLab CI", external: "Externo", human: "Persona",
+    direct: "Ejecución directa", recorded: "Validación de registro", review: "Revisión humana",
+    current: "Actual", stale: "Obsoleta", historical: "Histórica", reused: "Reutilizada",
+    RECORDED: "Registrado", COMPARED: "Comparado",
     VERIFIED: "Verificado",
     PENDING: "Pendiente",
     FAILED: "Fallido",
@@ -44,7 +52,7 @@
   const titles = [
     "Informe de verificación",
     "Requisitos",
-    "Evidencias de ejecución",
+    "Evidencias de verificación",
     "Pilotos de integración continua",
   ];
   let tab = 0,
@@ -93,6 +101,12 @@
       ...values.map((v) => new Option(labels[v] || v, v)),
     );
   }
+  const facets = ["evidence_type", "origin", "method", "freshness"];
+  const facetNames = ["Tipo", "Origen", "Método", "Vigencia"];
+  facets.forEach((key, index) => {
+    const values = [...new Set(evidence.map(({ e }) => e[key]))].sort();
+    options(key, facetNames[index] + " · Todos", values);
+  });
   const sources = [...new Set(requirements.map((a) => a.source))].sort();
   options("source", "Todas las especificaciones", sources);
   for (const option of [...el("source").options].slice(1))
@@ -108,6 +122,9 @@
     const pct = (value) =>
       criteria.length ? (100 * value) / criteria.length : 0;
     const green = pct(counts.VERIFIED);
+    const support = (label, n) => html`<div class="support">
+      <strong>${criteria.length ? pct(n).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + "%" : "—"}</strong>
+      <div>${label}<small>${n} de ${criteria.length} criterios</small></div></div>`;
     const fill = criteria.length
       ? `conic-gradient(#11a389 ${green}%,#efa938 0 ${green + pct(counts.PENDING)}%,#da6175 0)`
       : "#e8edf2";
@@ -153,7 +170,19 @@
         </h3>
         ${pending.size ? [...pending].sort((a, b) => b[1] - a[1]).map(([why, count]) => html`<button data-kind="${why}">${why}<b>${count}</b></button>`) : "Sin criterios pendientes"}
       </section>
-    </div>`;
+    </div>
+    <section class="box coverage">
+      <h3>Respaldo de los criterios verificados</h3>
+      <div class="support-grid">
+        ${support("Tests directos en esta revisión", summary.direct_test_criteria)}
+        ${support("Evidencia externa o manual", summary.external_or_manual_criteria)}
+      </div>
+      <p>Porcentajes sobre todos los criterios. Un criterio puede tener ambos respaldos o verificarse por otros medios.</p>
+      <div class="flex distribution"><b>Evidencias vigentes por tipo</b>
+        ${Object.entries(summary.current_evidence_types).sort((a,b) => b[1]-a[1]).map(([key,n]) =>
+          html`<button data-type="${key}">${labels[key] || key} · ${n}</button>`)}
+      </div>
+    </section>`;
   }
   function details({ a, c, evidence, reason, e }) {
     const tasks = [...(a.tasks || []), ...(c.tasks || [])];
@@ -168,7 +197,7 @@
         (item) =>
           html`<h3>
               <a href="#${item.anchor}">Evidencia #${item.id}</a> ·
-              ${badge(item.result)} · ${item.current ? "Actual" : "Histórica"}
+              ${badge(item.result)} · ${facets.map((key) => labels[item[key]] || item[key]).join(" · ")}
             </h3>
             <p>
               ${item.author ? item.author + " · " + item.description : item.profile + " · " + item.duration_ms + " ms · Salida " + (item.exit_code ?? "—")}
@@ -182,7 +211,7 @@
     const id = e ? "#" + e.id : c ? c.id : a.id;
     const title = e ? e.selector || e.author : c ? c.title : a.title;
     const sub = e
-      ? c.id + " · " + c.title
+      ? c.id + " · " + labels[e.evidence_type] + " · " + labels[e.origin] + " · " + labels[e.freshness] + " · " + c.title
       : c
         ? a.id + " · " + a.title
         : a.source;
@@ -221,9 +250,13 @@
       state = el("state").value,
       source = el("source").value,
       kind = el("kind").value;
+    const active = facets.filter((key) => el(key).value);
+    const accepts = (item) => active.every((key) =>
+      key === "freshness" && el(key).value === "selected" ? item.current : item[key] === el(key).value);
     const matches = (tab === 2 ? evidence : criteria).filter(
       ({ a, c, e, evidence, reason }) => {
         if (source && a.source !== source) return false;
+        if (active.length && !(e ? accepts(e) : evidence.some(accepts))) return false;
         if (kind === "with" ? !evidence.length : kind && kind !== reason)
           return false;
         return (
@@ -245,7 +278,7 @@
             .includes(term)
         );
       },
-    );
+    ).map((item) => active.length ? { ...item, evidence: item.evidence.filter(accepts) } : item);
     if (tab === 1) {
       const groups = new Map();
       for (const item of matches) {
@@ -257,6 +290,7 @@
           (a) =>
             groups.has(a) ||
             (!a.criteria.length &&
+              !active.length &&
               !term &&
               !kind &&
               (!source || source === a.source)),
@@ -281,7 +315,7 @@
       ${visible.length ? visible.map(row) : html`<div class="section">Sin resultados. Prueba a cambiar los filtros.</div>`}`;
   }
   function reset() {
-    for (const key of ["q", "source", "state", "kind"]) el(key).value = "";
+    for (const key of ["q", "source", "state", "kind", ...facets]) el(key).value = "";
   }
   function show(index) {
     tab = index;
@@ -332,6 +366,12 @@
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.tab) show(Number(b.dataset.tab));
+    if (b.dataset.type) {
+      show(2);
+      el("evidence_type").value = b.dataset.type;
+      el("freshness").value = "selected";
+      render();
+    }
     if (b.dataset.kind || b.dataset.state) {
       reset();
       el("kind").value = b.dataset.kind || "";
@@ -341,7 +381,8 @@
     }
   });
   el("q").oninput = render;
-  for (const key of ["state", "source", "kind"]) el(key).onchange = render;
+  el("freshness").add(new Option("Vigentes (incluye reutilizadas)", "selected"));
+  for (const key of ["state", "source", "kind", ...facets]) el(key).onchange = render;
   el("clear").onclick = () => {
     reset();
     render();
@@ -382,6 +423,7 @@
         "Evidencia",
         "Duración ms",
         "Pendiente",
+        ...facetNames,
       ],
     ];
     for (const { a, c, e, state, reason, evidence } of visible)
@@ -396,6 +438,7 @@
         e?.id || evidence?.map((t) => t.id).join(", "),
         e?.duration_ms,
         reason,
+        ...facets.map((key) => [...new Set((e ? [e] : evidence || []).map((item) => labels[item[key]] || item[key]))].join(", ")),
       ]);
     download(
       names[tab] + ".csv",

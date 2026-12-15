@@ -374,3 +374,11 @@ requirements:
     criteria:
       - id: CI-009-01
         tests: ["acceptance-contract"]
+  - id: RPT-006
+    criteria:
+      - id: RPT-006-01
+        tests: ["veritrellis/cmd/vt::TestChangedVerificationReportsRegression", "veritrellis/internal/project::TestLegacyEvidenceClassification"]
+      - id: RPT-006-02
+        tests: ["veritrellis/internal/project::TestEvidenceSupport"]
+      - id: RPT-006-03
+        tests: ["veritrellis/cmd/vt::TestInteractiveReport"]

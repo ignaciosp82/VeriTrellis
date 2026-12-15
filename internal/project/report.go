@@ -19,17 +19,20 @@ type VerificationReport struct {
 }
 
 type ReportSummary struct {
-	RequirementStates    map[string]int `json:"requirement_states"`
-	CriterionStates      map[string]int `json:"criterion_states"`
-	AutomatedCriteria    int            `json:"automated_criteria"`
-	MappedCriteria       int            `json:"mapped_criteria"`
-	ManualCriteria       int            `json:"manual_criteria"`
-	CurrentTestOutcomes  map[string]int `json:"current_test_outcomes"`
-	AutomatedEvidence    int            `json:"automated_evidence"`
-	ManualEvidence       int            `json:"manual_evidence"`
-	LastEvidence         string         `json:"last_evidence,omitempty"`
-	ConfirmedRegressions int            `json:"confirmed_regressions"`
-	BlockedChecks        int            `json:"blocked_checks"`
+	DirectTestCriteria       int            `json:"direct_test_criteria"`
+	ExternalOrManualCriteria int            `json:"external_or_manual_criteria"`
+	EvidenceTypes            map[string]int `json:"current_evidence_types"`
+	RequirementStates        map[string]int `json:"requirement_states"`
+	CriterionStates          map[string]int `json:"criterion_states"`
+	AutomatedCriteria        int            `json:"automated_criteria"`
+	MappedCriteria           int            `json:"mapped_criteria"`
+	ManualCriteria           int            `json:"manual_criteria"`
+	CurrentTestOutcomes      map[string]int `json:"current_test_outcomes"`
+	AutomatedEvidence        int            `json:"automated_evidence"`
+	ManualEvidence           int            `json:"manual_evidence"`
+	LastEvidence             string         `json:"last_evidence,omitempty"`
+	ConfirmedRegressions     int            `json:"confirmed_regressions"`
+	BlockedChecks            int            `json:"blocked_checks"`
 }
 
 type ReportRequirement struct {
@@ -53,6 +56,7 @@ type ReportCriterion struct {
 }
 
 type ReportEvidence struct {
+	EvidenceClassification
 	ID         int64  `json:"id"`
 	Anchor     string `json:"anchor"`
 	Result     string `json:"result"`
@@ -66,6 +70,7 @@ type ReportEvidence struct {
 }
 
 type ReportManualReview struct {
+	EvidenceClassification
 	ManualEvidence
 	Anchor  string `json:"anchor"`
 	Current bool   `json:"current"`
@@ -88,7 +93,7 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 	report := VerificationReport{
 		Project: cfg.Project.Name, Revision: status.Revision, ContextIssue: status.ContextIssue,
 		Requirements: make([]ReportRequirement, 0, len(items)), Actions: []string{},
-		Summary: ReportSummary{RequirementStates: status.RequirementCounts, CriterionStates: status.CriterionCounts,
+		Summary: ReportSummary{RequirementStates: status.RequirementCounts, CriterionStates: status.CriterionCounts, EvidenceTypes: map[string]int{},
 			CurrentTestOutcomes: map[string]int{"PASSED": 0, "FAILED": 0, "SKIPPED": 0, "ERROR": 0, "TIMEOUT": 0}},
 	}
 	if report.Project == "" {
@@ -132,7 +137,7 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 			Source: item.Source, Line: item.Line, Criteria: make([]ReportCriterion, 0, len(requirement.Criteria))}
 		for j, criterion := range requirement.Criteria {
 			details := item.Criteria[j]
-			entry := reportCriterion(&report.Summary, criterion, details)
+			entry := reportCriterion(&report.Summary, criterion, details, report.Revision)
 			for _, check := range criterion.Checks {
 				if !configured[check.Selector] {
 					entry.MissingProfile = true
@@ -161,7 +166,7 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 	return report, nil
 }
 
-func reportCriterion(summary *ReportSummary, status CriterionStatus, details CriterionDetails) ReportCriterion {
+func reportCriterion(summary *ReportSummary, status CriterionStatus, details CriterionDetails, head string) ReportCriterion {
 	row := ReportCriterion{CriterionStatus: status, Line: details.Line, Body: details.Body,
 		Evidence: []ReportEvidence{}, ManualHistory: []ReportManualReview{}}
 	if status.Manual {
@@ -181,7 +186,8 @@ func reportCriterion(summary *ReportSummary, status CriterionStatus, details Cri
 	}
 	for _, evidence := range details.Evidence {
 		row.Evidence = append(row.Evidence, ReportEvidence{
-			ID: evidence.ID, Anchor: evidenceAnchor("automated", evidence.ID), Result: evidence.Result, Revision: evidence.Revision, Selector: evidence.Selector,
+			EvidenceClassification: classifyEvidence(evidence.evidenceType, evidence.origin, current[evidence.ID], evidence.Revision, head, summary),
+			ID:                     evidence.ID, Anchor: evidenceAnchor("automated", evidence.ID), Result: evidence.Result, Revision: evidence.Revision, Selector: evidence.Selector,
 			Profile: evidence.profile, RecordedAt: evidence.Recorded, DurationMS: evidence.durationMS,
 			ExitCode: evidence.exitCode, Current: current[evidence.ID],
 		})
@@ -189,10 +195,12 @@ func reportCriterion(summary *ReportSummary, status CriterionStatus, details Cri
 		summary.LastEvidence = max(summary.LastEvidence, evidence.Recorded)
 	}
 	for _, review := range details.ManualEvidence {
+		active := status.ManualReview != nil && status.ManualReview.ID == review.ID
 		row.ManualHistory = append(row.ManualHistory, ReportManualReview{ManualEvidence: review, Anchor: evidenceAnchor("manual", review.ID),
-			Current: status.ManualReview != nil && status.ManualReview.ID == review.ID})
+			EvidenceClassification: classifyEvidence("manual", "human", active, review.Revision, head, summary), Current: active})
 		summary.ManualEvidence++
 		summary.LastEvidence = max(summary.LastEvidence, review.Recorded)
 	}
+	summary.countSupport(row)
 	return row
 }

@@ -36,7 +36,7 @@
 <main class="wrap"><div class="head"><div><h1 id="heading"></h1><div class="meta flex">{{.Project}} <code>{{printf "%.12s" .Revision}}</code> {{.Summary.LastEvidence}}</div></div><div class="flex"><button id="json">JSON</button><button id="csv" class="primary"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Exportar CSV</button></div></div>
 <div id="dash"></div>
 <div id="sheet" class="sheet"><div class="section"><h2 id="caption"></h2><span class="pill" id="count" aria-live="polite"></span><button class="link right" id="expand">Desplegar todo</button></div>
-<div class="tools"><label><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="q" type="search" aria-label="Buscar" placeholder="Buscar ID, texto, archivo o prueba…"></label><select aria-label="Estado" id="state"></select><select id="source" aria-label="Especificación"></select><select id="kind" aria-label="Evidencia"></select><button id="clear" class="link">Limpiar</button></div><div id="rows"></div></div>
+<div class="tools"><label><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="q" type="search" aria-label="Buscar" placeholder="Buscar ID, texto, archivo o prueba…"></label><select aria-label="Estado" id="state"></select><select id="source" aria-label="Especificación"></select><select id="kind" aria-label="Evidencia"></select><button id="clear" class="link">Limpiar</button></div><div class="tools facets"><select id="evidence_type" aria-label="Tipo"></select><select id="origin" aria-label="Origen"></select><select id="method" aria-label="Método"></select><select id="freshness" aria-label="Vigencia"></select></div><div id="rows"></div></div>
 <div class="foot">{{if .ContextIssue}}{{.ContextIssue}}{{else if .ComparisonIssue}}Comparación no disponible · {{.ComparisonIssue}}{{else if .Comparison}}Base · {{.Comparison.Base}}{{end}}</div></main>
 </div>
 <main id="full">
@@ -98,15 +98,15 @@
     {{if .Evidence}}
     <div class="table"><table>
       <caption>Automated evidence</caption>
-      <thead><tr><th>Evidence</th><th>Context</th><th>Result</th><th>Revision</th><th>Selector</th><th>Profile</th><th>Recorded</th><th>Duration (ms)</th><th>Exit code</th></tr></thead>
-      <tbody>{{range .Evidence}}<tr id="{{.Anchor}}"><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.RecordedAt}}</td><td>{{.DurationMS}}</td><td>{{if ne .ExitCode nil}}{{.ExitCode}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
+      <thead><tr><th>Evidence</th><th>Context</th><th>Result</th><th>Classification</th><th>Revision</th><th>Selector</th><th>Profile</th><th>Recorded</th><th>Duration (ms)</th><th>Exit code</th></tr></thead>
+      <tbody>{{range .Evidence}}<tr id="{{.Anchor}}"><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td>{{.Type}} · {{.Origin}} · {{.Method}} · {{.Freshness}}</td><td><code>{{.Revision}}</code></td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.RecordedAt}}</td><td>{{.DurationMS}}</td><td>{{if ne .ExitCode nil}}{{.ExitCode}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
     </table></div>
     {{end}}
     {{if .ManualHistory}}
     <div class="table"><table>
       <caption>Manual reviews</caption>
-      <thead><tr><th>Review</th><th>Context</th><th>Result</th><th>Revision</th><th>Author</th><th>Recorded</th><th>Description</th></tr></thead>
-      <tbody>{{range .ManualHistory}}<tr id="{{.Anchor}}"><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td><code>{{.Revision}}</code></td><td>{{.Author}}</td><td>{{.Recorded}}</td><td class="description">{{.Description}}</td></tr>{{end}}</tbody>
+      <thead><tr><th>Review</th><th>Context</th><th>Result</th><th>Classification</th><th>Revision</th><th>Author</th><th>Recorded</th><th>Description</th></tr></thead>
+      <tbody>{{range .ManualHistory}}<tr id="{{.Anchor}}"><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}</td><td>{{.Type}} · {{.Origin}} · {{.Method}} · {{.Freshness}}</td><td><code>{{.Revision}}</code></td><td>{{.Author}}</td><td>{{.Recorded}}</td><td class="description">{{.Description}}</td></tr>{{end}}</tbody>
     </table></div>
     {{end}}
     {{end}}
