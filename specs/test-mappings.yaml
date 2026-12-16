@@ -394,3 +394,11 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
       - id: IMP-016-02
         tests: ["veritrellis/cmd/vt::TestImportSpecKitty"]
+  - id: BDG-001
+    criteria:
+      - id: BDG-001-01
+        tests: ["veritrellis/cmd/vt::TestBadgeExport"]
+      - id: BDG-001-02
+        tests: ["veritrellis/cmd/vt::TestBadgeUncertainty"]
+      - id: BDG-001-03
+        tests: ["badge-pilot"]

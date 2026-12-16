@@ -43,6 +43,25 @@ def pilot(binary, source, output):
             raw = run(*args, expected=code)
             (output / (name + ".json")).write_text(raw + "\n", encoding="utf-8")
             decision = json.loads(raw)
+            compare = ["--base", base] if base else []
+            report = json.loads(run(binary, "report", "--format", "json", *compare))
+            directory = output / name
+            run(binary, "badges", "--output", directory, "--policy", "release.toml",
+                "--report-url", "report.html", *compare)
+            (directory / "report.html").write_text(run(binary, "report", "--format", "html", *compare), encoding="utf-8")
+            summary = report["summary"]
+            values = {file.stem: json.loads(file.read_text())["message"] for file in directory.glob("*.json")}
+            expected = {
+                "verification": {"missing-base": "passing", "missing-head": "incomplete",
+                                 "regression": "failing", "recovery": "passing"}[name],
+                "requirements": f"{summary['requirement_states']['VERIFIED']}/1",
+                "criteria": f"{summary['criterion_states']['VERIFIED']}/1",
+                "direct-tests": f"{summary['direct_test_criteria'] * 100:.1f}%",
+                "regressions": "unavailable" if name.startswith("missing") else str(summary["confirmed_regressions"]),
+                "gate": decision["result"].lower(),
+            }
+            if values != expected:
+                raise RuntimeError((name, values, expected))
             if decision["result"] != ("PASSED", "FAILED", "INDETERMINATE")[code]:
                 raise RuntimeError(decision)
             print(name, decision["result"], flush=True)
@@ -72,4 +91,8 @@ def pilot(binary, source, output):
 
 
 if __name__ == "__main__":
-    pilot(*(Path(arg).resolve() for arg in sys.argv[1:]))
+    if len(sys.argv) == 1:
+        with tempfile.TemporaryDirectory() as output:
+            pilot(Path(shutil.which("vt")), Path("examples/downstream-js"), Path(output))
+    else:
+        pilot(*(Path(arg).resolve() for arg in sys.argv[1:]))

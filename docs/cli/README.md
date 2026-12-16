@@ -14,6 +14,7 @@ Run commands from the project root. Use `vt --version` to identify the installed
 | [`vt history`](history.md) | Read chronological attempts and reviews, including retries. |
 | [`vt diff`](diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](report.md) | Export states, evidence and revision comparisons. |
+| [`vt badges`](badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |
 | [`vt gate`](gate.md) | Evaluate quality policies against recorded evidence. |
 | [`vt integrate`](integrate.md) | Install the project skill for a coding agent. |
 | [`vt mcp serve`](mcp.md) | Serve read-only project queries over MCP stdio. |

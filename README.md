@@ -94,6 +94,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt history`](docs/cli/history.md) | Read chronological attempts and reviews, including retries. |
 | [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
+| [`vt badges`](docs/cli/badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |
 | [`vt gate`](docs/cli/gate.md) | Evaluate quality policies against recorded evidence. |
 | [`vt integrate`](docs/cli/integrate.md) | Install the project skill for a coding agent. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |
