@@ -8,13 +8,12 @@
 ![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ignaciosp82-veritrellis-k8f3pg?v=78e019d6c926920c6ea8eb3d5b9455a0)](https://m8ven.ai/mcp/ignaciosp82-veritrellis-k8f3pg?s=readme)
-
-[![Verification status](docs/badges/verification.svg)][vt-run]
-[![Verified requirements](docs/badges/requirements.svg)][vt-run]
-[![Verified acceptance criteria](docs/badges/criteria.svg)][vt-run]
-[![Criteria with direct tests](docs/badges/direct-tests.svg)][vt-run]
-[![Confirmed regressions](docs/badges/regressions.svg)][vt-run]
-[![Quality gate decision](docs/badges/gate.svg)][vt-run]
+[![Verification status](https://img.shields.io/badge/verification-passing-brightgreen?style=flat)][vt-run]
+[![Verified requirements](https://img.shields.io/badge/requirements-64%2F64-brightgreen?style=flat)][vt-run]
+[![Verified acceptance criteria](https://img.shields.io/badge/acceptance%20criteria-115%2F115-brightgreen?style=flat)][vt-run]
+[![Criteria with direct tests](https://img.shields.io/badge/direct%20tests-86.1%25-blue?style=flat)][vt-run]
+[![Confirmed regressions](https://img.shields.io/badge/regressions-unavailable-lightgrey?style=flat)][vt-run]
+[![Quality gate decision](https://img.shields.io/badge/quality%20gate-indeterminate-lightgrey?style=flat)][vt-run]
 
 Self-verification snapshot from [CI run 49768107895][vt-run] · [How to read and generate these badges](docs/cli/badges.md)
 
