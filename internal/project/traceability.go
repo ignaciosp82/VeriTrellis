@@ -78,7 +78,7 @@ func InspectRequirement(ctx context.Context, root, id string) (RequirementDetail
 	if !exists {
 		return RequirementDetails{}, errors.New("initialize the project with vt init first")
 	}
-	result, err := readRequirementHistory(ctx, root, cfg.Storage.Database, id)
+	result, err := readRequirementHistory(ctx, root, cfg.Storage.Database, id, false)
 	if err != nil {
 		return RequirementDetails{}, err
 	}
@@ -88,7 +88,7 @@ func InspectRequirement(ctx context.Context, root, id string) (RequirementDetail
 	return result, nil
 }
 
-func readRequirementHistory(ctx context.Context, root, database, id string) (RequirementDetails, error) {
+func readRequirementHistory(ctx context.Context, root, database, id string, includeRetired bool) (RequirementDetails, error) {
 	db, err := openReadOnlyDatabase(root, database)
 	if err != nil {
 		return RequirementDetails{}, fmt.Errorf("open project database: %w", err)
@@ -104,7 +104,7 @@ func readRequirementHistory(ctx context.Context, root, database, id string) (Req
 		if version < 2 {
 			return errors.New("import requirements with vt requirements import --apply first")
 		}
-		result, err = readRequirement(ctx, conn, id)
+		result, err = readRequirement(ctx, conn, id, version >= 6 && !includeRetired)
 		if err != nil {
 			return err
 		}
@@ -125,11 +125,12 @@ func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, crit
 	return nil
 }
 
-func readRequirement(ctx context.Context, conn *sql.Conn, id string) (RequirementDetails, error) {
+func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly bool) (RequirementDetails, error) {
 	var result RequirementDetails
+	filter := activeFilter(activeOnly)
 	err := conn.QueryRowContext(ctx, `
 		SELECT id, coalesce(external_id, 'local:' || id), title, body, source, line
-		FROM requirement WHERE external_id = ? OR (external_id IS NULL AND 'local:' || id = ?)`, id, id).
+		FROM requirement WHERE (external_id = ? OR (external_id IS NULL AND 'local:' || id = ?))`+filter, id, id).
 		Scan(&result.rowID, &result.ID, &result.Title, &result.Body, &result.Source, &result.Line)
 	if errors.Is(err, sql.ErrNoRows) {
 		return RequirementDetails{}, fmt.Errorf("unknown requirement %q", id)
@@ -139,7 +140,7 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string) (Requiremen
 	}
 	rows, err := conn.QueryContext(ctx, `
 		SELECT id, coalesce(external_id, ''), title, body, line
-		FROM criterion WHERE requirement_id = ? ORDER BY line, id`, result.rowID)
+		FROM criterion WHERE requirement_id = ?`+filter+` ORDER BY line, id`, result.rowID)
 	if err != nil {
 		return RequirementDetails{}, err
 	}

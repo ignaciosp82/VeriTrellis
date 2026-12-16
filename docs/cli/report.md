@@ -20,6 +20,10 @@ vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>]
 
 Import requirements first. Keep generated files outside the checkout. Markdown and HTML link changes to evidence rows. JSON includes IDs and fragments.
 
+## Removals
+
+Import the base and head from clean Git checkouts into the same database. The comparison lists removed requirements and criteria separately from failed checks in the `removed` array. Without a recorded base import, removals cannot be inferred. For databases created before schema 6, reimport the base first to capture its membership.
+
 ## Examples
 
 The offline HTML dashboard uses Spanish navigation. Search across criteria, source files and test selectors, or select a pending action to filter the table. CSV exports the visible rows. JSON downloads the project report or the pilot results on the pilot tab. Open the full report to compare revisions and follow evidence links. This view also works with JavaScript disabled.

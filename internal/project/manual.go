@@ -56,7 +56,7 @@ func AddManualEvidence(ctx context.Context, root string, review ManualReview) (M
 		if err != nil {
 			return err
 		}
-		item, err := readRequirement(ctx, conn, review.Requirement)
+		item, err := readRequirement(ctx, conn, review.Requirement, version >= 6)
 		if err != nil {
 			return err
 		}

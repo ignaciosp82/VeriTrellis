@@ -127,6 +127,9 @@ func writeMarkdownReport(out io.Writer, report project.VerificationReport) error
 		for _, id := range comparison.Affected {
 			fmt.Fprintf(&doc, "- Potentially affected: %s\n", markdownText.Replace(id))
 		}
+		for _, removal := range comparison.Removed {
+			fmt.Fprintf(&doc, "- %s\n", markdownText.Replace(removal.String()))
+		}
 		if len(comparison.Checks) > 0 {
 			doc.WriteString("\n| Requirement | Criterion | Check | Profile | State | Base evidence | Head evidence | Reason |\n|---|---|---|---|---|---|---|---|\n")
 			for _, check := range comparison.Checks {

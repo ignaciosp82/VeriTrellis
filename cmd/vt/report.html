@@ -119,6 +119,7 @@
 <section id="comparison">
   <h2>Regression comparison</h2>
   {{with .Comparison}}
+    {{range .Removed}}<p>{{.}}</p>{{end}}
   <p>Base <code>{{.Base}}</code> · Head <code>{{.Head}}</code></p>
   <dl>
     <div><dt>Confirmed regressions</dt><dd>{{$.Summary.ConfirmedRegressions}}</dd></div>

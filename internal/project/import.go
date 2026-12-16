@@ -57,18 +57,25 @@ func ImportRequirements(ctx context.Context, root string, apply bool, report fun
 			}
 		}
 		for _, entry := range plan {
-			if entry.Action != "unchanged" {
+			if entry.Action == "retire" || entry.Action == "retire-criteria" {
+				if err := retire(ctx, conn, entry); err != nil {
+					return err
+				}
+			} else if entry.Action != "unchanged" {
 				if err := upsertRequirement(ctx, conn, entry.Requirement); err != nil {
 					return err
 				}
 			}
 		}
-		return nil
+		if revision, err := cleanRevision(ctx, root, cfg.Storage.Database); err == nil {
+			return recordMembership(ctx, conn, revision)
+		}
+		return ctx.Err()
 	})
 }
 
 func buildPlan(ctx context.Context, conn *sql.Conn, items []requirements.Requirement, version int) ([]ImportEntry, error) {
-	type identity struct{ source, key string }
+	incoming := map[identity]map[string]bool{}
 	seenKeys := make(map[identity]bool)
 	seenIDs := make(map[string]string)
 	plan := make([]ImportEntry, 0, len(items))
@@ -95,8 +102,9 @@ func buildPlan(ctx context.Context, conn *sql.Conn, items []requirements.Require
 			}
 			seenCriteria[criterion.Key] = true
 		}
+		incoming[key] = seenCriteria
 		if entry.Conflict == "" && version >= 2 {
-			if err := compareExisting(ctx, conn, &entry); err != nil {
+			if err := compareExisting(ctx, conn, &entry, version); err != nil {
 				return nil, err
 			}
 		}
@@ -105,19 +113,27 @@ func buildPlan(ctx context.Context, conn *sql.Conn, items []requirements.Require
 		}
 		plan = append(plan, entry)
 	}
-	return plan, nil
+	if version < 2 {
+		return plan, nil
+	}
+	return planRetirements(ctx, conn, version, incoming, plan)
 }
 
-func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry) error {
+func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry, version int) error {
+	retiredColumn := "0"
+	if version >= 6 {
+		retiredColumn = "retired"
+	}
+	var retired bool
 	item := entry.Requirement
 	var source string
 	var rowID int64
 	var stored requirements.Item
 	err := conn.QueryRowContext(ctx, `
-		SELECT id, source, source_key, coalesce(external_id, ''), title, body, line
+		SELECT id, source, source_key, coalesce(external_id, ''), title, body, line, `+retiredColumn+`
 		FROM requirement WHERE (source = ? AND source_key = ?) OR external_id = nullif(?, '')`,
 		item.Source, item.Key, item.ExternalID).
-		Scan(&rowID, &source, &stored.Key, &stored.ExternalID, &stored.Title, &stored.Body, &stored.Line)
+		Scan(&rowID, &source, &stored.Key, &stored.ExternalID, &stored.Title, &stored.Body, &stored.Line, &retired)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -126,6 +142,10 @@ func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry) er
 	}
 	if source != item.Source {
 		entry.Conflict = "requirement ID already stored from " + source
+		return nil
+	}
+	if retired {
+		entry.Action = "restore"
 		return nil
 	}
 	entry.Action = "update"
@@ -137,7 +157,7 @@ func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry) er
 		existing.Key = criterion.Key
 		err := conn.QueryRowContext(ctx, `
 			SELECT coalesce(external_id, ''), title, body, line FROM criterion
-			WHERE requirement_id = ? AND source_key = ?`, rowID, criterion.Key).
+			WHERE requirement_id = ? AND source_key = ?`+activeFilter(version >= 6), rowID, criterion.Key).
 			Scan(&existing.ExternalID, &existing.Title, &existing.Body, &existing.Line)
 		if errors.Is(err, sql.ErrNoRows) || err == nil && existing != criterion {
 			return nil
@@ -155,7 +175,7 @@ func upsertRequirement(ctx context.Context, conn *sql.Conn, item requirements.Re
 	if err := conn.QueryRowContext(ctx, `
 		INSERT INTO requirement (source, source_key, external_id, title, body, line)
 		VALUES (?, ?, nullif(?, ''), ?, ?, ?)
-		ON CONFLICT (source, source_key) DO UPDATE SET title=excluded.title, body=excluded.body, line=excluded.line
+		ON CONFLICT (source, source_key) DO UPDATE SET retired=0, title=excluded.title, body=excluded.body, line=excluded.line
 		RETURNING id`, item.Source, item.Key, item.ExternalID, item.Title, item.Body, item.Line).Scan(&rowID); err != nil {
 		return err
 	}
@@ -163,7 +183,7 @@ func upsertRequirement(ctx context.Context, conn *sql.Conn, item requirements.Re
 		if _, err := conn.ExecContext(ctx, `
 			INSERT INTO criterion (requirement_id, source_key, external_id, title, body, line)
 			VALUES (?, ?, nullif(?, ''), ?, ?, ?)
-			ON CONFLICT (requirement_id, source_key) DO UPDATE SET title=excluded.title, body=excluded.body, line=excluded.line`,
+			ON CONFLICT (requirement_id, source_key) DO UPDATE SET retired=0, title=excluded.title, body=excluded.body, line=excluded.line`,
 			rowID, c.Key, c.ExternalID, c.Title, c.Body, c.Line); err != nil {
 			return err
 		}
