@@ -6,6 +6,8 @@
 [![Downloads](https://img.shields.io/github/downloads/ignaciosp82/VeriTrellis/total)](https://github.com/ignaciosp82/VeriTrellis/releases)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue)
 ![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![M8ven Score](https://m8ven.ai/badge/mcp/ignaciosp82-veritrellis-k8f3pg?v=78e019d6c926920c6ea8eb3d5b9455a0)](https://m8ven.ai/mcp/ignaciosp82-veritrellis-k8f3pg?s=readme)
 
 [![Verification status](docs/badges/verification.svg)][vt-run]
 [![Verified requirements](docs/badges/requirements.svg)][vt-run]
@@ -151,3 +153,9 @@ Run `go test ./...` and `go vet ./...` before submitting a change. Use
 [OpenSpec changes](openspec/changes/) for changes to supported behavior and
 follow the [implementation guide](docs/implementation-plan.md) to verify them
 with `vt`.
+
+## License
+
+VeriTrellis is licensed under the [Apache License, Version 2.0](LICENSE).
+Native release archives include `LICENSE` and `THIRD_PARTY_NOTICES.txt` with
+the terms and notices for Go and the dependencies used by that build.
