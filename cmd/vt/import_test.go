@@ -25,6 +25,11 @@ func TestImportOpenSpecProject(t *testing.T) {
 		}
 	}
 	writeSpec(source, content)
+	writeSpec("openspec/specs/boundaries/spec.md", "\uFEFF##  Requirements\n"+
+		"### Requirement: DEMO-001 Visible\nThe system SHALL keep this text.\n"+
+		"<!--\n#### Scenario: DEMO-001-99 Hidden\n-->\n"+
+		"#### Scenario: DEMO-001-01 Visible case\n- **THEN** keep this condition\n"+
+		"### Notes\n#### Scenario: DEMO-001-98 Unrelated\n")
 	writeSpec("openspec/changes/proposal/spec.md", "## Requirements\n\n### Requirement: IMP-999 Pending change\n")
 	writeSpec("veritrellis.toml", "[paths]\nmappings = [\"specs/test-mappings.yaml\"]\n")
 	mappings := readFile(t, filepath.Join("..", "..", "specs", "test-mappings.yaml"))
@@ -66,6 +71,11 @@ func TestImportOpenSpecProject(t *testing.T) {
 	}
 	if applied := ok("requirements", "import", "--apply"); !strings.Contains(applied, "add IMP-002") || !strings.Contains(applied, "Scenario: IMP-002-01") {
 		t.Fatalf("apply omitted the reviewed import plan: %s", applied)
+	}
+	details := ok("requirement", "DEMO-001")
+	if !strings.Contains(details, "DEMO-001-01 Visible case") || !strings.Contains(details, "keep this condition") ||
+		strings.Contains(details, "Hidden") || strings.Contains(details, "Unrelated") {
+		t.Fatal(details)
 	}
 	if details := ok("requirement", "IMP-002"); !strings.Contains(details, "Criterion: IMP-002-01 Import an OpenSpec scenario") ||
 		!strings.Contains(details, "Mapped test: veritrellis/cmd/vt::TestImportOpenSpecProject (specs/test-mappings.yaml)") ||

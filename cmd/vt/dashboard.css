@@ -585,7 +585,7 @@ select {
   }
 }
 
-.coverage { margin: -10px 0 24px; }
+.coverage { margin: 0 0 24px; }
 .support-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 16px; }
 .support { display: flex; gap: 16px; align-items: center; font-weight: 600; }
 .support strong { font-size: 28px; color: var(--green); font-variant-numeric: tabular-nums; }

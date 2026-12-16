@@ -20,6 +20,7 @@ type VerificationReport struct {
 
 type ReportSummary struct {
 	DirectTestCriteria       int            `json:"direct_test_criteria"`
+	MixedSupportCriteria     int            `json:"mixed_support_criteria"`
 	ExternalOrManualCriteria int            `json:"external_or_manual_criteria"`
 	EvidenceTypes            map[string]int `json:"current_evidence_types"`
 	RequirementStates        map[string]int `json:"requirement_states"`
@@ -36,6 +37,7 @@ type ReportSummary struct {
 }
 
 type ReportRequirement struct {
+	Body     string            `json:"body,omitempty"`
 	ID       string            `json:"id"`
 	Title    string            `json:"title"`
 	State    string            `json:"state"`
@@ -134,7 +136,7 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 		item := items[i]
 		row := ReportRequirement{ID: requirement.ID, Title: requirement.Title, State: requirement.State,
 			Files: requirement.Files, Tasks: requirement.Tasks,
-			Source: item.Source, Line: item.Line, Criteria: make([]ReportCriterion, 0, len(requirement.Criteria))}
+			Body: item.Body, Source: item.Source, Line: item.Line, Criteria: make([]ReportCriterion, 0, len(requirement.Criteria))}
 		for j, criterion := range requirement.Criteria {
 			details := item.Criteria[j]
 			entry := reportCriterion(&report.Summary, criterion, details, report.Revision)

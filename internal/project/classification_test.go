@@ -57,7 +57,7 @@ func TestEvidenceSupport(t *testing.T) {
 	test.Current = false
 	s.countSupport(ReportCriterion{CriterionStatus: verified, Evidence: []ReportEvidence{test}})
 	s.countSupport(ReportCriterion{CriterionStatus: CriterionStatus{State: "FAILED"}, Evidence: []ReportEvidence{receipt}})
-	if s.DirectTestCriteria != 1 || s.ExternalOrManualCriteria != 2 || receipt.Freshness != "reused" || s.EvidenceTypes["receipt"] != 1 {
+	if s.DirectTestCriteria != 1 || s.ExternalOrManualCriteria != 2 || s.MixedSupportCriteria != 1 || receipt.Freshness != "reused" || s.EvidenceTypes["receipt"] != 1 {
 		t.Fatal(s)
 	}
 	if classifyEvidence("test", "local", false, "a", "b", &s).Freshness != "historical" || classifyEvidence("test", "local", false, "b", "b", &s).Freshness != "stale" {

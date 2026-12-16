@@ -87,11 +87,14 @@
   <article>
     <h3>{{.ID}} {{.Title}}</h3>
     <p><span class="state">{{.State}}</span> <code>{{.Source}}:{{.Line}}</code></p>
+    {{if .Body}}<p class="description">{{.Body}}</p>{{end}}
+    {{if not .Criteria}}<p>No explicit criteria.</p>{{end}}
     {{template "traceability" .}}
     {{range .Criteria}}
     <h4>{{.ID}} {{.Title}}</h4>
     <p><span class="state">{{.State}}</span> <code>{{$requirement.Source}}:{{.Line}}</code></p>
     {{template "traceability" .}}
+    {{if .Body}}<p class="description">{{.Body}}</p>{{end}}
     {{if and .Manual (not .ManualReview)}}<p>Manual review pending.</p>{{end}}
     {{if and (not .Manual) (not .Checks)}}<p>No mapped tests.</p>{{end}}
     {{if .Checks}}<ul>{{range .Checks}}<li>{{.State}} <code>{{.Selector}}</code></li>{{end}}</ul>{{end}}

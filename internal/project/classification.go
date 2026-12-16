@@ -81,6 +81,9 @@ func (s *ReportSummary) countSupport(row ReportCriterion) {
 	for _, review := range row.ManualHistory {
 		external = external || review.Current && review.Result == "PASSED"
 	}
+	if direct && external {
+		s.MixedSupportCriteria++
+	}
 	if direct {
 		s.DirectTestCriteria++
 	}
