@@ -29,6 +29,7 @@ type ComparedCheck struct {
 }
 
 type RevisionDiff struct {
+	Removed  []Removal          `json:"removed,omitempty"`
 	Base     string             `json:"base"`
 	Head     string             `json:"head"`
 	Files    []FileChange       `json:"files"`
@@ -87,6 +88,10 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 	}
 	report := RevisionDiff{Base: base, Head: head, Files: files, Unknown: []string{},
 		Affected: []string{}, Checks: []ComparedCheck{}}
+	report.Removed, err = readRemovals(ctx, root, cfg.Storage.Database, base, items)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
 	impacts := make(map[string]bool, len(files))
 	deleted := make(map[string]bool)
 	for _, change := range files {

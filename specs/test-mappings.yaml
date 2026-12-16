@@ -394,6 +394,10 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
       - id: IMP-016-02
         tests: ["veritrellis/cmd/vt::TestImportSpecKitty"]
+  - id: IMP-017
+    criteria:
+      - id: IMP-017-01
+        tests: [retirement]
   - id: BDG-001
     criteria:
       - id: BDG-001-01

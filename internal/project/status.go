@@ -228,7 +228,7 @@ func readProjectRequirements(ctx context.Context, root, database string) ([]Requ
 			return err
 		}
 		rows, err := conn.QueryContext(ctx, `
-			SELECT coalesce(external_id, 'local:' || id) FROM requirement ORDER BY source, line, id`)
+			SELECT coalesce(external_id, 'local:' || id) FROM requirement WHERE 1=1`+activeFilter(version >= 6)+` ORDER BY source, line, id`)
 		if err != nil {
 			return err
 		}
@@ -245,7 +245,7 @@ func readProjectRequirements(ctx context.Context, root, database string) ([]Requ
 			return err
 		}
 		for _, id := range ids {
-			item, err := readRequirement(ctx, conn, id)
+			item, err := readRequirement(ctx, conn, id, version >= 6)
 			if err != nil {
 				return err
 			}

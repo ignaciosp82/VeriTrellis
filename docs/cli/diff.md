@@ -19,6 +19,10 @@ vt diff [--base <revision>] [--format text|json]
 
 Use a clean checkout with an accessible ancestor. Record both revisions in one database for comparable outcomes.
 
+## Removals
+
+Import the base and head from clean Git checkouts into the same database. The comparison lists removed requirements and criteria separately from failed checks in the `removed` array. Without a recorded base import, removals cannot be inferred. For databases created before schema 6, reimport the base first to capture its membership.
+
 ## Examples
 
 ```sh

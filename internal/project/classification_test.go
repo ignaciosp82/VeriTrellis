@@ -22,7 +22,10 @@ func TestLegacyEvidenceClassification(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = conn.ExecContext(ctx, `
-	ALTER TABLE verification_evidence DROP COLUMN evidence_type;
+	DROP TABLE import_membership;
+    ALTER TABLE requirement DROP COLUMN retired;
+    ALTER TABLE criterion DROP COLUMN retired;
+    ALTER TABLE verification_evidence DROP COLUMN evidence_type;
 	ALTER TABLE verification_evidence DROP COLUMN evidence_origin;
 	PRAGMA user_version=4;
 	INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms)
@@ -30,8 +33,8 @@ func TestLegacyEvidenceClassification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []int{4, 5} {
-		if version == 5 {
+	for _, version := range []int{4, schemaVersion} {
+		if version == schemaVersion {
 			if err = migrate(ctx, conn, "demo"); err != nil {
 				t.Fatal(err)
 			}

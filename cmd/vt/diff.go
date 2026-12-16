@@ -38,6 +38,9 @@ func showDiff(ctx context.Context, root string, args []string, out io.Writer) er
 func printDiff(out io.Writer, report project.RevisionDiff) error {
 	var text strings.Builder
 	fmt.Fprintf(&text, "Base: %s\nHead: %s\n", report.Base, report.Head)
+	for _, removal := range report.Removed {
+		fmt.Fprintln(&text, removal)
+	}
 	for _, file := range report.Files {
 		fmt.Fprintf(&text, "Changed file: %s %s\n", file.Change, file.Path)
 	}

@@ -31,7 +31,7 @@ func ReadVerificationHistory(ctx context.Context, root, id string) (RequirementH
 	if err != nil {
 		return RequirementHistory{}, err
 	}
-	item, err := readRequirementHistory(ctx, root, cfg.Storage.Database, id)
+	item, err := readRequirementHistory(ctx, root, cfg.Storage.Database, id, true)
 	if err != nil {
 		return RequirementHistory{}, err
 	}
