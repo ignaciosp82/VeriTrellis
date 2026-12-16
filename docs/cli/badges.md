@@ -29,9 +29,46 @@ Publish the directory alongside the report. Image paths are relative to the gene
 
 ## Interpretation
 
+| SVG file | What it measures | Example from [the README run](https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895) |
+| --- | --- | --- |
+| `verification.svg` | Overall status of the requirements in this revision | passing |
+| `requirements.svg` | Fully verified requirements divided by all requirements | 64/64 |
+| `criteria.svg` | Verified acceptance criteria divided by all criteria | 115/115 |
+| `direct-tests.svg` | Verified criteria with at least one current passing direct test divided by all criteria | 99/115 = 86.1% |
+| `regressions.svg` | Confirmed regressions against the base. Missing comparison evidence prevents a green zero. | unavailable |
+| `gate.svg` | Decision from the supplied policy, including any active exceptions | indeterminate |
+
+The three new badge scenarios first appeared in this revision. Their current checks passed and their base results were missing. The [project policy](../../specs/badge-policy.toml) requires both 100% verified requirements and zero regressions. Only the first condition could be confirmed.
+
 Verification passes when every requirement is verified, fails on confirmed failure and otherwise shows incomplete or unknown. Requirements and acceptance criteria use verified counts over all items in scope. Direct tests count verified criteria with passing direct tests over all criteria. This is criterion coverage, independent of line coverage.
 
 Green indicates success, red a confirmed failure, blue an informational percentage and grey incomplete or unavailable results. Missing comparisons and empty denominators show unavailable. The optional gate applies the same thresholds and exceptions as vt gate. Each file contains a label, value and color. The report link is optional.
+
+## Publishing badges in a README
+
+After verification, generate the report and badges in the same clean checkout.
+Use a fresh output directory for each publication.
+
+```sh
+mkdir -p ../publication
+vt report --base HEAD^ --format html > ../publication/report.html
+vt badges --base HEAD^ --policy release.toml --output ../publication/badges --report-url ../report.html
+```
+
+Open `../publication/badges/README.md` to see the linked images. Each SVG has a
+matching JSON file with `schemaVersion`, `label`, `message` and `color`. For
+example, a passing verification produces the following endpoint payload.
+
+```json
+{"schemaVersion":1,"label":"verification","message":"passing","color":"2E8540"}
+```
+
+To refresh this repository's snapshot, download the chosen run's
+`vt-self-verification` artifact. Check the six files in `badges/` against
+`self-verification.json` and the policy. Copy the six SVG files into
+`docs/badges/`, update the `[vt-run]` reference and counts in the root README,
+and refresh the example values here in the same commit. The linked run lists
+the downloadable HTML report under Artifacts.
 
 ## CI artifacts
 
