@@ -57,6 +57,17 @@ func TestImportSpecKitty(t *testing.T) {
 	if details := vt("requirement", numbered+"#scenarios"); !strings.Contains(details, "file contains the selected view.") {
 		t.Fatalf("missing named scenario body:\n%s", details)
 	}
+	for _, args := range [][]string{
+		{"requirement", numbered + "#NFR-001"},
+		{"report", "--format", "json"},
+		{"report", "--format", "markdown"},
+		{"report", "--format", "html"},
+	} {
+		details := vt(args...)
+		if !strings.Contains(details, "Threshold: Export runs in the background.") || !strings.Contains(details, "Status: Required") {
+			t.Fatalf("missing table fields in %v", args)
+		}
+	}
 	if output := vt("requirements", "import", "--apply"); strings.Count(output, "unchanged ") != 7 {
 		t.Fatalf("expected unchanged reimport:\n%s", output)
 	}

@@ -66,10 +66,12 @@ Use receipt for a check of previously recorded results. Its method is recorded a
 its selected evidence is marked reused. Manual reviews are classified automatically.
 These declarations describe the approved profile and do not authenticate a provider.
 
-The HTML overview and JSON summary count verified criteria with a selected passing
+The JSON summary counts verified criteria with a selected passing
 direct test (`direct_test_criteria`) and with a recorded result, external provider
-or manual approval (`external_or_manual_criteria`). Both percentages use all criteria
-as the denominator. They may overlap. The type distribution counts selected records.
+or manual approval (`external_or_manual_criteria`). The counts may overlap.
+The HTML breakdown uses verified criteria as its denominator and counts the overlap
+(`mixed_support_criteria`) in a separate group. Each verified criterion appears once.
+The Evidence tab counts selected records by type.
 Historical records and superseded results on the same revision (stale) contribute
 to neither metric. Older databases retain unknown provenance after migration.
 

@@ -122,9 +122,13 @@
     const pct = (value) =>
       criteria.length ? (100 * value) / criteria.length : 0;
     const green = pct(counts.VERIFIED);
-    const support = (label, n) => html`<div class="support">
-      <strong>${criteria.length ? pct(n).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + "%" : "—"}</strong>
-      <div>${label}<small>${n} de ${criteria.length} criterios</small></div></div>`;
+    const mixed = summary.mixed_support_criteria;
+    const direct = summary.direct_test_criteria - mixed;
+    const external = summary.external_or_manual_criteria - mixed;
+    const other = counts.VERIFIED - direct - external - mixed;
+    const support = (label, n) => n ? html`<div class="support">
+      <strong>${n}</strong>
+      <div>${label}<small>${(n / counts.VERIFIED).toLocaleString("es-ES", { style: "percent", maximumFractionDigits: 1 })} de los verificados</small></div></div>` : "";
     const fill = criteria.length
       ? `conic-gradient(#11a389 ${green}%,#efa938 0 ${green + pct(counts.PENDING)}%,#da6175 0)`
       : "#e8edf2";
@@ -171,15 +175,24 @@
         ${pending.size ? [...pending].sort((a, b) => b[1] - a[1]).map(([why, count]) => html`<button data-kind="${why}">${why}<b>${count}</b></button>`) : "Sin criterios pendientes"}
       </section>
     </div>
-    <section class="box coverage">
-      <h3>Respaldo de los criterios verificados</h3>
+    ${counts.VERIFIED ? html`<section class="box coverage">
+      <h3>Criterios verificados · ${counts.VERIFIED} en total</h3>
       <div class="support-grid">
-        ${support("Tests directos en esta revisión", summary.direct_test_criteria)}
-        ${support("Evidencia externa o manual", summary.external_or_manual_criteria)}
+        ${support("Con tests directos", direct)}
+        ${support("Con evidencia externa o manual", external)}
+        ${support("Con tests y evidencia externa o manual", mixed)}
+        ${support("Con otras comprobaciones", other)}
       </div>
-      <p>Porcentajes sobre todos los criterios. Un criterio puede tener ambos respaldos o verificarse por otros medios.</p>
-      <div class="flex distribution"><b>Evidencias vigentes por tipo</b>
-        ${Object.entries(summary.current_evidence_types).sort((a,b) => b[1]-a[1]).map(([key,n]) =>
+    </section>` : ""}`;
+  }
+  function distribution() {
+    const types = Object.entries(summary.current_evidence_types);
+    const total = types.reduce((sum, [, count]) => sum + count, 0);
+    return html`<section class="box coverage">
+      <h3>Registros de evidencia vigentes · ${total}</h3>
+      <p>Un criterio puede tener varios registros. Selecciona un tipo para ver sus evidencias vigentes.</p>
+      <div class="flex distribution">
+        ${types.sort((a,b) => b[1]-a[1]).map(([key,n]) =>
           html`<button data-type="${key}">${labels[key] || key} · ${n}</button>`)}
       </div>
     </section>`;
@@ -188,7 +201,7 @@
     const tasks = [...(a.tasks || []), ...(c.tasks || [])];
     return html`<div class="detail">
       <code>${a.source}#L${c.line}</code>
-      <p>${c.body}</p>
+      <p class="description">${c.body}</p>
       ${tasks.map((t) => html`<p>Tarea · ${t.id} · ${t.title} · ${t.files?.join(", ")}</p>`)}
       <p>${[...(a.files || []), ...(c.files || [])].join(", ")}</p>
       <strong>${reason}</strong>
@@ -208,12 +221,13 @@
   }
   function row(item) {
     const { a, c, e, children, state, reason } = item;
-    const id = e ? "#" + e.id : c ? c.id : a.id;
+    const localID = a.id.startsWith(a.source + "#") ? a.id.slice(a.source.length + 1) : a.id;
+    const id = e ? "#" + e.id : c ? c.id : localID;
     const title = e ? e.selector || e.author : c ? c.title : a.title;
     const sub = e
       ? c.id + " · " + labels[e.evidence_type] + " · " + labels[e.origin] + " · " + labels[e.freshness] + " · " + c.title
       : c
-        ? a.id + " · " + a.title
+        ? localID + " · " + a.title
         : a.source;
     const info = e
       ? e.author
@@ -221,15 +235,22 @@
         : e.duration_ms + " ms"
       : c
         ? reason || (item.evidence.length === 1 ? "1 registro" : item.evidence.length + " registros")
-        : a.criteria.filter((y) => y.state === "VERIFIED").length +
+        : !a.criteria.length ? "Sin criterios" : a.criteria.filter((y) => y.state === "VERIFIED").length +
           " de " +
           a.criteria.length;
     return html`<details ${expanded ? "open" : ""}>
       <summary class="row">
-        <span class="id">${id}</span
+        <span class="id" title="${a.id}">${id}</span
         ><span class="title">${title}<small>${sub}</small></span
         ><span class="sub">${info}</span><span>${badge(state)}</span>
       </summary>
+      ${
+        children ? html`<div class="detail">
+            <code>${a.id} · ${a.source}#L${a.line}</code>
+            ${a.body ? html`<p class="description">${a.body}</p>` : ""}
+            ${!a.criteria.length ? "El documento no vincula criterios explícitos a este requisito." : ""}
+          </div>` : ""
+      }
       ${
         children
           ? children.map(
@@ -264,6 +285,7 @@
           JSON.stringify([
             a.id,
             a.title,
+            a.body,
             a.source,
             a.tasks,
             a.files,
@@ -291,7 +313,7 @@
             groups.has(a) ||
             (!a.criteria.length &&
               !active.length &&
-              !term &&
+              (!term || JSON.stringify([a.id, a.title, a.source, a.body]).toLowerCase().includes(term)) &&
               !kind &&
               (!source || source === a.source)),
         )
@@ -339,7 +361,7 @@
                     </section>`,
                 )}
               </div>`
-          : "";
+          : index === 2 ? distribution() : "";
     el("sheet").hidden = el("csv").hidden = index === 3;
     el("caption").textContent = [
       "Criterios",

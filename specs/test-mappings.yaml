@@ -382,3 +382,15 @@ requirements:
         tests: ["veritrellis/internal/project::TestEvidenceSupport"]
       - id: RPT-006-03
         tests: ["veritrellis/cmd/vt::TestInteractiveReport"]
+  - id: RPT-007
+    criteria:
+      - id: RPT-007-01
+        tests: ["veritrellis/internal/project::TestEvidenceSupport"]
+      - id: RPT-007-02
+        tests: ["veritrellis/cmd/vt::TestImportSpecKitty"]
+  - id: IMP-016
+    criteria:
+      - id: IMP-016-01
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+      - id: IMP-016-02
+        tests: ["veritrellis/cmd/vt::TestImportSpecKitty"]

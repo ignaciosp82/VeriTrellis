@@ -92,10 +92,16 @@ func writeMarkdownReport(out io.Writer, report project.VerificationReport) error
 	for _, requirement := range report.Requirements {
 		fmt.Fprintf(&doc, "\n### %s %s\n\n%s · %s:%d\n", markdownText.Replace(requirement.ID),
 			markdownText.Replace(requirement.Title), requirement.State, markdownText.Replace(requirement.Source), requirement.Line)
+		if requirement.Body != "" {
+			fmt.Fprintf(&doc, "\n%s\n", markdownText.Replace(requirement.Body))
+		}
 		writeMarkdownTraceability(&doc, requirement.Files, requirement.Tasks)
 		for _, criterion := range requirement.Criteria {
 			fmt.Fprintf(&doc, "\n#### %s %s\n\n%s · %s:%d\n", markdownText.Replace(criterion.ID),
 				markdownText.Replace(criterion.Title), criterion.State, markdownText.Replace(requirement.Source), criterion.Line)
+			if criterion.Body != "" {
+				fmt.Fprintf(&doc, "\n%s\n", markdownText.Replace(criterion.Body))
+			}
 			writeMarkdownTraceability(&doc, criterion.Files, criterion.Tasks)
 			if criterion.Manual && criterion.ManualReview == nil {
 				doc.WriteString("\nManual review pending.\n")

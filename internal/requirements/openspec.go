@@ -53,18 +53,37 @@ func DiscoverOpenSpec(root string) ([]Requirement, error) {
 // ReadOpenSpec reads the Requirements section of an OpenSpec document.
 func ReadOpenSpec(path, source string) ([]Requirement, error) {
 	doc := markdownDocument{source: source, format: FormatOpenSpec}
-	var inRequirements bool
+	var inRequirements, comment bool
 	err := walkMarkdown(path, source, func(line int, text, raw string) {
-		if strings.HasPrefix(text, "## ") || strings.HasPrefix(text, "# ") {
+		if line == 1 {
+			text = strings.TrimSpace(strings.TrimPrefix(text, "\uFEFF"))
+		}
+		if comment || strings.HasPrefix(text, "<!--") {
+			comment = !strings.Contains(text, "-->")
+			return
+		}
+		depth, heading := markdownHeading(text)
+		switch depth {
+		case 1, 2:
 			doc.endRequirement()
-			inRequirements = text == "## Requirements"
+			inRequirements = depth == 2 && heading == "Requirements"
 			return
-		} else if title, ok := strings.CutPrefix(text, "### Requirement:"); inRequirements && ok {
-			doc.startRequirement(makeItem(title, line))
+		case 3:
+			doc.endRequirement()
+			if title, ok := strings.CutPrefix(heading, "Requirement:"); inRequirements && ok && strings.TrimSpace(title) != "" {
+				doc.startRequirement(makeItem(title, line))
+			}
 			return
-		} else if title, ok := strings.CutPrefix(text, "#### Scenario:"); doc.requirement != nil && ok {
-			doc.startCriterion(makeItem(title, line))
-			return
+		case 4:
+			if title, ok := strings.CutPrefix(heading, "Scenario:"); doc.requirement != nil && ok {
+				if strings.TrimSpace(title) != "" {
+					doc.startCriterion(makeItem(title, line))
+				} else {
+					doc.flush()
+					doc.item = nil
+				}
+				return
+			}
 		}
 		doc.addBody(raw)
 	})
