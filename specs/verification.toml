@@ -261,3 +261,21 @@ selector = "veritrellis/internal/project::TestEvidenceSupport"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceSupport$", "./internal/project"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.badges-1]
+selector = "veritrellis/cmd/vt::TestBadgeExport"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestBadgeExport$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 180
+
+[profiles.badges-2]
+selector = "veritrellis/cmd/vt::TestBadgeUncertainty"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestBadgeUncertainty$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 180
+
+[profiles.badges-3]
+selector = "badge-pilot"
+command = ["python", "-B", "scripts/gate_pilot.py"]
+evidence_type = "test"
+timeout_seconds = 180

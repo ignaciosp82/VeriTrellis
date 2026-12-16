@@ -61,7 +61,8 @@ jobs:
             ${{ runner.temp }}/self-verification.html
             ${{ runner.temp }}/missing-comparison/*
             ${{ runner.temp }}/dependency-scan/*.json
-            ${{ runner.temp }}/quality-gates/*.json
+            ${{ runner.temp }}/quality-gates/**
+            ${{ runner.temp }}/badges/**
 
   docker-isolation:
     runs-on: ubuntu-latest

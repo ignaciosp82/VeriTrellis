@@ -1,0 +1,24 @@
+# Include this hidden job and reference its script in the verified workspace.
+.vt-badges:
+  script:
+    - |
+      vt_publish_badges() {
+        set -- --output "$vt_output/badges" --report-url ../report.html
+        if [ -n "${VT_BASE:-}" ]; then set -- "$@" --base "$VT_BASE"; fi
+        if [ -n "${VT_POLICY:-}" ]; then set -- "$@" --policy "$VT_POLICY"; fi
+        vt badges "$@"
+      }
+      vt_output=$(mktemp -d)
+      if [ -n "${VT_BASE:-}" ]; then
+        vt report --format html --base "$VT_BASE" > "$vt_output/report.html"
+      else
+        vt report --format html > "$vt_output/report.html"
+      fi
+      vt_publish_badges
+      mkdir vt-publication
+      mv "$vt_output/report.html" "$vt_output/badges" vt-publication/
+      rmdir "$vt_output"
+  artifacts:
+    when: always
+    paths:
+      - vt-publication/

@@ -315,6 +315,10 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             path.write_text(json.dumps(cards), encoding="utf-8")
             html_args.extend(["--pilots", str(path)])
         output.with_suffix(".html").write_text(vt(*html_args), encoding="utf-8")
+        if compare_parent:
+            vt("badges", "--base", base, "--policy", "specs/badge-policy.toml",
+               "--output", str(scratch / "badges"), "--report-url", "../" + output.with_suffix(".html").name)
+            shutil.copytree(scratch / "badges", output.parent / "badges", dirs_exist_ok=True)
         if execution_error is not None:
             raise execution_error
         check_selected(checks, run_data["results"])

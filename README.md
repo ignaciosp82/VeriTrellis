@@ -7,6 +7,17 @@
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue)
 ![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
 
+[![Verification status](docs/badges/verification.svg)][vt-run]
+[![Verified requirements](docs/badges/requirements.svg)][vt-run]
+[![Verified acceptance criteria](docs/badges/criteria.svg)][vt-run]
+[![Criteria with direct tests](docs/badges/direct-tests.svg)][vt-run]
+[![Confirmed regressions](docs/badges/regressions.svg)][vt-run]
+[![Quality gate decision](docs/badges/gate.svg)][vt-run]
+
+Self-verification snapshot from [CI run 49768107895][vt-run] · [How to read and generate these badges](docs/cli/badges.md)
+
+[vt-run]: https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895
+
 **From requirements to verifiable evidence.**
 
 VeriTrellis (`vt`) is a local-first CLI that links software requirements to tests
@@ -15,6 +26,17 @@ projects developed by people or coding agents and keeps evidence in a local
 SQLite database.
 
 [Getting Started](#install) · [Releases](https://github.com/ignaciosp82/VeriTrellis/releases) · [Roadmap](ROADMAP.md) · [Specifications](openspec/specs)
+
+## Reading the verification badges
+
+All 115 criteria passed in the linked run. Direct tests supported 99 of them
+(86.1%). Three new checks had no earlier results to compare, so the regression
+count is unavailable and the [quality gate](specs/badge-policy.toml) is indeterminate.
+
+CI generates fresh badges in each `vt-self-verification` artifact. The images
+above show the linked run. To generate a set for your own verified checkout, run
+`vt badges --base HEAD^ --output ../badges`. Add `--policy <file>` for the gate
+and `--report-url <url>` to link each image to the report.
 
 ## What it does
 
@@ -94,6 +116,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt history`](docs/cli/history.md) | Read chronological attempts and reviews, including retries. |
 | [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
+| [`vt badges`](docs/cli/badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |
 | [`vt gate`](docs/cli/gate.md) | Evaluate quality policies against recorded evidence. |
 | [`vt integrate`](docs/cli/integrate.md) | Install the project skill for a coding agent. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |

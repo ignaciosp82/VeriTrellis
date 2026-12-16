@@ -838,7 +838,9 @@ Track changes over several revisions. Current history covers individual requirem
 
 ### 13.7. Verification Badges
 
-Publish verification results in project READMEs. The current repository badges describe CI and distribution.
+Publish verification results in project READMEs. The repository README displays a manually selected snapshot linked to its CI run. CI generates fresh badge files in the verification artifact.
+
+**Future work.** Automatically refresh the six README images and their source link together after verification on main. Check the publishing identity and revision, preserve the previous snapshot when artifacts are incomplete, and prevent recursive CI runs.
 
 **Proposed approach.** Render SVG and Shields-compatible JSON from the report model. Generate Markdown links to the revision report. Show status, verified requirements divided by all in scope, and regressions against a supplied base.
 
