@@ -65,9 +65,11 @@ example, a passing verification produces the following endpoint payload.
 
 To refresh this repository's snapshot, download the chosen run's
 `vt-self-verification` artifact. Check the six files in `badges/` against
-`self-verification.json` and the policy. Copy the six SVG files into
-`docs/badges/`, update the `[vt-run]` reference and counts in the root README,
-and refresh the example values here in the same commit. The linked run lists
+`self-verification.json` and the policy. Update the six static Shields.io URLs
+in the root README using the verified labels, values and status colors. Keep
+`style=flat` and encode slashes as `%2F` and percent signs as `%25`.
+Update the run number, the `[vt-run]` reference and the examples here in
+the same commit. The linked run lists
 the downloadable HTML report under Artifacts.
 
 ## CI artifacts

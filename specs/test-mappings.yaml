@@ -191,6 +191,10 @@ requirements:
     criteria:
       - id: CI-001-01
         tests: [ci-check-selection]
+  - id: DST-004
+    criteria:
+      - id: DST-004-01
+        tests: [release-package]
   - id: DST-001
     criteria:
       - id: DST-001-01

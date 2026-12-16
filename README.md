@@ -6,13 +6,14 @@
 [![Downloads](https://img.shields.io/github/downloads/ignaciosp82/VeriTrellis/total)](https://github.com/ignaciosp82/VeriTrellis/releases)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue)
 ![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
-
-[![Verification status](docs/badges/verification.svg)][vt-run]
-[![Verified requirements](docs/badges/requirements.svg)][vt-run]
-[![Verified acceptance criteria](docs/badges/criteria.svg)][vt-run]
-[![Criteria with direct tests](docs/badges/direct-tests.svg)][vt-run]
-[![Confirmed regressions](docs/badges/regressions.svg)][vt-run]
-[![Quality gate decision](docs/badges/gate.svg)][vt-run]
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![M8ven Score](https://m8ven.ai/badge/mcp/ignaciosp82-veritrellis-k8f3pg?v=78e019d6c926920c6ea8eb3d5b9455a0)](https://m8ven.ai/mcp/ignaciosp82-veritrellis-k8f3pg?s=readme)
+[![Verification status](https://img.shields.io/badge/verification-passing-brightgreen?style=flat)][vt-run]
+[![Verified requirements](https://img.shields.io/badge/requirements-64%2F64-brightgreen?style=flat)][vt-run]
+[![Verified acceptance criteria](https://img.shields.io/badge/acceptance%20criteria-115%2F115-brightgreen?style=flat)][vt-run]
+[![Criteria with direct tests](https://img.shields.io/badge/direct%20tests-86.1%25-blue?style=flat)][vt-run]
+[![Confirmed regressions](https://img.shields.io/badge/regressions-unavailable-lightgrey?style=flat)][vt-run]
+[![Quality gate decision](https://img.shields.io/badge/quality%20gate-indeterminate-lightgrey?style=flat)][vt-run]
 
 Self-verification snapshot from [CI run 49768107895][vt-run] · [How to read and generate these badges](docs/cli/badges.md)
 
@@ -151,3 +152,9 @@ Run `go test ./...` and `go vet ./...` before submitting a change. Use
 [OpenSpec changes](openspec/changes/) for changes to supported behavior and
 follow the [implementation guide](docs/implementation-plan.md) to verify them
 with `vt`.
+
+## License
+
+VeriTrellis is licensed under the [Apache License, Version 2.0](LICENSE).
+Native release archives include `LICENSE` and `THIRD_PARTY_NOTICES.txt` with
+the terms and notices for Go and the dependencies used by that build.

@@ -198,7 +198,7 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         files = ("go.mod", "go.sum", "README.md", "ROADMAP.md")
         for name in directories:
             shutil.copytree(source / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in files:
+        for name in (*files, "LICENSE"):
             shutil.copy2(source / name, root / name)
         if docker:
             (root / "veritrellis.toml").write_text(docker_configuration(), encoding="utf-8")
@@ -241,7 +241,11 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             proposed = scratch / "proposed"
             root.rename(proposed)
             archive = scratch / "base.tar"
-            subprocess.run(["git", "archive", "-o", archive, source_base, "--", *directories, *files],
+            # Revisions before Apache-2.0 adoption have no LICENSE.
+            license_paths = subprocess.check_output(
+                ["git", "ls-tree", "--name-only", source_base, "--", "LICENSE"], cwd=source, text=True
+            ).splitlines()
+            subprocess.run(["git", "archive", "-o", archive, source_base, "--", *directories, *files, *license_paths],
                            cwd=source, check=True)
             with tarfile.open(archive) as base_tree:
                 base_tree.extractall(root, filter="data")

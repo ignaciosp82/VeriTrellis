@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -44,6 +45,38 @@ def package_name(version, target):
     return f"vt_{version[1:]}_{os_name}_{architecture}.{extension}"
 
 
+def release_documents(target):
+    """Collect attribution from the same package graph and target as the build."""
+    os_name, architecture = target.split("/")
+    env = dict(os.environ, CGO_ENABLED="0", GOOS=os_name, GOARCH=architecture)
+    go = json.loads(subprocess.check_output(["go", "env", "-json", "GOROOT", "GOVERSION"], env=env))
+    template = "{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}\t{{.Dir}}{{end}}{{end}}"
+    modules = subprocess.check_output(
+        ["go", "list", "-mod=readonly", "-deps", "-f", template, "./cmd/vt"], env=env, encoding="utf-8"
+    )
+    components = {go["GOVERSION"]: Path(go["GOROOT"])}
+    for line in modules.splitlines():
+        if line:
+            label, directory = line.split("\t", 1)
+            if not directory:
+                raise ValueError(f"missing module directory for {label}")
+            components[label] = Path(directory)
+
+    notices = ["VeriTrellis third-party notices\n"]
+    for label, directory in sorted(components.items()):
+        files = sorted(path for path in directory.iterdir() if path.is_file()
+                       and path.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "PATENTS")))
+        if not any(path.name.upper().startswith(("LICENSE", "LICENCE", "COPYING")) for path in files):
+            raise ValueError(f"missing license for {label}")
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            if not text.strip():
+                raise ValueError(f"empty {path.name} for {label}")
+            notices.append(f"\n--- {label} / {path.name} ---\n\n{text}\n")
+    return {"LICENSE": Path("LICENSE").read_bytes(),
+            "THIRD_PARTY_NOTICES.txt": "".join(notices).encode("utf-8")}
+
+
 def package_binary(version, commit, output, target):
     output.mkdir(parents=True, exist_ok=True)
     os_name, architecture = target.split("/")
@@ -57,10 +90,13 @@ def package_binary(version, commit, output, target):
             env=dict(os.environ, CGO_ENABLED="0", GOOS=os_name, GOARCH=architecture),
             check=True,
         )
+        documents = release_documents(target)
         archive = output / package_name(version, target)
         if os_name == "windows":
             with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as bundle:
                 bundle.write(binary, name)
+                for filename, data in documents.items():
+                    bundle.writestr(filename, data)
         else:
             with tarfile.open(archive, "x:gz") as bundle:
                 info = tarfile.TarInfo(name)
@@ -68,6 +104,10 @@ def package_binary(version, commit, output, target):
                 info.size = binary.stat().st_size
                 with binary.open("rb") as source:
                     bundle.addfile(info, source)
+                for filename, data in documents.items():
+                    info = tarfile.TarInfo(filename)
+                    info.size = len(data)
+                    bundle.addfile(info, io.BytesIO(data))
         return archive
 
 
@@ -85,19 +125,26 @@ def check_manifest(directory, names):
         raise ValueError("archive SHA-256 checksums do not match the manifest")
 
 
-def extract_binary(archive, directory):
+def extract_binary(archive, directory, documents):
     if archive.suffix == ".zip":
         binary = directory / "vt.exe"
         with zipfile.ZipFile(archive) as bundle:
-            if bundle.namelist() != [binary.name]:
+            if bundle.namelist() != [binary.name, *documents]:
                 raise ValueError("unexpected ZIP members")
+            for filename, data in documents.items():
+                if bundle.read(filename) != data:
+                    raise ValueError(f"incorrect packaged {filename}")
             binary.write_bytes(bundle.read(binary.name))
     else:
         binary = directory / "vt"
         with tarfile.open(archive, "r:gz") as bundle:
             members = bundle.getmembers()
-            if len(members) != 1 or members[0].name != binary.name or not members[0].isfile():
+            if bundle.getnames() != [binary.name, *documents] or not all(m.isfile() for m in members):
                 raise ValueError("unexpected tar members")
+            for filename, data in documents.items():
+                with bundle.extractfile(filename) as source:
+                    if source.read() != data:
+                        raise ValueError(f"incorrect packaged {filename}")
             if members[0].mode & 0o111 != 0o111:
                 raise ValueError("packaged vt is missing executable permissions")
             with bundle.extractfile(members[0]) as source:
@@ -160,7 +207,7 @@ def probe_mcp(binary, root):
 def smoke_test(archive, version, commit):
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        binary = extract_binary(archive, root)
+        binary = extract_binary(archive, root, release_documents("/".join(go_target())))
         spec = root / "openspec" / "specs" / "example" / "spec.md"
         spec.parent.mkdir(parents=True)
         spec.write_text(
@@ -184,12 +231,46 @@ def smoke_test(archive, version, commit):
         probe_mcp(binary, root)
 
 
+def check_invalid_documents(output):
+    documents = release_documents("/".join(go_target()))
+    for name in documents:
+        for replacement in (None, b"changed"):
+            entries = dict(documents)
+            if replacement is None:
+                del entries[name]
+            else:
+                entries[name] = replacement
+            for suffix in (".zip", ".tar.gz"):
+                archive = output / ("invalid" + suffix)
+                if suffix == ".zip":
+                    with zipfile.ZipFile(archive, "w") as bundle:
+                        bundle.writestr("vt.exe", b"test")
+                        for filename, data in entries.items():
+                            bundle.writestr(filename, data)
+                else:
+                    with tarfile.open(archive, "w:gz") as bundle:
+                        for filename, data in {"vt": b"test", **entries}.items():
+                            info = tarfile.TarInfo(filename)
+                            info.mode = 0o755
+                            info.size = len(data)
+                            bundle.addfile(info, io.BytesIO(data))
+                try:
+                    extract_binary(archive, output, documents)
+                except ValueError as exc:
+                    expected = "unexpected" if replacement is None else f"incorrect packaged {name}"
+                    if not str(exc).startswith(expected):
+                        raise
+                else:
+                    raise AssertionError(f"accepted invalid {name} in {suffix}")
+
+
 def self_test():
     version, commit = "v0.0.0", "0" * 40
     with tempfile.TemporaryDirectory() as temporary:
         output = Path(temporary)
         archive = package_binary(version, commit, output, "/".join(go_target()))
         smoke_test(archive, version, commit)
+        check_invalid_documents(output)
         names = [archive.name]
         (output / MANIFEST).write_bytes(manifest_bytes(output, names))
         check_manifest(output, names)
