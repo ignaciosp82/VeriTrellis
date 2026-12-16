@@ -279,3 +279,9 @@ selector = "badge-pilot"
 command = ["python", "-B", "scripts/gate_pilot.py"]
 evidence_type = "test"
 timeout_seconds = 180
+
+[profiles.badge-publication]
+selector = "badge-publication"
+command = ["python", "-B", "scripts/test_publish_badges.py"]
+evidence_type = "test"
+timeout_seconds = 90

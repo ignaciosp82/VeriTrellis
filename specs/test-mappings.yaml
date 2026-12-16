@@ -402,3 +402,9 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestBadgeUncertainty"]
       - id: BDG-001-03
         tests: ["badge-pilot"]
+  - id: BDG-002
+    criteria:
+      - id: BDG-002-01
+        tests: ["badge-publication"]
+      - id: BDG-002-02
+        tests: ["badge-publication"]

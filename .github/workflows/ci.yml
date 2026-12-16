@@ -64,6 +64,26 @@ jobs:
             ${{ runner.temp }}/quality-gates/**
             ${{ runner.temp }}/badges/**
 
+  publish-badges:
+    needs: self-verification
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          github.repository == 'ignaciosp82/VeriTrellis' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: vt-self-verification
+          path: ${{ runner.temp }}/publication
+      - name: Publish the verified main revision as ignaciosp82
+        env:
+          GH_TOKEN: ${{ secrets.VT_BADGES_TOKEN }}
+        run: python3 -B scripts/publish_badges.py
+
   docker-isolation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
