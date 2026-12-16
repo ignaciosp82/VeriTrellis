@@ -29,7 +29,7 @@ Publish the directory alongside the report. Image paths are relative to the gene
 
 ## Interpretation
 
-| SVG file | What it measures | Example from [an example run](https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895) |
+| SVG file | What it measures | Example from [the README run](https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895) |
 | --- | --- | --- |
 | `verification.svg` | Overall status of the requirements in this revision | passing |
 | `requirements.svg` | Fully verified requirements divided by all requirements | 64/64 |
@@ -63,18 +63,12 @@ example, a passing verification produces the following endpoint payload.
 {"schemaVersion":1,"label":"verification","message":"passing","color":"2E8540"}
 ```
 
-### Automatic README updates on main
-
-An administrator enters a fine-grained token owned by `ignaciosp82` in the
-`VT_BADGES_TOKEN` repository Actions secret. Grant Contents read and write for
-VeriTrellis only. The account must be able to push to main.
-
-On pushes to main the publication job checks the token owner, the remote tip,
-the source and snapshot revisions and all six SVG/JSON pairs. It commits the
-images and README run link together. The commit includes `[skip ci]` to prevent
-recursive builds. A complete report can publish failing results. An incomplete
-artifact or invalid credentials fail publication and preserve the previous
-snapshot. A newer main revision supersedes an older run.
+To refresh this repository's snapshot, download the chosen run's
+`vt-self-verification` artifact. Check the six files in `badges/` against
+`self-verification.json` and the policy. Copy the six SVG files into
+`docs/badges/`, update the `[vt-run]` reference and counts in the root README,
+and refresh the example values here in the same commit. The linked run lists
+the downloadable HTML report under Artifacts.
 
 ## CI artifacts
 

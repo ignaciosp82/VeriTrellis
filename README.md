@@ -14,7 +14,7 @@
 [![Confirmed regressions](docs/badges/regressions.svg)][vt-run]
 [![Quality gate decision](docs/badges/gate.svg)][vt-run]
 
-[View the source CI run][vt-run] · [How to read and generate these badges](docs/cli/badges.md)
+Self-verification snapshot from [CI run 49768107895][vt-run] · [How to read and generate these badges](docs/cli/badges.md)
 
 [vt-run]: https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895
 
@@ -29,12 +29,12 @@ SQLite database.
 
 ## Reading the verification badges
 
-Each main CI run publishes the six images and their source link together.
-Open the linked run's `vt-self-verification` artifact for the HTML report.
-The [quality gate](specs/badge-policy.toml) requires full verification and zero
-regressions. A missing baseline can leave the gate indeterminate.
+All 115 criteria passed in the linked run. Direct tests supported 99 of them
+(86.1%). Three new checks had no earlier results to compare, so the regression
+count is unavailable and the [quality gate](specs/badge-policy.toml) is indeterminate.
 
-To generate a set for your own verified checkout, run
+CI generates fresh badges in each `vt-self-verification` artifact. The images
+above show the linked run. To generate a set for your own verified checkout, run
 `vt badges --base HEAD^ --output ../badges`. Add `--policy <file>` for the gate
 and `--report-url <url>` to link each image to the report.
 
