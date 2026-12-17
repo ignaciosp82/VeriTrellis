@@ -260,7 +260,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | --- | --- |
 | [downstream-js](examples/downstream-js/) | OpenSpec and Node tests verified in GitHub Actions with a pinned release |
 | [http-contract](examples/http-contract/) | An OpenAPI contract check and a mutation pilot that detects a missing field |
-| [dependency-scan](examples/dependency-scan/) | An offline dependency policy check recorded as evidence |
+| [dependency-scan](examples/dependency-scan/) | A pinned OSV-Scanner dependency policy check recorded as evidence |
 | [pytest](examples/pytest/) | Parametrized pytest node IDs as selectors |
 | [badges](examples/badges/) | Publishing badges from GitLab CI |
 | [spec-kit](examples/spec-kit/), [spec-kitty](examples/spec-kitty/), [kiro](examples/kiro/), [bmad](examples/bmad/), [zeespec](examples/zeespec/), [spectorque](examples/spectorque/), [YAML](examples/requirements.vt.yaml) | Minimal inputs for each importer |

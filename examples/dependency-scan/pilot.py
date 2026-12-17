@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 
+CASES = {"compliant": "PASSED", "violation": "FAILED", "incomplete": "ERROR", "timeout": "TIMEOUT"}
+
 
 def run(binary, output):
     output.mkdir(parents=True, exist_ok=True)
@@ -25,7 +27,7 @@ def run(binary, output):
         command("git", "init", "-q")
         command("git", "config", "core.autocrlf", "false")
         with (root / ".git/info/exclude").open("a") as exclude:
-            for case in ("compliant", "violation", "incomplete"):
+            for case in CASES:
                 exclude.write(f"\n/.veritrellis/{case}.json\n")
         command("git", "add", "-f", ".")
         command("git", "-c", "user.name=ignaciosp82", "-c",
@@ -35,23 +37,27 @@ def run(binary, output):
         command(binary, "requirements", "import", "--apply")
         verify = (binary, "verify", "--all")
         plan = json.loads(command(*verify, "--dry-run", "--format", "json"))
-        if plan["blocked"] or len(plan["checks"]) != 3:
+        if plan["blocked"] or len(plan["checks"]) != len(CASES):
             raise RuntimeError(plan)
         print(command(*verify, "--approve", plan["approval"], check=False))
         report = command(binary, "report", "--format", "json")
         (output / "vt.json").write_text(report, encoding="utf-8")
-        for case in ("compliant", "violation", "incomplete"):
+        for case in CASES:
             shutil.copy2(root / ".veritrellis" / (case + ".json"), output)
         results = {e["profile"]: e["result"] for item in json.loads(report)["requirements"]
                    for criterion in item["criteria"] for check in criterion["checks"]
                    for e in check["evidence"]}
-        if results != {"compliant": "PASSED", "violation": "FAILED", "incomplete": "ERROR"}:
+        if results != CASES:
             raise RuntimeError(results)
+        compliant = json.loads((output / "compliant.json").read_text())["report"]
+        if compliant != json.loads((root / "compliant.json").read_text()):
+            raise RuntimeError(compliant)
         finding = json.loads((output / "violation.json").read_text())["violations"]
-        if finding != json.loads((root / "advisories.json").read_text()):
+        if finding != json.loads((root / "expected-violation.json").read_text()):
             raise RuntimeError(finding)
-        if not json.loads((output / "incomplete.json").read_text())["error"]:
-            raise RuntimeError("missing diagnostic")
+        for case in ("incomplete", "timeout"):
+            if not json.loads((output / (case + ".json")).read_text()).get("error"):
+                raise RuntimeError("missing diagnostic for " + case)
 
 
 if __name__ == "__main__":

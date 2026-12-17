@@ -42,6 +42,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install pytest -r examples/http-contract/requirements.txt
+      - name: Install OSV-Scanner for the dependency scan pilot
+        run: |
+          # OSV-Scanner 2.8.0 needs a newer Go patch release than go.mod pins.
+          GOTOOLCHAIN=auto go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Verify dependency scan evidence
         run: |
           go build -o "$RUNNER_TEMP/vt" ./cmd/vt

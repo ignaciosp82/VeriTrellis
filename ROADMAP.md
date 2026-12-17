@@ -768,15 +768,17 @@ Measure whether linked tests detect changes to behavior. The [HTTP pilot](exampl
 
 ### 13.2. Security Testing
 
-Check locked dependencies against project policy. The [offline pilot](examples/dependency-scan/) verifies a single locked npm dependency against synthetic advisories under [SEC-001](openspec/specs/dependency-security/).
+Check locked dependencies against project policy. The [dependency scan pilot](examples/dependency-scan/) runs a pinned [OSV-Scanner](https://github.com/google/osv-scanner) offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001](openspec/specs/dependency-security/).
 
-**Proposed approach.** Extend the pilot to a maintained scanner with a versioned advisory source. Validate structured output before applying a severity threshold. Preserve package, installed version, advisory and severity.
+**Implemented behavior.** Validate the scanner's exit code and JSON output before applying a severity threshold. Preserve package, installed version, advisory and severity. Reject incoherent results, such as findings without a failing exit code or an unscanned lockfile.
 
-**Example.** `security.minimum_severity = "high"`
+**Example.** A finding of `high` or above for `lodash 4.17.20` (`GHSA-35jh-r3h4-6jhm`) fails the policy.
 
-**Dependencies.** An approved execution profile, committed lockfile and deterministic scanner fixtures.
+**Dependencies.** An approved execution profile, committed lockfile, pinned scanner version and deterministic advisory fixtures.
 
-**Acceptance and verification.** Run the fixtures through vt in CI. Expect PASSED for compliance, FAILED for a policy violation, ERROR for malformed results and TIMEOUT for an expired attempt. Check diagnostics in the report.
+**Acceptance and verification.** CI runs the fixtures through vt and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Diagnostics are retained in the CI artifact and the report.
+
+**Future work.** A native scanner result format or `security.minimum_severity` setting in vt, other ecosystems and a Go pilot with govulncheck.
 
 **Outside this increment.** Secret scanning, static analysis and configuration checks need separate policies and pilots.
 

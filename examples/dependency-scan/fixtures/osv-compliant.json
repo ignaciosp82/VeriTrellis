@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/project/compliant/package-lock.json",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "lodash",
+            "version": "4.17.21",
+            "ecosystem": "npm",
+            "purl": "pkg:npm/lodash@4.17.21?source=PUBLIC_REGISTRY"
+          }
+        }
+      ]
+    }
+  ],
+  "experimental_config": {
+    "licenses": {
+      "summary": false,
+      "allowlist": null
+    }
+  }
+}

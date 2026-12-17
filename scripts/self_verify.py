@@ -169,12 +169,14 @@ def pilot_results(directory):
         results.append({"title": f"JavaScript · {case}", "result": gate["result"],
                         "detail": " · ".join([gate["revision"][:8], *metrics])})
     for criterion in read("dependency-scan/vt.json")["requirements"][0]["criteria"]:
-        evidence = criterion["evidence_history"][0]
-        record = read(f"dependency-scan/{evidence['profile']}.json")
-        details = [f"{v['name']} {v['version']} · {v['advisory']} · {v['severity']}"
-                   for v in record.get("violations", [])]
-        results.append({"title": "npm · " + criterion["title"], "result": evidence["result"],
-                        "detail": record.get("error") or " · ".join(details) or criterion["id"]})
+        for check in criterion["checks"]:
+            evidence = check["evidence"][0]
+            record = read(f"dependency-scan/{evidence['profile']}.json")
+            details = [f"{v['name']} {v['version']} · {v['advisory']} · {v['severity']}"
+                       for v in record.get("violations", [])]
+            results.append({"title": f"npm · {criterion['title']} ({evidence['profile']})",
+                            "result": evidence["result"],
+                            "detail": record.get("error") or " · ".join(details) or criterion["id"]})
     return results
 
 
