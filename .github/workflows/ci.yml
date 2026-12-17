@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -72,17 +73,8 @@ jobs:
     needs: [test, self-verification]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # The landing page lives in site/ and is deployed in this same job:
+      # The landing page lives in site/ and ships in the same Pages artifact:
       # Pages keeps one site per repository, so a separate deployment would
       # replace the report and badges.
       - uses: actions/checkout@v4
@@ -107,6 +99,23 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  deploy-badges:
+    # Deploys in its own job so the github-pages artifact from publish-badges
+    # is already listed for the run. Re-running only this job reuses it.
+    needs: publish-badges
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
 
