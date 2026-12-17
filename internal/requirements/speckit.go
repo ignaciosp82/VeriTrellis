@@ -40,8 +40,14 @@ func ReadSpecKit(path, source string) ([]Requirement, bool, error) {
 			}
 			return
 		case 3:
-			doc.endRequirement()
 			acceptance = false
+			if section == "success" {
+				// Grouped outcomes stay under the single success criteria requirement.
+				doc.flush()
+				doc.item = nil
+				return
+			}
+			doc.endRequirement()
 			switch section {
 			case "stories":
 				if parts := specKitStory.FindStringSubmatch(title); parts != nil {

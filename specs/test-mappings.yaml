@@ -401,6 +401,12 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
       - id: IMP-016-02
         tests: ["veritrellis/cmd/vt::TestImportSpecKitty"]
+      - id: IMP-016-03
+        tests: ["veritrellis/internal/requirements::TestByteOrderMarkIsIgnored"]
+      - id: IMP-016-04
+        tests:
+          - "veritrellis/internal/requirements::TestSpecKitGroupsSuccessOutcomes"
+          - "veritrellis/internal/requirements::TestSpecTorqueIgnoresAcceptanceSubsections"
   - id: IMP-017
     criteria:
       - id: IMP-017-01

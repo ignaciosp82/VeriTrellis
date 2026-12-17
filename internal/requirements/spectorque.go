@@ -28,7 +28,7 @@ func ReadSpecTorqueMarkdown(file, source string) ([]Requirement, bool, error) {
 
 func parseSpecTorque(stream io.Reader, source string) ([]Requirement, bool, error) {
 	doc := markdownDocument{source: source, format: FormatSpecTorque}
-	var marked, applicable, acceptance, requirements, paragraphBreak bool
+	var marked, applicable, acceptance, requirements, paragraphBreak, grouped bool
 	var acceptanceLine, position int
 	err := walkMarkdownReader(stream, source, func(line int, text, raw string) {
 		if text == "Schema: spectorque-1" {
@@ -38,14 +38,23 @@ func parseSpecTorque(stream io.Reader, source string) ([]Requirement, bool, erro
 		if !marked {
 			return
 		}
-		if depth, title := markdownHeading(text); depth > 0 && depth <= 2 {
+		depth, title := markdownHeading(text)
+		if acceptance && depth > 2 {
+			// Subheadings group criteria; only listed or identified entries
+			// below them become criteria.
+			doc.flush()
+			doc.item = nil
+			paragraphBreak, grouped = false, true
+			return
+		}
+		if depth > 0 && depth <= 2 {
 			doc.endRequirement()
 			switch strings.ToLower(title) {
 			case "requirements", "requisitos", "functional requirements", "requisitos funcionales",
 				"non-functional requirements", "requisitos no funcionales":
 				requirements, acceptance, applicable = true, false, true
 			case "acceptance criteria", "criterios de aceptación":
-				requirements, acceptance, applicable = false, true, true
+				requirements, acceptance, applicable, grouped = false, true, true, false
 				acceptanceLine = line
 			default:
 				requirements, acceptance = false, false
@@ -61,8 +70,8 @@ func parseSpecTorque(stream io.Reader, source string) ([]Requirement, bool, erro
 			doc.startRequirement(identifiedItem(source+"#"+parts[1], parts[2], line))
 			return
 		}
-		if acceptance && text != "" && !strings.HasPrefix(text, "[NEEDS CLARIFICATION:") &&
-			!strings.HasPrefix(text, "[PENDIENTE DE ACLARAR:") && (doc.item == nil || listed || paragraphBreak || parts != nil) {
+		if acceptance && text != "" && !strings.HasPrefix(text, "|") && !strings.HasPrefix(text, "[NEEDS CLARIFICATION:") &&
+			!strings.HasPrefix(text, "[PENDIENTE DE ACLARAR:") && (listed || parts != nil || !grouped && (doc.item == nil || paragraphBreak)) {
 			if doc.requirement == nil {
 				doc.startRequirement(identifiedItem(source+"#acceptance", "Acceptance criteria", acceptanceLine))
 			}

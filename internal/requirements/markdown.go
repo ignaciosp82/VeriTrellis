@@ -72,6 +72,10 @@ func walkMarkdownReader(reader io.Reader, source string, visit func(line int, te
 	scanner.Buffer(make([]byte, 4096), 1024*1024)
 	for line := 1; scanner.Scan(); line++ {
 		raw := scanner.Text()
+		if line == 1 {
+			// Editors on Windows often prefix UTF-8 files with a byte order mark.
+			raw = strings.TrimPrefix(raw, "\uFEFF")
+		}
 		text := strings.TrimSpace(raw)
 		switch {
 		case fence != "":

@@ -92,6 +92,24 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecKit$", "./
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.import-byte-order-mark]
+selector = "veritrellis/internal/requirements::TestByteOrderMarkIsIgnored"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestByteOrderMarkIsIgnored$", "./internal/requirements"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-grouped-success]
+selector = "veritrellis/internal/requirements::TestSpecKitGroupsSuccessOutcomes"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestSpecKitGroupsSuccessOutcomes$", "./internal/requirements"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.import-spectorque-subsections]
+selector = "veritrellis/internal/requirements::TestSpecTorqueIgnoresAcceptanceSubsections"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestSpecTorqueIgnoresAcceptanceSubsections$", "./internal/requirements"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.import-spec-kitty]
 selector = "veritrellis/cmd/vt::TestImportSpecKitty"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecKitty$", "./cmd/vt"]
