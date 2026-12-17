@@ -29,7 +29,7 @@ Publish the directory alongside the report. Image paths are relative to the gene
 
 ## Interpretation
 
-| SVG file | What it measures | Example from [the README run](https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895) |
+| SVG file | What it measures | Example from [run 49768107895](https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895) |
 | --- | --- | --- |
 | `verification.svg` | Overall status of the requirements in this revision | passing |
 | `requirements.svg` | Fully verified requirements divided by all requirements | 64/64 |
@@ -63,14 +63,32 @@ example, a passing verification produces the following endpoint payload.
 {"schemaVersion":1,"label":"verification","message":"passing","color":"2E8540"}
 ```
 
-To refresh this repository's snapshot, download the chosen run's
-`vt-self-verification` artifact. Check the six files in `badges/` against
-`self-verification.json` and the policy. Update the six static Shields.io URLs
-in the root README using the verified labels, values and status colors. Keep
-`style=flat` and encode slashes as `%2F` and percent signs as `%25`.
-Update the run number, the `[vt-run]` reference and the examples here in
-the same commit. The linked run lists
-the downloadable HTML report under Artifacts.
+## Live badges with GitHub Pages
+
+This repository publishes its own badges this way. The README points each image
+once at a fixed Shields.io endpoint URL, and CI replaces the JSON behind it.
+Nothing is committed back to the repository, so the README never goes stale and
+CI never triggers itself.
+
+1. In the repository settings, open **Pages** and set **Source** to **GitHub Actions**.
+2. Add a job that runs only on pushes to the default branch, after verification
+   succeeds. It copies the report to `report.html` and the badge directory to
+   `badges/`, then deploys them with `actions/upload-pages-artifact` and
+   `actions/deploy-pages`. See the `publish-badges` job in
+   [the CI workflow](https://github.com/ignaciosp82/VeriTrellis/blob/main/.github/workflows/ci.yml). It needs `pages: write` and
+   `id-token: write` and the `github-pages` environment.
+3. Reference each JSON file through the Shields endpoint and link to the report.
+
+```markdown
+[![Verification status](https://img.shields.io/endpoint?url=https%3A%2F%2F<owner>.github.io%2F<repo>%2Fbadges%2Fverification.json&style=flat)](https://<owner>.github.io/<repo>/report.html)
+```
+
+Repeat the image for `requirements`, `criteria`, `direct-tests`, `regressions`
+and `gate`. A failed or skipped verification deploys nothing, so the previous
+badges stay online. Shields.io caches endpoint responses for about five minutes
+and GitHub caches README images, so a new result can take a few minutes to
+appear. Shields.io must be able to read the JSON, so this only works when the
+Pages site is public. For a private project, serve the SVG files instead.
 
 ## CI artifacts
 
