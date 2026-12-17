@@ -1,59 +1,55 @@
+<p align="center"><img src="site/logo.svg" alt="VeriTrellis logo" width="96"></p>
+
 # VeriTrellis
 
 [![CI](https://github.com/ignaciosp82/VeriTrellis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ignaciosp82/VeriTrellis/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/ignaciosp82/VeriTrellis?logo=github)](https://github.com/ignaciosp82/VeriTrellis/releases/latest)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/ignaciosp82/VeriTrellis?logo=go)](https://go.dev/)
-[![Downloads](https://img.shields.io/github/downloads/ignaciosp82/VeriTrellis/total)](https://github.com/ignaciosp82/VeriTrellis/releases)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue)
 ![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/ignaciosp82/VeriTrellis/total)](https://github.com/ignaciosp82/VeriTrellis/releases)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ignaciosp82-veritrellis-k8f3pg?v=78e019d6c926920c6ea8eb3d5b9455a0)](https://m8ven.ai/mcp/ignaciosp82-veritrellis-k8f3pg?s=readme)
-[![Verification status](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fverification.json&style=flat)][vt-report]
-[![Verified requirements](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Frequirements.json&style=flat)][vt-report]
-[![Verified acceptance criteria](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fcriteria.json&style=flat)][vt-report]
-[![Criteria with direct tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fdirect-tests.json&style=flat)][vt-report]
-[![Confirmed regressions](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fregressions.json&style=flat)][vt-report]
-[![Quality gate decision](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fgate.json&style=flat)][vt-report]
-
-Live self-verification of `main`, published by CI · [Latest report][vt-report] · [How to read and generate these badges](docs/cli/badges.md)
-
-[vt-report]: https://ignaciosp82.github.io/VeriTrellis/report.html
 
 **From requirements to verifiable evidence.**
 
 VeriTrellis (`vt`) is a local-first CLI that links software requirements to tests
 and records which checks passed on a specific Git revision. It works with
 projects developed by people or coding agents and keeps evidence in a local
-SQLite database.
+SQLite database. It answers one question: can we demonstrate that the software
+meets its specification?
 
-[Website](https://ignaciosp82.github.io/VeriTrellis/) · [Getting Started](#install) · [Releases](https://github.com/ignaciosp82/VeriTrellis/releases) · [Roadmap](ROADMAP.md) · [Specifications](openspec/specs)
-
-## Reading the verification badges
-
-The verification badges show the latest successful self-verification of `main`.
-After each push, CI verifies the commit against its parent, then publishes the
-badge JSON and the HTML report to GitHub Pages. The README reads them through
-Shields.io, so it never needs a commit to stay current. A failed run publishes
-nothing and the previous snapshot stays online. Shields.io and GitHub cache the
-images, so a new result can take a few minutes to appear.
-
-Each `vt-self-verification` artifact also contains the badges for its run. To
-generate a set for your own verified checkout, run
-`vt badges --base HEAD^ --output ../badges`. Add `--policy <file>` for the
-[quality gate](specs/badge-policy.toml) and `--report-url <url>` to link each
-image to the report.
+[Website](https://ignaciosp82.github.io/VeriTrellis/) · [Español](https://ignaciosp82.github.io/VeriTrellis/es/) · [Releases](https://github.com/ignaciosp82/VeriTrellis/releases) · [CLI reference](docs/cli/README.md) · [Roadmap](ROADMAP.md) · [Specifications](openspec/specs)
 
 ## What it does
 
-- **Import requirements and scenarios** from OpenSpec, Spec Kit, Spec Kitty,
-  Kiro, BMAD, ZeeSpec, SpecTorque output, generic Markdown, and VeriTrellis YAML.
-- **Trace requirements to implementation** through explicit links to tasks,
-  files, and test selectors.
-- **Verify scenarios** with pytest, Go test output, or an authorized project
-  command. Record manual reviews for criteria that need human assessment.
-- **Assess changes and report results** by comparing Git revisions, selecting
-  checks from explicit links, and reporting status, evidence, and regressions
-  in Markdown, JSON, or standalone HTML.
+- **Import requirements** from OpenSpec, Spec Kit, Spec Kitty, Kiro, BMAD,
+  ZeeSpec, SpecTorque output, generic Markdown and VeriTrellis YAML.
+- **Trace to implementation** with explicit links from each acceptance
+  criterion to tasks, files and test selectors.
+- **Verify scenarios** with pytest, Go test JSON or any project command, after
+  you preview and approve the exact plan. Record manual reviews where a human
+  must decide.
+- **Catch regressions** by comparing Git revisions and running only the checks
+  a change affects.
+- **Gate your CI** with quality policies and publish the result as badges.
+- **Work with coding agents** through a project skill for Claude Code, Codex
+  and OpenCode, and a read-only MCP server.
+
+## Core concepts
+
+| Term | Meaning |
+| --- | --- |
+| Requirement | An imported specification item, such as an OpenSpec requirement. |
+| Criterion | An acceptance criterion or scenario of a requirement. Evidence is recorded per criterion. |
+| Mapping | A YAML entry that links a criterion to tasks, files and tests. |
+| Profile | A named command in `veritrellis.toml` that runs a mapped test. |
+| Evidence | A recorded test result or manual review, bound to a Git revision and an execution fingerprint. |
+| State | `VERIFIED`, `PARTIALLY_VERIFIED`, `FAILED`, `PENDING` or `NEEDS_REVIEW` for the current revision. |
+
+Evidence from an older revision stays in the history but does not verify the
+current one. Reimporting keeps identities stable. Removed items are retired,
+not deleted, and their identities come back if they reappear.
 
 ## Install
 
@@ -95,15 +91,129 @@ Try the CLI from this repository's root. VeriTrellis uses its own OpenSpec
 specifications as verification inputs.
 
 ```sh
-vt init
-vt scan
-vt requirements import
+vt init                          # create veritrellis.toml and the local database
+vt scan                          # discover specifications
+vt requirements import           # preview the import
 vt requirements import --apply
-vt requirement IMP-002
-vt status
+vt requirement IMP-002           # inspect one requirement
+vt status                        # summarize coverage for this revision
 ```
 
-To run a check, [map a criterion to a test](docs/test-mappings.md) and commit the configuration. On a clean revision, run `vt verify --all --dry-run`. Review the commands and use the printed digest with `vt verify --all --approve DIGEST_FROM_PREVIEW`. Inspect the results with `vt status`.
+To verify your own project, map a criterion to a test in a YAML file listed
+under `paths.mappings`:
+
+```yaml
+requirements:
+  - id: DIS-001
+    criteria:
+      - id: DIS-001-01
+        files: [discount.mjs]
+        tests: [negative-discount]
+```
+
+Add a profile whose `selector` matches the test, commit, then verify:
+
+```sh
+vt verify --all --dry-run                      # review commands and get a digest
+vt verify --all --approve DIGEST_FROM_PREVIEW  # run exactly that plan
+vt status
+vt report --format html > ../verification.html
+```
+
+See [test mappings](docs/test-mappings.md) and [profiles](docs/configuration.md#profiles).
+
+## How verification works
+
+1. **Preview.** `vt verify --dry-run` resolves each mapped criterion to a
+   profile and prints the commands, timeouts and execution environment, with a
+   digest.
+2. **Approve.** `--approve <digest>` runs only that exact plan. If the plan
+   changes, the digest is stale and a new preview is needed.
+3. **Execute.** Commands run on a clean worktree, as argument arrays with a
+   filtered environment and a timeout. Choose trusted local execution or
+   [Docker isolation](docs/architecture.md#docker-runner): offline, read-only,
+   unprivileged, with CPU, memory and PID limits.
+4. **Record.** Results are normalized and stored as evidence for that revision.
+
+| Runner (`result_format`) | Use |
+| --- | --- |
+| `exit-code` | Any command. Exit zero passes. |
+| `go-test-json` | One Go test from `go test -json`. |
+| `pytest` | One pytest node ID. |
+
+Criteria that need human judgment are marked `manual: true` and recorded with
+`vt evidence add-manual`. See [security and execution](docs/security.md).
+
+## Use in CI
+
+- `vt verify --changed --base HEAD~1` selects only the checks linked to
+  changed files. Unlinked files can have unknown impact.
+- `vt diff --base HEAD~1` lists affected checks, regressions and removed
+  requirements between revisions.
+- `vt badges` writes SVG, Shields JSON and Markdown from the results.
+
+The [JavaScript CI example](examples/downstream-js/) verifies another
+repository with a pinned release and GitHub Actions.
+
+### Quality gates
+
+`vt gate --policy release.toml --base HEAD~1` evaluates a minimum verified
+percentage and a maximum number of confirmed regressions. Each rule can carry
+one time-limited exception with an owner and a reason.
+
+| Exit | Decision |
+| --- | --- |
+| 0 | Passed |
+| 1 | Failed |
+| 2 | Indeterminate: evidence or comparison base missing |
+| 3 | Command error |
+
+See [quality gates](docs/quality-gates.md).
+
+## Reports
+
+`vt report` exports Markdown, JSON or a standalone HTML dashboard. The
+dashboard works offline: search criteria, files and tests, filter by pending
+action, export CSV or JSON, and follow each claim to its evidence. Evidence is
+classified by type, origin, method and freshness. See the
+[live report of this repository][vt-report] and [vt report](docs/cli/report.md).
+
+## Coding agents and MCP
+
+`vt integrate --agent claude-code|codex|opencode` installs a project skill
+that guides agents through mapping tests, previewing plans and reading
+evidence.
+
+`vt mcp serve --project <path>` exposes the project to MCP clients over stdio.
+Its tools are read-only: `get_project_status`, `list_requirements`,
+`get_requirement_details`, `get_requirement_coverage`,
+`list_failed_verifications`, `get_affected_requirements` and
+`get_latest_evidence`. Running checks and recording evidence stay in the CLI.
+See [client configuration](docs/architecture.md#local-mcp-server).
+
+## Verified by itself
+
+[![Verification status](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fverification.json&style=flat)][vt-report]
+[![Verified requirements](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Frequirements.json&style=flat)][vt-report]
+[![Verified acceptance criteria](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fcriteria.json&style=flat)][vt-report]
+[![Criteria with direct tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fdirect-tests.json&style=flat)][vt-report]
+[![Confirmed regressions](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fregressions.json&style=flat)][vt-report]
+[![Quality gate decision](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fgate.json&style=flat)][vt-report]
+
+Every push to `main` is verified with `vt` against its parent commit. CI
+publishes the badge JSON and the [HTML report][vt-report] to GitHub Pages, and
+the README reads them through Shields.io. A failed run publishes nothing and
+the previous snapshot stays online. Shields.io and GitHub cache the images, so
+a new result can take a few minutes to appear.
+
+Each `vt-self-verification` artifact also contains the badges for its run. To
+generate a set for your own verified checkout, run
+`vt badges --base HEAD^ --output ../badges`. Add `--policy <file>` for the
+[quality gate](specs/badge-policy.toml) and `--report-url <url>` to link each
+image to the report. See [self-verification](docs/self-verification.md) and
+[vt badges](docs/cli/badges.md).
+
+[vt-report]: https://ignaciosp82.github.io/VeriTrellis/report.html
 
 ## CLI reference
 
@@ -126,30 +236,38 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt integrate`](docs/cli/integrate.md) | Install the project skill for a coding agent. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |
 
-## Coding agents
+## Examples
 
-Install the shared project skill with `vt integrate --agent claude-code`,
-`vt integrate --agent codex`, or `vt integrate --agent opencode`. The skill
-guides agents through mapping tests, previewing plans, and reading evidence.
-Codex and OpenCode can also use the read-only MCP server over stdio. See
-[client configuration](docs/architecture.md#local-mcp-server).
+| Example | Shows |
+| --- | --- |
+| [downstream-js](examples/downstream-js/) | OpenSpec and Node tests verified in GitHub Actions with a pinned release |
+| [http-contract](examples/http-contract/) | An OpenAPI contract check and a mutation pilot that detects a missing field |
+| [dependency-scan](examples/dependency-scan/) | An offline dependency policy check recorded as evidence |
+| [pytest](examples/pytest/) | Parametrized pytest node IDs as selectors |
+| [badges](examples/badges/) | Publishing badges from GitLab CI |
+| [spec-kit](examples/spec-kit/), [spec-kitty](examples/spec-kitty/), [kiro](examples/kiro/), [bmad](examples/bmad/), [zeespec](examples/zeespec/), [spectorque](examples/spectorque/), [YAML](examples/requirements.vt.yaml) | Minimal inputs for each importer |
+
+## Principles
+
+- **Evidence first.** A claim counts as verified only with evidence.
+- **Independence.** Verification does not trust the agent that wrote the code.
+- **Determinism.** The same context and results give the same verdict.
+- **Local-first.** Core operation works without external services.
+- **Provider independence.** No particular AI provider is required.
+- **Transparency.** Every status explains why it was reached.
 
 ## Documentation
 
-- [Configuration](docs/configuration.md) covers project settings, profiles and isolation.
-- [Test mappings](docs/test-mappings.md) connects scenarios, files, tasks and tests.
-- [Quality gates](docs/quality-gates.md) explains thresholds and exceptions in CI.
-- [Troubleshooting](docs/troubleshooting.md) covers common diagnostics.
-- [Style guide](docs/style-guide.md) defines the logo, colors and typography for the website and HTML report.
-
-- [Current specifications](openspec/specs/) define supported behavior.
-- [Architecture and configuration](docs/architecture.md) describe import sources,
-  test runners, and integrations.
-- [Security and execution](docs/security.md) describe the approval and
-  isolation model.
-- [Roadmap](ROADMAP.md) covers the product design and planned work.
-- [JavaScript CI example](examples/downstream-js/) shows how to verify scenarios in another repository using a pinned release and GitHub Actions.
-- [HTTP contract pilot](examples/http-contract/) maps an OpenAPI response test to a scenario and detects a missing-field regression between revisions.
+- [CLI reference](docs/cli/README.md)
+- [Configuration](docs/configuration.md) and [test mappings](docs/test-mappings.md)
+- [Architecture](docs/architecture.md): importers, runners and the MCP server
+- [Security and execution](docs/security.md)
+- [Quality gates](docs/quality-gates.md)
+- [Data model](docs/data-model.md)
+- [Self-verification](docs/self-verification.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Style guide](docs/style-guide.md)
+- [Specifications](openspec/specs/) and [roadmap](ROADMAP.md)
 
 ## Development
 
