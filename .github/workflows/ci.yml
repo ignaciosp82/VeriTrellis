@@ -73,15 +73,6 @@ jobs:
     needs: [test, self-verification]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}report.html
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -99,6 +90,23 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  deploy-badges:
+    # Deploys in its own job so the github-pages artifact from publish-badges
+    # is already listed for the run. Re-running only this job reuses it.
+    needs: publish-badges
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}report.html
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
 
