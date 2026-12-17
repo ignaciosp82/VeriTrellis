@@ -76,7 +76,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2rem); }
 section { padding: 4.5rem 0 1rem; }
 
 .hero { text-align: center; padding-top: 5rem; }
-.hero-logo { filter: drop-shadow(0 12px 30px rgba(109, 93, 252, 0.30)); }
+.hero-logo { filter: drop-shadow(0 12px 30px rgba(11, 20, 55, 0.25)); }
 .hero h1 {
   font-size: clamp(2.2rem, 5.5vw, 3.8rem);
   line-height: 1.1;
