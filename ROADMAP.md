@@ -980,6 +980,8 @@ Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, 
 
 **Outside this increment.** Storing report content as evidence and test discovery without execution.
 
+**Future work.** Record whether a failed case came from a JUnit `failure` or `error` element as evidence detail and show it in reports, so the distinction survives the `FAILED` normalization. This needs a database schema migration. Add a CI check that runs a `junit-xml` profile in a real Docker container. The container bootstrap is currently tested under `/bin/sh` on the host, and the Docker CI job covers only the isolation boundary.
+
 ## 14. First Release Scope (MVP)
 
 The first release focuses on a reliable verification engine. Its scope includes:
