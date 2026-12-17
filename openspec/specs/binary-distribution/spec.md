@@ -34,7 +34,7 @@ A JavaScript project SHALL be able to install a pinned release and verify a link
 
 ### Requirement: DST-003 Validate pull request evolution before promoting a release candidate
 
-Before publishing a stable release that enables pull request evolution in the reusable workflow, VeriTrellis SHALL validate the official candidate in the downstream pilot.
+Before publishing a stable release that enables pull request evolution in the reusable workflow, VeriTrellis SHALL validate the official candidate in the downstream pilot and SHALL tag the stable release on the commit of the validated candidate.
 
 #### Scenario: DST-003-01 Verify a regression and a recovery with the official candidate
 
