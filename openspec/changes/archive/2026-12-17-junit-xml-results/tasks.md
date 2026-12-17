@@ -6,7 +6,7 @@
 
 ## 2. Verify
 
-- [x] 2.1 Test outcomes on reports captured from pytest, Node, Vitest, Jest, gotestsum, Maven and Gradle, plus PHPUnit and Surefire rerun shapes.
+- [x] 2.1 Test outcomes on reports captured from pytest, Node, Vitest, Jest, gotestsum, Maven, Gradle, PHPUnit and .NET, plus the Surefire rerun shape.
 - [x] 2.2 Test rejection of missing, duplicated, malformed, oversized and linked reports.
 - [x] 2.3 Verify the Node example and a pytest run through vt, and the Docker bootstrap under /bin/sh.
 - [x] 2.4 Map EXE-008 in self-verification.

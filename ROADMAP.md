@@ -976,9 +976,9 @@ Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, 
 
 **Dependencies.** The approved-plan execution model and the Docker runner.
 
-**Acceptance and verification.** Normalize reports captured from pytest, Node, Vitest, Jest, gotestsum, Maven and Gradle. Reject missing, duplicated, malformed, oversized and linked reports without passing credit. Verify an example before and after a regression through the CLI, and check that reports never land in the worktree.
+**Acceptance and verification.** Normalize reports captured from pytest, Node, Vitest, Jest, gotestsum, Maven, Gradle, PHPUnit and .NET. Reject missing, duplicated, malformed, oversized and linked reports without passing credit. Verify an example before and after a regression through the CLI, and check that reports never land in the worktree.
 
-**Outside this increment.** Storing report content as evidence, test discovery without execution and real-run checks of the .NET and PHPUnit recipes.
+**Outside this increment.** Storing report content as evidence and test discovery without execution.
 
 ## 14. First Release Scope (MVP)
 

@@ -81,11 +81,11 @@ vt reads every top-level `.xml` file in the directory and requires exactly one m
 
 Narrow the command to the mapped case, because a failure elsewhere in the run turns a passing case into `ERROR`. Reports are limited to 128 files and 16 MiB in total. vt rejects DTDs, non-UTF-8 encodings and symbolic links.
 
-These recipes were checked with real runs. The selectors show the format each tool writes.
+These recipes were checked with real runs of Node 20, 22 and 24, Vitest 5, Jest 30 with jest-junit 17, pytest 9, gotestsum, Maven Surefire 3.5, Gradle 8, PHPUnit 11 and .NET 8. The selectors show the format each tool writes.
 
 | Tool | Command (`command = [...]`) | Selector |
 | --- | --- | --- |
-| Node test runner (22+) | `node --test --test-reporter=junit --test-reporter-destination={report_dir}/node.xml --test-name-pattern=^adds item prices$ cart.test.mjs` | `test::adds item prices` |
+| Node test runner | `node --test --test-reporter=junit --test-reporter-destination={report_dir}/node.xml --test-name-pattern=^adds item prices$ cart.test.mjs` | `test::adds item prices` |
 | Vitest | `node node_modules/vitest/vitest.mjs run --reporter=junit --outputFile={report_dir}/vitest.xml -t "^cart > adds$" src/cart.test.ts` | `src/cart.test.ts::cart > adds` |
 | Jest with jest-junit | `node node_modules/jest/bin/jest.js cart.test.js` and, in `jest.config.js`, `reporters: ["default", ["jest-junit", { outputDirectory: process.env.VT_JUNIT_REPORT_DIR }]]` | `cart adds::cart adds` |
 | pytest | `python -m pytest -p no:cacheprovider --junitxml={report_dir}/pytest.xml tests/test_cart.py::test_total` | `tests.test_cart::test_total` |
@@ -93,7 +93,10 @@ These recipes were checked with real runs. The selectors show the format each to
 | Maven Surefire | `mvn -q -B test -Dtest=CartTest#total`, with a POM profile activated by `env.VT_JUNIT_REPORT_DIR` that sets Surefire's `reportsDirectory` to `${env.VT_JUNIT_REPORT_DIR}` | `com.example.CartTest::total` |
 | Gradle | `gradle --no-daemon test --rerun --tests com.example.CartTest.total`, with `System.getenv("VT_JUNIT_REPORT_DIR")?.let { reports.junitXml.outputLocation.set(file(it)) }` in `tasks.test` | `com.example.CartTest::total()` |
 
-The same approach works for other producers, such as PHPUnit with `--log-junit {report_dir}/phpunit.xml` or .NET with the JunitXml.TestLogger package and `--logger "junit;LogFilePath={report_dir}/dotnet.xml"`. Those two are not checked with real runs yet.
+| PHPUnit | `php vendor/bin/phpunit --log-junit {report_dir}/phpunit.xml --filter testTotal$ tests/CartTest.php` | `App.Tests.CartTest::testTotal` |
+| .NET (xUnit, NUnit, MSTest) with the JunitXml.TestLogger package | `dotnet test --filter FullyQualifiedName=App.Tests.CartTests.Total --logger junit;LogFilePath={report_dir}/dotnet.xml` | `App.Tests.CartTests::Total` |
+
+Report formats change between tool versions, so always read the selector from a real report. For example, Node 22 writes tests inside `describe()` with `classname="test"`, while Node 24 uses the suite name. Data-driven cases carry their parameters in the name, such as `testRate with data set #1` in PHPUnit or `Rate(r: 20)` in .NET.
 
 jest-junit writes cases excluded by `-t` as if they passed. Select Jest cases by test file, not by name, so every reported case really ran. Prefer the native `pytest` format for pytest when fixture errors should stay `ERROR`: JUnit XML reports them as `error`, which vt counts as `FAILED`. On Windows, local commands must be native `.exe` files, so call `node`, `java` or `python` directly rather than `npx`, `mvn.cmd` or `gradle.bat` wrappers.
 

@@ -6,8 +6,8 @@ no formal standard, so the adapter relies only on the elements that the common
 producers share: `testsuites`/`testsuite` roots, `testcase` with `classname`
 and `name`, and `failure`, `error` and `skipped` children. Reports captured from
 pytest 9, Node 22, Vitest 5, Jest with jest-junit 17, gotestsum, Maven
-Surefire and Gradle 8 are kept as test fixtures, plus the documented PHPUnit and Surefire rerun
-shapes.
+Surefire, Gradle 8, PHPUnit 11 and .NET 8 (xUnit with JunitXml.TestLogger)
+are kept as test fixtures, plus the documented Surefire rerun shape.
 
 ## Decisions
 

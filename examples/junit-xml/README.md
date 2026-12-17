@@ -2,7 +2,7 @@
 
 This example verifies two cart scenarios case by case from the JUnit XML report of Node's built-in test runner. It needs only Node.js 22 or later. The same `junit-xml` result format works with any tool that writes JUnit XML; see [JUnit XML reports](../../docs/configuration.md#junit-xml-reports) for Jest, Vitest, pytest, gotestsum, Maven and Gradle.
 
-OpenSpec scenarios `CART-001-01` and `CART-001-02` map to the selectors `test::adds item prices` and `test::applies a percentage coupon`. Node writes every case with `classname="test"`, so each selector is `test::` followed by the test name. Each profile runs only its case with `--test-name-pattern` and writes the report to `{report_dir}`, the empty directory vt creates for the run.
+OpenSpec scenarios `CART-001-01` and `CART-001-02` map to the selectors `test::adds item prices` and `test::applies a percentage coupon`. Node writes top-level tests with `classname="test"`, so each selector is `test::` followed by the test name. Recent Node releases use the suite name as `classname` for tests inside `describe()`, which is why the example keeps its tests at the top level. Each profile runs only its case with `--test-name-pattern` and writes the report to `{report_dir}`, the empty directory vt creates for the run.
 
 ## Verify and catch a regression
 

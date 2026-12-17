@@ -22,7 +22,8 @@ func readJUnitFixture(t *testing.T, name string) []junitReport {
 }
 
 // TestJUnitOutcomes normalizes reports captured from pytest, Node, Vitest,
-// Jest, gotestsum, Maven Surefire, Gradle and the documented PHPUnit shape.
+// Jest, gotestsum, Maven Surefire, Gradle, PHPUnit and .NET (xUnit with
+// JunitXml.TestLogger), plus the documented Surefire rerun shape.
 func TestJUnitOutcomes(t *testing.T) {
 	for _, tt := range []struct {
 		fixture, selector string
@@ -43,6 +44,9 @@ func TestJUnitOutcomes(t *testing.T) {
 		{"node.xml", "test::nested ok", 0, "PASSED"},
 		{"node.xml", "test::fail", 1, "FAILED"},
 		{"node.xml", "test::skip", 0, "SKIPPED"},
+		{"node24.xml", "test::ok", 0, "PASSED"},
+		{"node24.xml", "suite::nested ok", 0, "PASSED"},
+		{"node24.xml", "test::fail", 1, "FAILED"},
 		{"vitest.xml", "v.test.mjs::suite > ok", 0, "PASSED"},
 		{"vitest.xml", "v.test.mjs::suite > fail", 1, "FAILED"},
 		{"vitest.xml", "v.test.mjs::suite > skip", 0, "SKIPPED"},
@@ -61,7 +65,15 @@ func TestJUnitOutcomes(t *testing.T) {
 		{"surefire-rerun.xml", "demo.RetryTest::flaky", 0, "ERROR"},
 		{"surefire-rerun.xml", "demo.RetryTest::broken", 1, "FAILED"},
 		{"phpunit.xml", "App.Tests.CartTest::testTotal", 0, "PASSED"},
-		{"phpunit.xml", "App.Tests.CartTest::testDiscount with data set #0", 0, "PASSED"},
+		{"phpunit.xml", "App.Tests.CartTest::testRate with data set #1", 0, "PASSED"},
+		{"phpunit.xml", "App.Tests.CartTest::testFail", 1, "FAILED"},
+		{"phpunit.xml", "App.Tests.CartTest::testBoom", 2, "FAILED"},
+		{"phpunit.xml", "App.Tests.CartTest::testSkip", 0, "SKIPPED"},
+		{"dotnet.xml", "App.Tests.CartTests::Total", 0, "PASSED"},
+		{"dotnet.xml", "App.Tests.CartTests::Rate(r: 20)", 0, "PASSED"},
+		{"dotnet.xml", "App.Tests.CartTests::Fail", 1, "FAILED"},
+		{"dotnet.xml", "App.Tests.CartTests::Boom", 1, "FAILED"},
+		{"dotnet.xml", "App.Tests.CartTests::Skip", 0, "SKIPPED"},
 	} {
 		if got := junitOutcome(readJUnitFixture(t, tt.fixture), tt.selector, tt.exit); got != tt.want {
 			t.Errorf("%s %s exit %d: got %s, want %s", tt.fixture, tt.selector, tt.exit, got, tt.want)

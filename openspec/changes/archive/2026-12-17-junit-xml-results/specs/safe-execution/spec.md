@@ -6,7 +6,7 @@ VeriTrellis SHALL use JUnit XML reports written during an approved execution to 
 
 #### Scenario: EXE-008-01 Normalize JUnit XML case outcomes
 
-- **GIVEN** JUnit XML reports from pytest, Node, Vitest, Jest, gotestsum, Maven Surefire, Gradle and PHPUnit with passing, failing, erroring, skipped and flaky cases
+- **GIVEN** JUnit XML reports from pytest, Node, Vitest, Jest, gotestsum, Maven Surefire, Gradle, PHPUnit and .NET with passing, failing, erroring, skipped and flaky cases
 - **WHEN** VeriTrellis evaluates a `classname::name` selector with the process exit status
 - **THEN** it records passing, failing and skipped outcomes only when the case and exit status agree, and records an error otherwise
 
