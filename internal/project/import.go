@@ -67,8 +67,14 @@ func ImportRequirements(ctx context.Context, root string, apply bool, report fun
 				}
 			}
 		}
-		if revision, err := cleanRevision(ctx, root, cfg.Storage.Database); err == nil {
-			return recordMembership(ctx, conn, revision)
+		// Git reports the resolved worktree root, so compare against the resolved project root
+		// (short Windows paths and macOS /var symlinks otherwise skip the snapshot).
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			if abs, err := filepath.Abs(resolved); err == nil {
+				if revision, err := cleanRevision(ctx, abs, cfg.Storage.Database); err == nil {
+					return recordMembership(ctx, conn, revision)
+				}
+			}
 		}
 		return ctx.Err()
 	})
