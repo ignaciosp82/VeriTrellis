@@ -199,5 +199,15 @@ footer p { margin: 0.3rem 0; }
 
 @media (max-width: 640px) {
   .badges { grid-template-columns: repeat(2, 1fr); }
-  .nav nav a:not(.nav-gh) { display: none; }
+  .nav nav a:not(.nav-gh):not(.lang) { display: none; }
 }
+
+.nav .lang {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 0.5rem;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.nav .lang:hover { border-color: var(--mint); }

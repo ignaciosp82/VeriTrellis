@@ -8,6 +8,15 @@
   <meta property="og:title" content="VeriTrellis">
   <meta property="og:description" content="From requirements to verifiable evidence. A local-first CLI for verifying software built by people or coding agents.">
   <meta property="og:image" content="logo.png">
+  <link rel="alternate" hreflang="en" href="https://ignaciosp82.github.io/VeriTrellis/">
+  <link rel="alternate" hreflang="es" href="https://ignaciosp82.github.io/VeriTrellis/es/">
+  <script>
+    // First visit from a Spanish-language browser goes to /es/ unless the
+    // visitor already picked a language with the switch.
+    try {
+      if (!localStorage.getItem("vt-lang") && /^es\b/i.test(navigator.language || "")) location.replace("es/");
+    } catch (e) {}
+  </script>
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -20,6 +29,7 @@
       <a href="#install">Install</a>
       <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/ROADMAP.md">Roadmap</a>
       <a class="nav-gh" href="https://github.com/ignaciosp82/VeriTrellis">GitHub</a>
+      <a class="lang" href="es/" hreflang="es" lang="es" data-lang="es" title="Leer en español">ES</a>
     </nav>
   </header>
 
