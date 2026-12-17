@@ -15,37 +15,144 @@
   <link rel="stylesheet" href="../style.css">
 </head>
 <body>
+  <a class="skip" href="#main">Saltar al contenido</a>
   <header class="nav">
     <a class="brand" href="./"><img src="../favicon.png" alt="" width="28" height="28"> VeriTrellis</a>
-    <nav>
-      <a href="#features">Funciones</a>
+    <nav aria-label="Principal">
+      <a href="#walkthrough">Cómo funciona</a>
+      <a href="#integrations">Integraciones</a>
       <a href="#status">Estado en vivo</a>
-      <a href="#install">Instalación</a>
-      <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/ROADMAP.md">Hoja de ruta</a>
+      <a href="https://github.com/ignaciosp82/VeriTrellis/tree/main/docs">Documentación</a>
       <a class="nav-gh" href="https://github.com/ignaciosp82/VeriTrellis">GitHub</a>
       <a class="lang" href="../" hreflang="en" lang="en" data-lang="en" title="Read in English">EN</a>
     </nav>
   </header>
 
-  <main>
+  <main id="main">
     <section class="hero">
-      <img class="hero-logo" src="../logo.png" alt="Logo de VeriTrellis" width="160" height="160">
-      <h1>De los requisitos a la <span class="grad">evidencia verificable</span>.</h1>
-      <p class="lead">
-        VeriTrellis (<code>vt</code>) es una CLI local que vincula los requisitos del software con sus tests
-        y registra qué comprobaciones pasaron en una revisión concreta de Git. Sirve para proyectos
-        desarrollados por personas o por agentes de programación, y guarda la evidencia en una base de datos SQLite local.
-      </p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/ignaciosp82/VeriTrellis/releases/latest">Descargar la última versión</a>
-        <a class="btn" href="https://github.com/ignaciosp82/VeriTrellis#quick-start">Primeros pasos</a>
+      <div class="hero-text">
+        <p class="eyebrow">Trazabilidad de requisitos para el desarrollo con IA</p>
+        <h1>Demuestra que tu software cumple su <span class="accent">especificación</span>.</h1>
+        <p class="lead">
+          VeriTrellis (<code>vt</code>) vincula cada criterio de aceptación con los tests que lo comprueban,
+          solo los ejecuta cuando apruebas el plan y registra qué comprobaciones pasaron en qué revisión de Git.
+          Da igual si el código lo escribieron personas o agentes: decide la evidencia.
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/ignaciosp82/VeriTrellis/releases/latest">Descargar la última versión</a>
+          <a class="btn" href="#walkthrough">Ver cómo funciona</a>
+        </div>
       </div>
-      <p class="question">¿Podemos demostrar que el software cumple su especificación?</p>
+      <figure class="trace-card" aria-label="Traza de ejemplo del ejemplo de contrato HTTP">
+        <div class="trace-head"><span class="dot"></span> Traza de ejemplo <code>examples/http-contract</code></div>
+        <ol class="trace">
+          <li>
+            <span class="trace-kind">Escenario</span>
+            <strong>HTTP-001-01</strong> Return the health response contract
+            <code>openspec/specs/health/spec.md:9</code>
+          </li>
+          <li>
+            <span class="trace-kind">Test vinculado</span>
+            <code>health-response-contract</code>
+            <span class="trace-note">vía test-mappings.yaml · archivos service.py, openapi.json</span>
+          </li>
+          <li>
+            <span class="trace-kind">Evidencia</span>
+            <span class="chip ok">PASSED #1</span> <code>a8aaddc</code>
+            <span class="chip bad">FAILED #2</span> <code>fd30fa0</code>
+          </li>
+        </ol>
+        <div class="trace-verdict">
+          <span class="chip bad">REGRESSION</span>
+          El cambio <code>fd30fa0</code> quitó <code>version</code> de la respuesta de salud y rompió el contrato.
+        </div>
+      </figure>
+    </section>
+
+    <ul class="stats" aria-label="VeriTrellis en cifras">
+      <li><strong>9</strong><span>formatos de especificación<em>OpenSpec, Spec Kit, Kiro, BMAD y más</em></span></li>
+      <li><strong>14</strong><span>comandos de CLI<em>Desde init hasta las puertas de calidad</em></span></li>
+      <li><strong>7</strong><span>herramientas MCP de solo lectura<em>Para agentes de programación</em></span></li>
+      <li><strong>6</strong><span>builds nativos<em>Windows, macOS y Linux, x64 y ARM64</em></span></li>
+    </ul>
+
+    <section id="walkthrough" class="walkthrough">
+      <div class="section-head">
+        <p class="eyebrow">Cómo funciona</p>
+        <h2>Sigue un requisito desde la especificación hasta la regresión.</h2>
+        <p>Salida real del ejemplo de contrato HTTP del repositorio, recortada. Un endpoint de salud debe devolver
+          <code>status</code> y <code>version</code>; después, un commit quita <code>version</code>.</p>
+      </div>
+      <div class="tabs" data-tabs>
+        <div class="tablist" role="tablist" aria-label="Recorrido">
+          <button role="tab" id="tab-trace" aria-controls="panel-trace" aria-selected="true"><span>01</span> Trazar</button>
+          <button role="tab" id="tab-verify" aria-controls="panel-verify" aria-selected="false" tabindex="-1"><span>02</span> Verificar</button>
+          <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1"><span>03</span> Comparar</button>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="panel-trace" aria-labelledby="tab-trace">
+          <div class="panel-text">
+            <h3>¿Qué test comprueba este escenario?</h3>
+            <p>Importa los escenarios de OpenSpec y vincula cada uno con un test y los archivos que cubre en
+              <code>test-mappings.yaml</code>. <code>vt requirement</code> muestra toda la cadena, con la línea de origen de cada elemento.</p>
+            <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/test-mappings.md">Vincular tests y escenarios</a> (en inglés)
+          </div>
+<pre class="term"><code><span class="p">$</span> vt requirement HTTP-001
+Requirement: HTTP-001 Expose a stable health response
+Source: openspec/specs/health/spec.md:5
+
+Criterion: HTTP-001-01 Return the health response contract
+<span class="hl">Mapped test: health-response-contract (test-mappings.yaml)</span>
+Mapped file: service.py
+Mapped file: openapi.json
+Mapped file: contract_check.py</code></pre>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="panel-verify" aria-labelledby="tab-verify" hidden>
+          <div class="panel-text">
+            <h3>No se ejecuta nada hasta que apruebas el plan.</h3>
+            <p>La ejecución en seco muestra el comando exacto, el tiempo límite y el modo de ejecución con un resumen de aprobación.
+              Solo ese plan, sobre un árbol de trabajo limpio, puede ejecutarse. El resultado se guarda como evidencia del commit.</p>
+            <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/security.md">Seguridad y ejecución</a> (en inglés)
+          </div>
+<pre class="term"><code><span class="p">$</span> vt verify --requirement HTTP-001 --criterion HTTP-001-01 \
+    --profile http-contract --dry-run
+Criterion: HTTP-001 / HTTP-001-01
+Test: health-response-contract
+Command: ["python" "-B" "contract_check.py"]
+Timeout: 15 seconds
+Execution: trusted local process with network access
+<span class="hl">Approval: 38a20edb6393…</span>
+
+<span class="p">$</span> vt verify … --approve 38a20edb6393…
+Result: <span class="ok">PASSED</span>
+Commit: a8aaddcb5267…
+Evidence: 1</code></pre>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" hidden>
+          <div class="panel-text">
+            <h3>¿Qué ha roto este cambio?</h3>
+            <p><code>vt diff</code> enumera los requisitos vinculados a los archivos modificados. Cuando la comprobación vuelve a ejecutarse,
+              el historial y el informe marcan el criterio como regresión frente a la revisión base.</p>
+            <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/diff.md">Comparar revisiones</a> (en inglés)
+          </div>
+<pre class="term"><code><span class="p">$</span> vt diff --base a8aaddc
+Changed file: M service.py
+<span class="hl">Potentially affected: HTTP-001</span>
+NOT_RUN HTTP-001 / HTTP-001-01 health-response-contract
+
+<span class="p">$</span> vt history HTTP-001
+HTTP-001-01  automated #1  a8aaddc  <span class="ok">PASSED</span>
+HTTP-001-01  automated #2  fd30fa0  <span class="bad">FAILED</span> (previous: PASSED)
+
+<span class="p">$</span> vt report --base a8aaddc
+| HTTP-001-01 | health-response-contract | <span class="bad">REGRESSION</span> |</code></pre>
+        </div>
+      </div>
     </section>
 
     <section id="status" class="status">
       <div class="section-head">
-        <h2>VeriTrellis se verifica a sí mismo</h2>
+        <p class="eyebrow">Estado en vivo</p>
+        <h2>VeriTrellis se verifica a sí mismo.</h2>
         <p>
           Cada push a <code>main</code> se verifica con <code>vt</code> frente a su commit padre.
           Estas cifras salen de esa ejecución y se actualizan solas.
@@ -65,94 +172,142 @@
       </p>
     </section>
 
-    <section id="features" class="features">
+    <section id="workflow" class="workflow">
       <div class="section-head">
-        <h2>Qué hace</h2>
+        <p class="eyebrow">Flujo de trabajo</p>
+        <h2>De la especificación importada a la decisión de CI.</h2>
+      </div>
+      <ol class="steps">
+        <li>
+          <span class="step-n">01</span>
+          <h3>Importar</h3>
+          <p>Lee requisitos y escenarios de las especificaciones que ya tienes. Al reimportar, las identidades se mantienen y lo eliminado se retira en lugar de borrarse.</p>
+        </li>
+        <li>
+          <span class="step-n">02</span>
+          <h3>Vincular</h3>
+          <p>Vincula cada criterio con tareas, archivos y selectores de tests. Los criterios que necesitan a una persona se registran como revisiones manuales.</p>
+        </li>
+        <li>
+          <span class="step-n">03</span>
+          <h3>Verificar</h3>
+          <p>Revisa y aprueba el plan, y ejecuta las comprobaciones en local o en un contenedor Docker sin red. Cada resultado queda ligado al commit.</p>
+        </li>
+        <li>
+          <span class="step-n">04</span>
+          <h3>Informar y decidir</h3>
+          <p>Compara revisiones, exporta Markdown, JSON o un informe HTML interactivo y deja que <code>vt gate</code> decida si el CI pasa.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="integrations" class="integrations">
+      <div class="section-head">
+        <p class="eyebrow">Integraciones</p>
+        <h2>Funciona con las herramientas que ya usa tu equipo.</h2>
+      </div>
+      <div class="int-grid">
+        <article class="card">
+          <h3>Especificaciones</h3>
+          <ul class="chips">
+            <li>OpenSpec</li><li>Spec Kit</li><li>Spec Kitty</li><li>Kiro</li><li>BMAD</li>
+            <li>ZeeSpec</li><li>SpecTorque</li><li>Markdown</li><li>YAML de VeriTrellis</li>
+          </ul>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/requirements-import.md">Importar requisitos</a>
+        </article>
+        <article class="card">
+          <h3>Ejecutores de tests</h3>
+          <ul class="chips">
+            <li>JUnit XML</li><li>pytest</li><li>Go test JSON</li><li>Cualquier comando del proyecto</li><li>Aislamiento con Docker</li>
+          </ul>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/configuration.md">Perfiles y aislamiento</a>
+        </article>
+        <article class="card">
+          <h3>Agentes de programación</h3>
+          <ul class="chips">
+            <li>Claude Code</li><li>Codex</li><li>OpenCode</li><li>Clientes MCP</li>
+          </ul>
+          <p class="card-note"><code>vt integrate</code> instala una skill del proyecto. <code>vt mcp serve</code> responde consultas de solo lectura.</p>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/mcp.md">Servidor MCP</a>
+        </article>
+        <article class="card">
+          <h3>CI</h3>
+          <ul class="chips">
+            <li>GitHub Actions</li><li>GitLab CI</li><li>Badges</li><li>Puertas de calidad</li>
+          </ul>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/tree/main/examples/downstream-js">Verificar otro repositorio en CI</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="trust">
+      <div class="section-head">
+        <p class="eyebrow">Para equipos de software</p>
+        <h2>Sabes qué se ejecuta, dónde y qué demuestra.</h2>
       </div>
       <div class="grid">
         <article class="card">
-          <h3>Importa requisitos</h3>
-          <p>Lee requisitos y escenarios de OpenSpec, Spec Kit, Spec Kitty, Kiro, BMAD, ZeeSpec,
-            la salida de SpecTorque, Markdown genérico y YAML de VeriTrellis.</p>
+          <h3>Aprobación antes de ejecutar</h3>
+          <p>Las comprobaciones solo se ejecutan desde un árbol de trabajo limpio y con el resumen del plan que revisaste. Cualquier otra cosa se rechaza.</p>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/security.md">Modelo de ejecución</a>
         </article>
         <article class="card">
-          <h3>Traza hasta la implementación</h3>
-          <p>Vincula cada requisito con tareas, archivos y selectores de tests de forma explícita,
-            para que cada afirmación apunte al código y a las comprobaciones que la respaldan.</p>
+          <h3>Aislamiento cuando lo necesitas</h3>
+          <p>El modo Docker usa una imagen local fijada, sin red, con el sistema de archivos raíz de solo lectura, un usuario sin privilegios y límites de recursos.</p>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/configuration.md">Configuración</a>
         </article>
         <article class="card">
-          <h3>Verifica escenarios</h3>
-          <p>Ejecuta comprobaciones a partir de informes JUnit XML (Jest, Vitest, Maven, Gradle y más),
-            pytest, la salida de Go test o un comando autorizado del proyecto, después de que las revises
-            y apruebes. Registra revisiones manuales donde debe decidir una persona.</p>
+          <h3>Evidencia ligada a una revisión</h3>
+          <p>Cada resultado guarda su commit y la huella de ejecución. La evidencia antigua queda en el historial, pero nunca verifica una revisión más nueva.</p>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/data-model.md">Modelo de datos</a>
         </article>
         <article class="card">
-          <h3>Detecta regresiones</h3>
-          <p>Compara revisiones de Git, selecciona las comprobaciones afectadas por un cambio e informa
-            del estado, la evidencia y las regresiones en Markdown, JSON o HTML autónomo.</p>
-        </article>
-        <article class="card">
-          <h3>Controla tu CI</h3>
-          <p>Evalúa políticas de calidad sobre la evidencia registrada con <code>vt gate</code> y publica
-            el resultado como badges con <code>vt badges</code>.</p>
-        </article>
-        <article class="card">
-          <h3>Trabaja con agentes</h3>
-          <p>Instala una skill del proyecto para Claude Code, Codex u OpenCode con <code>vt integrate</code>,
-            o consulta el proyecto mediante el servidor MCP de solo lectura.</p>
+          <h3>Local y privado</h3>
+          <p>El estado vive en una base de datos SQLite local. El servidor MCP no hace peticiones de red ni recoge datos.</p>
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/PRIVACY.md">Política de privacidad</a>
         </article>
       </div>
-    </section>
-
-    <section class="principles">
-      <div class="section-head">
-        <h2>Principios</h2>
-      </div>
-      <ul class="pill-list">
-        <li><strong>Evidencia primero.</strong> Algo solo cuenta como verificado si hay evidencia.</li>
-        <li><strong>Independencia.</strong> La verificación no se fía del agente que escribió el código.</li>
-        <li><strong>Determinismo.</strong> El mismo contexto y los mismos resultados dan el mismo veredicto.</li>
-        <li><strong>Local primero.</strong> Las funciones básicas no necesitan servicios externos.</li>
-        <li><strong>Sin dependencia de proveedor.</strong> No requiere ningún proveedor de IA concreto.</li>
-        <li><strong>Transparencia.</strong> Cada estado explica por qué se ha alcanzado.</li>
-      </ul>
     </section>
 
     <section id="install" class="install">
-      <div class="section-head">
-        <h2>Empieza</h2>
-        <p>Descarga el archivo para tu plataforma desde
-          <a href="https://github.com/ignaciosp82/VeriTrellis/releases">GitHub Releases</a> y compruébalo
-          con <code>SHA256SUMS.txt</code>. Hay builds nativos para Windows, macOS y Linux en x64 y ARM64.
-          También puedes compilarlo desde el código fuente con Go.</p>
-      </div>
-      <div class="terminal">
-        <div class="terminal-bar"><span></span><span></span><span></span></div>
-<pre><code><span class="c"># compilar desde el código fuente</span>
-go install ./cmd/vt
-
-<span class="c"># configurar e importar requisitos</span>
-vt init
-vt scan
+      <div class="install-grid">
+        <div>
+          <p class="eyebrow">Inicio rápido</p>
+          <h2>Verifica tu primer escenario.</h2>
+          <p>Descarga el archivo para tu plataforma desde
+            <a href="https://github.com/ignaciosp82/VeriTrellis/releases">GitHub Releases</a> y compruébalo con
+            <code>SHA256SUMS.txt</code>, o compílalo desde el código fuente con Go. Después ejecuta estos comandos en la raíz de un repositorio con especificaciones.</p>
+          <p><a href="https://github.com/ignaciosp82/VeriTrellis#install">Todas las opciones de instalación</a></p>
+        </div>
+        <div class="terminal">
+          <div class="terminal-bar"><span></span><span></span><span></span><button class="copy" data-copy="quickstart" type="button">Copiar</button></div>
+<pre><code id="quickstart">vt init
 vt requirements import --apply
-
-<span class="c"># revisar, aprobar e inspeccionar</span>
 vt verify --all --dry-run
 vt verify --all --approve DIGEST_FROM_PREVIEW
 vt status</code></pre>
+        </div>
       </div>
-      <p class="more"><a href="https://github.com/ignaciosp82/VeriTrellis/tree/main/docs/cli">Referencia completa de la CLI</a> (en inglés)</p>
     </section>
   </main>
 
   <footer>
-    <p>VeriTrellis es código abierto bajo la
-      <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/LICENSE">licencia Apache 2.0</a>.</p>
-    <p><a href="https://github.com/ignaciosp82/VeriTrellis">GitHub</a> ·
-      <a href="https://github.com/ignaciosp82/VeriTrellis/releases">Versiones</a> ·
-      <a href="../report.html">Informe de verificación</a></p>
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="./"><img src="../favicon.png" alt="" width="24" height="24"> VeriTrellis</a>
+        <p>De los requisitos a la evidencia verificable. Código abierto bajo la
+          <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/LICENSE">licencia Apache 2.0</a>.</p>
+      </div>
+      <nav aria-label="Proyecto">
+        <a href="https://github.com/ignaciosp82/VeriTrellis">GitHub</a>
+        <a href="https://github.com/ignaciosp82/VeriTrellis/releases">Versiones</a>
+        <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/ROADMAP.md">Hoja de ruta</a>
+        <a href="../report.html">Informe de verificación</a>
+      </nav>
+    </div>
   </footer>
 
   <script src="../badges.js" defer></script>
+  <script src="../site.js" defer></script>
 </body>
 </html>

@@ -65,6 +65,12 @@ Text must meet WCAG AA contrast (4.5:1, or 3:1 for text of 24 px and more).
   white with a Line border.
 - **Headers** in tools, such as the report dashboard, use Night with white
   text and a Mint underline for the active tab.
+- **Eyebrows** are short uppercase monospace labels in Teal above a section
+  heading.
+- **Terminal blocks and trace cards** use Night with light text. Prompts and
+  highlighted lines use Mint; results use the status colors.
+- **Tabs** follow the WAI-ARIA tabs pattern, with a Teal underline on the
+  selected tab. Without JavaScript the first panel stays readable.
 - **Gradients** are limited to very soft background glows on the website.
   Do not use them on the logo, text or buttons.
 

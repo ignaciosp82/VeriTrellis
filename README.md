@@ -284,6 +284,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 - [Architecture](docs/architecture.md): importers, runners and the MCP server
 - [Security and execution](docs/security.md) and [privacy policy](PRIVACY.md)
 - [Quality gates](docs/quality-gates.md)
+- [Dependency scanning](docs/dependency-scanning.md) in a real project
 - [Data model](docs/data-model.md)
 - [Self-verification](docs/self-verification.md)
 - [Troubleshooting](docs/troubleshooting.md)

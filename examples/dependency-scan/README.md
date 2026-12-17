@@ -61,8 +61,5 @@ To add an advisory, copy the published OSV record unchanged into
 
 ## Scanning a real project
 
-Drop `--offline` and the local database to query OSV.dev, or prepare a cache
-with `--download-offline-databases` and keep `--offline` in CI. Results then
-change as advisories are published, so record the scan date with the evidence.
-Transitive dependencies are scanned as listed in the lockfile. Other ecosystems,
-a native vt scanner format and secret scanning are outside this pilot.
+See [dependency scanning](../../docs/dependency-scanning.md) for online and
+refreshed offline advisories, CI scheduling and accepted exceptions.
