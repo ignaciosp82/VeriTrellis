@@ -950,6 +950,20 @@ Give maintainers a consolidated assessment for a release candidate. Current repo
 
 **Outside this increment.** Publishing releases, signing binaries or overriding maintainer approval.
 
+### 13.15. Bounded MCP Responses
+
+Keep MCP results small enough for agent context windows. On this repository, `get_project_status` returns about 43 KB for 66 requirements, and `list_requirements` without a filter repeats the same data.
+
+**Proposed approach.** Add a summary mode that returns counts and requirement states without criteria. Paginate requirement lists with a stable order, an optional page size and an opaque cursor bound to the revision. Keep structured content as the primary result and avoid repeating large payloads in text content.
+
+**Example.** `list_requirements` with `{"state": "FAILED", "limit": 20, "cursor": "<from previous page>"}`
+
+**Dependencies.** The current read-only server and its output schemas.
+
+**Acceptance and verification.** Page through a fixture with more requirements than one page and confirm every requirement appears exactly once. Reject a cursor from another revision. Confirm the summary counts match `vt status` and that full details stay available through `get_requirement_details`.
+
+**Outside this increment.** Changing the CLI output or removing the current full-status query without a migration note.
+
 ## 14. First Release Scope (MVP)
 
 The first release focuses on a reliable verification engine. Its scope includes:
@@ -1120,7 +1134,7 @@ Move evidence between environments (13.12), build multi-revision history (13.6) 
 
 ### Phase 10 — External Tools and Agent Workflows
 
-Extend mutation and contract pilots (13.1, 13.3), test the external adapter interface (13.11), then add authorized MCP requests (13.9) and reviewed AI suggestions (13.4). Demonstrate that proposed mappings require approval and that verified results trace back to actual checks.
+Extend mutation and contract pilots (13.1, 13.3), test the external adapter interface (13.11), then bound MCP response sizes (13.15), add authorized MCP requests (13.9) and reviewed AI suggestions (13.4). Demonstrate that proposed mappings require approval and that verified results trace back to actual checks.
 
 ### Phase 11 — Test Reliability and Release Readiness
 
