@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,5 +139,55 @@ func checkMCP(t *testing.T, root, executable, statusJSON string, evidenceID int6
 	}
 	if after := readFile(t, database); before != after {
 		t.Fatal("MCP changed the verification database")
+	}
+}
+
+func TestMCPServerWithoutProject(t *testing.T) {
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	uninitialized := t.TempDir()
+	for _, tc := range []struct{ name, dir, project, message string }{
+		{"missing", uninitialized, filepath.Join(uninitialized, "missing"), "no VeriTrellis project available"},
+		{"uninitialized", uninitialized, uninitialized, "vt init"},
+		{"working directory", uninitialized, "", "vt init"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			client := mcp.NewClient(&mcp.Implementation{Name: "vt-indexer-test", Version: "1"}, nil)
+			command := exec.Command(executable, "-test.run=^TestMCPServerSubprocess$", "--", tc.project)
+			command.Dir = tc.dir
+			session, err := client.Connect(ctx, &mcp.CommandTransport{Command: command}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer session.Close()
+			if info := session.InitializeResult().ServerInfo; info.Name != "veritrellis" || info.Version == "" || info.Version == "1.0.0" {
+				t.Fatalf("unexpected server info: %+v", info)
+			}
+			tools, err := session.ListTools(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(tools.Tools) != 7 {
+				t.Fatalf("expected 7 tools, got %d", len(tools.Tools))
+			}
+			for _, tool := range tools.Tools {
+				hints := tool.Annotations
+				if tool.Title == "" || hints == nil || !hints.ReadOnlyHint || !hints.IdempotentHint ||
+					hints.DestructiveHint == nil || *hints.DestructiveHint || hints.OpenWorldHint == nil || *hints.OpenWorldHint {
+					t.Fatalf("tool lacks a title or complete read-only hints: %+v", tool)
+				}
+			}
+			result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "get_project_status", Arguments: map[string]any{}})
+			if err != nil || !result.IsError || len(result.Content) == 0 {
+				t.Fatalf("expected a tool error, got %v, %+v", err, result)
+			}
+			if text, ok := result.Content[0].(*mcp.TextContent); !ok || !strings.Contains(text.Text, tc.message) {
+				t.Fatalf("unexpected error content: %+v", result.Content[0])
+			}
+		})
 	}
 }

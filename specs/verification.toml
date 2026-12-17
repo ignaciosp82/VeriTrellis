@@ -140,6 +140,12 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestChangedVerificationR
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.mcp-without-project]
+selector = "veritrellis/cmd/vt::TestMCPServerWithoutProject"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMCPServerWithoutProject$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.verification-history]
 selector = "veritrellis/cmd/vt::TestVerificationHistory"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationHistory$", "./cmd/vt"]

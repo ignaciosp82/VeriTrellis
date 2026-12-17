@@ -76,27 +76,47 @@ type evidenceList struct {
 }
 
 // Serve exposes read-only queries for one project over the MCP stdio transport.
-func Serve(ctx context.Context, root string) error {
-	root, err := filepath.Abs(root)
+// An empty root selects the working directory. The server starts and lists its
+// tools even when the project is missing, so clients and indexers can inspect
+// it; each query then reports why the project is unavailable.
+func Serve(ctx context.Context, root, version string) error {
+	resolved, err := resolveProject(root)
 	if err != nil {
-		return err
+		fmt.Fprintln(os.Stderr, "vt mcp serve:", err)
 	}
-	root, err = filepath.EvalSymlinks(root)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(root)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return errors.New("--project must point to a project directory")
-	}
-	return newServer(root).Run(ctx, &mcp.StdioTransport{})
+	return newServer(resolved, err, version).Run(ctx, &mcp.StdioTransport{})
 }
 
-func newServer(root string) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "veritrellis", Version: "1.0.0"}, nil)
+func resolveProject(root string) (string, error) {
+	if strings.TrimSpace(root) == "" {
+		root = "."
+	}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf("no VeriTrellis project available: %w", err)
+	}
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return root, fmt.Errorf("no VeriTrellis project available at %s: %w", root, err)
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return resolved, fmt.Errorf("no VeriTrellis project available at %s: %w", resolved, err)
+	}
+	if !info.IsDir() {
+		return resolved, fmt.Errorf("no VeriTrellis project available: %s is not a directory", resolved)
+	}
+	return resolved, nil
+}
+
+func newServer(root string, unavailable error, version string) *mcp.Server {
+	if version == "" {
+		version = "dev"
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "veritrellis", Title: "VeriTrellis", Version: version}, nil)
+	if unavailable != nil {
+		unavailable = fmt.Errorf("%w; start the server with --project <path> pointing to a project initialized with vt init", unavailable)
+	}
 	status := func(ctx context.Context) (project.Status, error) { return project.ReadOnlyStatus(ctx, root) }
 	inspect := func(ctx context.Context, id string) (project.RequirementDetails, error) {
 		if strings.TrimSpace(id) == "" || len(id) > 256 {
@@ -104,10 +124,10 @@ func newServer(root string) *mcp.Server {
 		}
 		return project.InspectRequirement(ctx, root, id)
 	}
-	addQuery(server, "get_project_status", "Read the current verification state of the configured project.", func(ctx context.Context, _ emptyInput) (project.Status, error) {
+	addQuery(server, unavailable, "get_project_status", "Project verification status", "Read the current verification state of the configured project.", func(ctx context.Context, _ emptyInput) (project.Status, error) {
 		return status(ctx)
 	})
-	addQuery(server, "list_requirements", "List requirements and criteria, optionally filtered by requirement state.", func(ctx context.Context, in listInput) (requirementList, error) {
+	addQuery(server, unavailable, "list_requirements", "List requirements", "List requirements and criteria, optionally filtered by requirement state.", func(ctx context.Context, in listInput) (requirementList, error) {
 		switch in.State {
 		case "", "VERIFIED", "FAILED", "PARTIALLY_VERIFIED", "NEEDS_REVIEW":
 		default:
@@ -122,14 +142,14 @@ func newServer(root string) *mcp.Server {
 		}
 		return result, err
 	})
-	addQuery(server, "get_requirement_details", "Read an imported requirement, its criteria, links and historical evidence.", func(ctx context.Context, in requirementInput) (project.RequirementDetails, error) {
+	addQuery(server, unavailable, "get_requirement_details", "Requirement details", "Read an imported requirement, its criteria, links and historical evidence.", func(ctx context.Context, in requirementInput) (project.RequirementDetails, error) {
 		return inspect(ctx, in.ID)
 	})
-	addQuery(server, "list_failed_verifications", "List current failed automated checks and manual reviews.", func(ctx context.Context, _ emptyInput) (failureList, error) {
+	addQuery(server, unavailable, "list_failed_verifications", "Failed verifications", "List current failed automated checks and manual reviews.", func(ctx context.Context, _ emptyInput) (failureList, error) {
 		data, err := status(ctx)
 		return failedChecks(data), err
 	})
-	addQuery(server, "get_requirement_coverage", "Show mapped, unmapped, manual and pending criteria for a requirement.", func(ctx context.Context, in requirementInput) (coverage, error) {
+	addQuery(server, unavailable, "get_requirement_coverage", "Requirement coverage", "Show mapped, unmapped, manual and pending criteria for a requirement.", func(ctx context.Context, in requirementInput) (coverage, error) {
 		data, err := status(ctx)
 		if err != nil {
 			return coverage{}, err
@@ -141,10 +161,10 @@ func newServer(root string) *mcp.Server {
 		}
 		return coverage{}, fmt.Errorf("unknown requirement %q", in.ID)
 	})
-	addQuery(server, "get_affected_requirements", "Find requirements explicitly linked to changed project-relative paths.", func(ctx context.Context, in impactInput) (project.PathImpact, error) {
+	addQuery(server, unavailable, "get_affected_requirements", "Requirements affected by changed paths", "Find requirements explicitly linked to changed project-relative paths.", func(ctx context.Context, in impactInput) (project.PathImpact, error) {
 		return project.AffectedRequirements(ctx, root, in.Paths)
 	})
-	addQuery(server, "get_latest_evidence", "Return the most recent stored automated and manual evidence for a requirement, including historical records.", func(ctx context.Context, in latestInput) (evidenceList, error) {
+	addQuery(server, unavailable, "get_latest_evidence", "Latest evidence", "Return the most recent stored automated and manual evidence for a requirement, including historical records.", func(ctx context.Context, in latestInput) (evidenceList, error) {
 		if in.Limit < 0 || in.Limit > 100 {
 			return evidenceList{}, errors.New("limit must be between 1 and 100")
 		}
@@ -160,11 +180,20 @@ func newServer(root string) *mcp.Server {
 	return server
 }
 
-func addQuery[In, Out any](server *mcp.Server, name, description string, query func(context.Context, In) (Out, error)) {
-	tool := &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{
-		ReadOnlyHint: true, OpenWorldHint: new(false),
+// addQuery registers a read-only, idempotent query that touches only the local project.
+func addQuery[In, Out any](server *mcp.Server, unavailable error, name, title, description string, query func(context.Context, In) (Out, error)) {
+	tool := &mcp.Tool{Name: name, Title: title, Description: description, Annotations: &mcp.ToolAnnotations{
+		Title:           title,
+		ReadOnlyHint:    true,
+		DestructiveHint: new(false),
+		IdempotentHint:  true,
+		OpenWorldHint:   new(false),
 	}}
 	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		if unavailable != nil {
+			var zero Out
+			return nil, zero, unavailable
+		}
 		out, err := query(ctx, in)
 		return nil, out, err
 	})

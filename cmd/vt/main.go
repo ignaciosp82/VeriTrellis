@@ -44,23 +44,23 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve --project <path> | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
 		return err
 	}
 	if args[0] == "mcp" {
 		if len(args) < 2 || args[1] != "serve" {
-			return errors.New("use vt mcp serve --project <path>")
+			return errors.New("use vt mcp serve [--project <path>]")
 		}
 		flags := flag.NewFlagSet("vt mcp serve", flag.ContinueOnError)
 		flags.SetOutput(os.Stderr)
-		root := flags.String("project", "", "VeriTrellis project directory")
+		root := flags.String("project", "", "VeriTrellis project directory (default: working directory)")
 		if err := flags.Parse(args[2:]); err != nil {
 			return err
 		}
-		if strings.TrimSpace(*root) == "" || flags.NArg() != 0 {
-			return errors.New("use vt mcp serve --project <path>")
+		if flags.NArg() != 0 {
+			return errors.New("use vt mcp serve [--project <path>]")
 		}
-		return localmcp.Serve(ctx, *root)
+		return localmcp.Serve(ctx, *root, releaseVersion)
 	}
 
 	root, err := getwd()

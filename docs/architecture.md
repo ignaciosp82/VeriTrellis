@@ -246,8 +246,22 @@ evidence with `vt report --format json`.
 
 Launch `vt mcp serve --project /absolute/path/to/project` over stdio.
 Use absolute executable and project paths when the client has a different PATH
-or working directory. Initialize the project and import its requirements
-through the CLI before querying it.
+or working directory. Without `--project`, the server uses its working
+directory. Initialize the project and import its requirements through the CLI
+before querying it.
+
+The server starts even when the project is missing or not initialized. It
+still lists its tools, and each query returns an error that explains how to
+fix the project path. This lets clients and directory indexers inspect the
+server before a project exists.
+
+For Claude Code, run the following command. Claude Desktop and other clients
+that use an `mcpServers` file accept the JSON entry shown in the
+[README](../README.md#coding-agents-and-mcp).
+
+```sh
+claude mcp add veritrellis -- vt mcp serve --project "/absolute/path/to/project"
+```
 
 For Codex, run the following command or configure the same executable and
 arguments in a trusted project's `.codex/config.toml`.
@@ -280,6 +294,10 @@ For OpenCode v2, add the following entry to the project's `opencode.json`.
 | `get_requirement_coverage` | Imported requirement `id` |
 | `get_affected_requirements` | Array of explicit project-relative `paths` |
 | `get_latest_evidence` | Requirement `id` and optional `limit` |
+
+Every tool declares `readOnlyHint`, `idempotentHint`, `destructiveHint: false`
+and `openWorldHint: false`, and has a display title. The server reports the
+`vt` release version.
 
 Queries use existing mappings and evidence. Impact uses explicit links and
 returns unmatched paths separately. Current status depends on the revision

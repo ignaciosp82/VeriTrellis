@@ -209,6 +209,9 @@ requirements:
       - id: MCP-001-02
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: MCP-001-03
+        tests:
+          - "veritrellis/cmd/vt::TestMCPServerWithoutProject"
   - id: AGT-001
     criteria:
       - id: AGT-001-01
