@@ -46,6 +46,19 @@ The timeout case only delays the scan; it is the one simulated part of the pilot
 check_policy.py tests normalization and the threshold on recorded scanner
 output in `fixtures/`, so project self-verification does not need the scanner.
 
+## Updating the scanner or advisories
+
+1. Change `SCANNER_VERSION` in scan.py and the `go install` version in
+   `.github/workflows/ci.yml` and this README together.
+2. Check where the new version reads its offline database and adjust
+   `build_database` if the layout changed.
+3. Rerun the scanner on both lockfiles, replace the recorded output in
+   `fixtures/` (with paths under `/project`), and run check_policy.py and
+   pilot.py.
+
+To add an advisory, copy the published OSV record unchanged into
+`advisories/<ecosystem>/<id>.json`; the record's `modified` field versions it.
+
 ## Scanning a real project
 
 Drop `--offline` and the local database to query OSV.dev, or prepare a cache
