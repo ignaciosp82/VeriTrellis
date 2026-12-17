@@ -129,7 +129,10 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	cmd := plan.Docker.command(runCtx, plan.Docker.runArgs(name, plan.Command)...)
 	cmd.Stdin = snapshot
 	var output goTestOutput
-	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" {
+	if plan.ResultFormat == "junit-xml" {
+		output.limit = junitReportLimit + 1<<20 // tar headers and padding
+	}
+	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" || plan.ResultFormat == "junit-xml" {
 		cmd.Stdout = &output
 		cmd.WaitDelay = time.Second
 	}
@@ -174,6 +177,13 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 		result.Outcome = output.outcome(plan.Selector, result.Outcome)
 	case plan.ResultFormat == "pytest" && !output.truncated && result.Outcome != "ERROR":
 		result.Outcome = decodePytestOutcome(output.data.Bytes(), plan.Selector, code)
+	case plan.ResultFormat == "junit-xml" && result.Outcome != "ERROR":
+		reports, err := readJUnitArchive(output.data.Bytes())
+		if output.truncated || err != nil {
+			result.Outcome = "ERROR"
+		} else {
+			result.Outcome = junitOutcome(reports, plan.Selector, code)
+		}
 	}
 	return result, nil
 }

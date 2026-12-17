@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="6" assertions="4" errors="1" failures="1" skipped="1" time="0.008770">
+    <testsuite name="App\Tests\CartTest" file="/src/tests/CartTest.php" tests="6" assertions="4" errors="1" failures="1" skipped="1" time="0.008770">
+      <testcase name="testTotal" file="/src/tests/CartTest.php" line="6" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="1" time="0.002137"/>
+      <testcase name="testFail" file="/src/tests/CartTest.php" line="7" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="1" time="0.005310">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">App\Tests\CartTest::testFail
+Failed asserting that 2 is identical to 1.
+
+/src/tests/CartTest.php:7</failure>
+      </testcase>
+      <testcase name="testBoom" file="/src/tests/CartTest.php" line="8" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="0" time="0.000419">
+        <error type="RuntimeException">App\Tests\CartTest::testBoom
+RuntimeException: x
+
+/src/tests/CartTest.php:8</error>
+      </testcase>
+      <testcase name="testSkip" file="/src/tests/CartTest.php" line="9" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="0" time="0.000408">
+        <skipped/>
+      </testcase>
+      <testsuite name="App\Tests\CartTest::testRate" tests="2" assertions="2" errors="0" failures="0" skipped="0" time="0.000496">
+        <testcase name="testRate with data set #0" file="/src/tests/CartTest.php" line="12" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="1" time="0.000358"/>
+        <testcase name="testRate with data set #1" file="/src/tests/CartTest.php" line="12" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="1" time="0.000138"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

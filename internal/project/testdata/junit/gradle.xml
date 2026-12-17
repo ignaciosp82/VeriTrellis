@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="demo.DemoTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-17T17:37:01.321Z" hostname="ci" time="0.014">
+  <properties/>
+  <testcase name="ok()" classname="demo.DemoTest" time="0.014"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

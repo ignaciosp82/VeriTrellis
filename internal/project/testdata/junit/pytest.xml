@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="1" skipped="1" tests="7" time="0.022" timestamp="2026-12-17T17:28:06.009558+00:00" hostname="ci"><testcase classname="test_a" name="test_ok" time="0.000" /><testcase classname="test_a" name="test_fail" time="0.001"><failure message="assert 1 == 2">&gt;   def test_fail(): assert 1 == 2
+                     ^^^^^^^^^^^^^
+E   assert 1 == 2
+
+test_a.py:3: AssertionError</failure></testcase><testcase classname="test_a" name="test_skip" time="0.000"><skipped type="pytest.skip" message="x">/src/test_a.py:4: x</skipped></testcase><testcase classname="test_a" name="test_err" time="0.000"><error message="failed on setup with &quot;RuntimeError: x&quot;">@pytest.fixture
+&gt;   def boom(): raise RuntimeError("x")
+                ^^^^^^^^^^^^^^^^^^^^^^^
+E   RuntimeError: x
+
+test_a.py:7: RuntimeError</error></testcase><testcase classname="test_a" name="test_p[a]" time="0.000" /><testcase classname="test_a" name="test_p[b]" time="0.000" /><testcase classname="test_a.TestK" name="test_m" time="0.000" /></testsuite></testsuites>

@@ -235,7 +235,7 @@ Build a modular, local-first, extensible architecture. Keep the core logic indep
 - Git for revision identity, TOML for configuration, and YAML and JSON for interchange.
 - The official Go MCP SDK (`github.com/modelcontextprotocol/go-sdk`) for agent integration.
 
-`vt` verifies projects independently of their language and framework. Runners execute external checks in the project environment and normalize results. The MVP includes a pytest adapter and generic profiles for other frameworks, build commands, and artifact checks.
+`vt` verifies projects independently of their language and framework. Runners execute external checks in the project environment and normalize results. The MVP includes a pytest adapter and generic profiles for other frameworks, build commands, and artifact checks. A JUnit XML adapter (Section 13.16) gives case-level results for most other test frameworks.
 
 ### 4.3. Proposed Directory Layout
 
@@ -480,7 +480,7 @@ Validate the actual configuration during initialization. The MVP supports initia
 | `CONTRACT` | Contract checks between services or components |
 | `MANUAL` | Verification that requires human review |
 
-Types describe the purpose of a check. In the MVP, pytest and authorized project commands cover automated checks, and the CLI records manual reviews. Add specialized adapters as needed.
+Types describe the purpose of a check. In the MVP, pytest and authorized project commands cover automated checks, and the CLI records manual reviews. JUnit XML reports (Section 13.16) cover case-level results from most other frameworks. Add specialized adapters only where they give something JUnit XML cannot, such as discovery without execution or extra result data.
 
 ### 7.2. Common Runner Interface
 
@@ -908,7 +908,7 @@ Allow new formats without core changes. Current adapters ship with vt.
 
 **Acceptance and verification.** Compare a reference import with expected identifiers and criteria. Reject incompatible versions, malformed output and timeouts with no partial writes.
 
-**Outside this increment.** Automatic plugin discovery or installation. Runners and exporters follow after the importer contract stabilizes.
+**Outside this increment.** Automatic plugin discovery or installation. Runners and exporters follow after the importer contract stabilizes. The JUnit XML runner (Section 13.16) already covers most test frameworks without a plugin.
 
 ### 13.12. Evidence Portability
 
@@ -965,6 +965,20 @@ Keep MCP results small enough for agent context windows. On this repository, `ge
 **Acceptance and verification.** Page through a fixture with more requirements than one page and confirm every requirement appears exactly once. Reject a cursor from another revision. Confirm the summary counts match `vt status` and that full details stay available through `get_requirement_details`.
 
 **Outside this increment.** Changing the CLI output or removing the current full-status query without a migration note.
+
+### 13.16. JUnit XML Results
+
+Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, Node, gotestsum, Maven, Gradle, .NET, PHPUnit and pytest can all produce it, so one adapter gives case-level evidence across most languages.
+
+**Implemented behavior.** The `junit-xml` result format gives each run an empty report directory through the `{report_dir}` argument placeholder and the `VT_JUNIT_REPORT_DIR` variable, locally and in Docker. The selector is the report's `classname::name`. Exactly one matching case is required, and its `failure`, `error` and `skipped` elements must agree with the exit status. Missing, duplicated, flaky and inconsistent cases give `ERROR`. Reports are bounded and parsed without DTDs. See [JUnit XML reports](docs/configuration.md#junit-xml-reports).
+
+**Example.** `result_format = "junit-xml"` with `command = ["python", "-m", "pytest", "--junitxml={report_dir}/r.xml", "tests/test_cart.py::test_total"]`
+
+**Dependencies.** The approved-plan execution model and the Docker runner.
+
+**Acceptance and verification.** Normalize reports captured from pytest, Node, Vitest, Jest, gotestsum, Maven, Gradle, PHPUnit and .NET. Reject missing, duplicated, malformed, oversized and linked reports without passing credit. Verify an example before and after a regression through the CLI, and check that reports never land in the worktree.
+
+**Outside this increment.** Storing report content as evidence and test discovery without execution.
 
 ## 14. First Release Scope (MVP)
 
@@ -1136,7 +1150,7 @@ Move evidence between environments (13.12), build multi-revision history (13.6) 
 
 ### Phase 10 — External Tools and Agent Workflows
 
-Extend mutation and contract pilots (13.1, 13.3), test the external adapter interface (13.11), then bound MCP response sizes (13.15), add authorized MCP requests (13.9) and reviewed AI suggestions (13.4). Demonstrate that proposed mappings require approval and that verified results trace back to actual checks.
+Extend mutation and contract pilots (13.1, 13.3), build on the JUnit XML runner (13.16, delivered), test the external adapter interface (13.11), then bound MCP response sizes (13.15), add authorized MCP requests (13.9) and reviewed AI suggestions (13.4). Demonstrate that proposed mappings require approval and that verified results trace back to actual checks.
 
 ### Phase 11 — Test Reliability and Release Readiness
 

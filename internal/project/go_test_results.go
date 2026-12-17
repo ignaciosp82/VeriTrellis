@@ -10,10 +10,14 @@ import (
 type goTestOutput struct {
 	data      bytes.Buffer
 	truncated bool
+	limit     int
 }
 
 func (output *goTestOutput) Write(p []byte) (int, error) {
-	const limit = 4 << 20
+	limit := output.limit
+	if limit == 0 {
+		limit = 4 << 20
+	}
 	remaining := limit - output.data.Len()
 	if len(p) > remaining {
 		output.truncated = true

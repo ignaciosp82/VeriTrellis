@@ -1,0 +1,25 @@
+<testsuites>
+  <testsuite name="CartTests.dll" tests="6" skipped="1" failures="2" errors="0" time="0.008512200000000001" timestamp="2026-12-17T17:56:04" hostname="ci" id="0" package="CartTests.dll">
+    <properties />
+    <testcase classname="App.Tests.CartTests" name="Skip" time="0.0010000">
+      <skipped />
+      <system-out>later
+</system-out>
+    </testcase>
+    <testcase classname="App.Tests.CartTests" name="Rate(r: 20)" time="0.0024037" />
+    <testcase classname="App.Tests.CartTests" name="Rate(r: 10)" time="0.0004408" />
+    <testcase classname="App.Tests.CartTests" name="Fail" time="0.0042105">
+      <failure type="failure" message="Assert.Equal() Failure&#xA;Expected: 1&#xA;Actual:   2">at App.Tests.CartTests.Fail() in /src/UnitTest1.cs:line 5
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="App.Tests.CartTests" name="Total" time="0.0001871" />
+    <testcase classname="App.Tests.CartTests" name="Boom" time="0.0002701">
+      <failure type="failure" message="System.InvalidOperationException : x">at App.Tests.CartTests.Boom() in /src/UnitTest1.cs:line 6
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <system-out />
+    <system-err />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,9 @@
+requirements:
+  - id: CART-001
+    criteria:
+      - id: CART-001-01
+        files: [cart.mjs]
+        tests: ["test::adds item prices"]
+      - id: CART-001-02
+        files: [cart.mjs]
+        tests: ["test::applies a percentage coupon"]

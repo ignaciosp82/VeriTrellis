@@ -162,6 +162,15 @@ a multi-case selection or a fixture error produces `ERROR`. Ambiguous
 selections stop after collection. The bridge
 uses the local approval policy and removes its temporary result file.
 
+## JUnit XML runner
+
+Use `result_format = "junit-xml"` for tools that write JUnit XML. vt gives each
+run a new empty report directory through the `{report_dir}` argument
+placeholder and the `VT_JUNIT_REPORT_DIR` variable, then normalizes the single
+case whose `classname::name` equals the selector together with the exit status.
+See [JUnit XML reports](configuration.md#junit-xml-reports) for outcomes,
+limits and per-tool recipes.
+
 ## Docker runner
 
 Set `execution_mode = "docker"` and `allow_network = false` under
@@ -175,8 +184,10 @@ local Docker socket (Docker Desktop or Docker Engine named pipe on Windows,
 The approved command runs in `/work`, a temporary copy of the exact Git
 archive. Files excluded by Git's `export-ignore` are absent from this copy.
 The host workspace and repository metadata are outside the container.
-Image pulls are disabled during verification. The existing generic, Go and
-pytest result formats can run inside the container.
+Image pulls are disabled during verification. The existing generic, Go,
+pytest and JUnit XML result formats can run inside the container. A JUnit XML
+command writes to `/tmp/vt-junit`, and vt receives that directory as an archive
+on standard output while the command's own output goes to standard error.
 
 ## Revision comparison
 

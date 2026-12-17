@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="4" failures="1" errors="0" time="0.253">
+  <testsuite name="suite" errors="0" failures="1" skipped="1" timestamp="2026-12-17T17:28:47" time="0.149" tests="4">
+    <testcase classname="suite ok" name="suite ok" time="0.002">
+    </testcase>
+    <testcase classname="suite fail" name="suite fail" time="0.002">
+      <failure>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 2
+Received: 1</failure>
+    </testcase>
+    <testcase classname="suite skip" name="suite skip" time="0">
+      <skipped/>
+    </testcase>
+    <testcase classname=" top" name=" top" time="0.001">
+    </testcase>
+  </testsuite>
+</testsuites>

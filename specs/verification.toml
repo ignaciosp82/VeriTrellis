@@ -146,6 +146,48 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestPytestRunner$", "./i
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.junit-outcomes]
+selector = "veritrellis/internal/project::TestJUnitOutcomes"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitOutcomes$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.junit-rejects-ambiguous-and-unsafe-reports]
+selector = "veritrellis/internal/project::TestJUnitRejectsAmbiguousAndUnsafeReports"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitRejectsAmbiguousAndUnsafeReports$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.junit-report-directory]
+selector = "veritrellis/internal/project::TestJUnitReportDirectory"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitReportDirectory$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.junit-report-archive]
+selector = "veritrellis/internal/project::TestJUnitReportArchive"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitReportArchive$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.junit-example]
+selector = "veritrellis/cmd/vt::TestJUnitExample"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitExample$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.junit-runner]
+selector = "veritrellis/internal/project::TestJUnitRunner"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitRunner$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.junit-docker-bootstrap]
+selector = "veritrellis/internal/project::TestJUnitDockerBootstrap"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitDockerBootstrap$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.docker-unavailable]
 selector = "veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerifyBlocksUnavailableDocker$", "./cmd/vt"]

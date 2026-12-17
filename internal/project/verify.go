@@ -140,6 +140,10 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 		if err := validatePytestProfile(profile); err != nil {
 			return resolvedProfile{}, err
 		}
+	case "junit-xml":
+		if err := validateJUnitProfile(profile); err != nil {
+			return resolvedProfile{}, err
+		}
 	default:
 		return resolvedProfile{}, fmt.Errorf("unsupported result format %q", profile.ResultFormat)
 	}
@@ -151,6 +155,10 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 		docker, err := resolveDocker(ctx, profile.Image)
 		if err != nil {
 			return resolvedProfile{}, err
+		}
+		if profile.ResultFormat == "junit-xml" {
+			docker.Bootstrap = junitDockerBootstrap
+			docker.Flags = append(docker.Flags, "--env="+junitReportVariable+"="+junitDockerReportDir)
 		}
 		resolved.docker = docker
 	} else {
@@ -346,8 +354,22 @@ func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval st
 func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 	runCtx, cancel := context.WithTimeout(ctx, time.Duration(plan.TimeoutSeconds)*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(runCtx, plan.Command[0], plan.Command[1:]...)
+	command := plan.Command
+	var junitReports string
+	if plan.ResultFormat == "junit-xml" {
+		dir, err := os.MkdirTemp("", "vt-junit-*")
+		if err != nil {
+			return VerificationResult{Outcome: "ERROR"}
+		}
+		junitReports = dir
+		defer os.RemoveAll(junitReports)
+		command = junitCommand(command, junitReports)
+	}
+	cmd := exec.CommandContext(runCtx, command[0], command[1:]...)
 	cmd.Dir, cmd.Env = plan.Root, plan.environment
+	if junitReports != "" {
+		cmd.Env = append(slices.Clone(cmd.Env), junitReportVariable+"="+junitReports)
+	}
 	var pytestReport string
 	if plan.ResultFormat == "pytest" {
 		file, err := os.CreateTemp("", "vt-pytest-*.json")
@@ -387,6 +409,14 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 	}
 	if pytestReport != "" && result.ExitCode != nil {
 		result.Outcome = pytestOutcome(pytestReport, plan.Selector, *result.ExitCode)
+	}
+	if junitReports != "" && result.ExitCode != nil {
+		reports, err := readJUnitDirectory(junitReports)
+		if err != nil {
+			result.Outcome = "ERROR"
+		} else {
+			result.Outcome = junitOutcome(reports, plan.Selector, *result.ExitCode)
+		}
 	}
 	return result
 }
