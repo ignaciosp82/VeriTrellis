@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,9 +57,9 @@ func TestJUnitExample(t *testing.T) {
 			t.Fatalf("vt %v: %v\n%s", args, err, output)
 		}
 	}
-	for criterion, profile := range map[string]string{"CART-001-01": "cart-total", "CART-001-02": "cart-coupon"} {
-		if output := verify(criterion, profile); !strings.Contains(output, "Result: PASSED") {
-			t.Fatalf("%s: %s", criterion, output)
+	for _, check := range [][2]string{{"CART-001-01", "cart-total"}, {"CART-001-02", "cart-coupon"}} {
+		if output := verify(check[0], check[1]); !strings.Contains(output, "Result: PASSED") {
+			t.Fatalf("%s: %s\n%s", check[0], output, nodeReport(t, root))
 		}
 	}
 	cart := filepath.Join(root, "cart.mjs")
@@ -75,9 +76,21 @@ func TestJUnitExample(t *testing.T) {
 	}
 	git("commit", "-qam", "Break coupons")
 	if output := verify("CART-001-02", "cart-coupon"); !strings.Contains(output, "Result: FAILED") {
-		t.Fatalf("expected a failed coupon check: %s", output)
+		t.Fatalf("expected a failed coupon check: %s\n%s", output, nodeReport(t, root))
 	}
 	if output := verify("CART-001-01", "cart-total"); !strings.Contains(output, "Result: PASSED") {
-		t.Fatalf("expected the unaffected check to pass: %s", output)
+		t.Fatalf("expected the unaffected check to pass: %s\n%s", output, nodeReport(t, root))
 	}
+}
+
+// nodeReport reruns the example's tests outside vt to explain a failure.
+func nodeReport(t *testing.T, root string) string {
+	t.Helper()
+	version, _ := exec.Command("node", "--version").CombinedOutput()
+	report := filepath.Join(t.TempDir(), "node.xml")
+	cmd := exec.Command("node", "--test", "--test-reporter=junit", "--test-reporter-destination="+report, "cart.test.mjs")
+	cmd.Dir = root
+	output, err := cmd.CombinedOutput()
+	data, _ := os.ReadFile(report)
+	return fmt.Sprintf("node %s exit: %v\noutput: %s\nreport:\n%s", strings.TrimSpace(string(version)), err, output, data)
 }
