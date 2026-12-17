@@ -34,6 +34,8 @@ meets its specification?
 - **Catch regressions** by comparing Git revisions and running only the checks
   a change affects.
 - **Gate your CI** with quality policies and publish the result as badges.
+- **Share evidence** between CI jobs and machines as signed bundles that are
+  checked against the project's trusted keys before import.
 - **Work with coding agents** through a project skill for Claude Code, Codex
   and OpenCode, and a read-only MCP server.
 
@@ -172,6 +174,16 @@ one time-limited exception with an owner and a reason.
 
 See [quality gates](docs/quality-gates.md).
 
+### Share evidence between jobs
+
+`vt evidence export --output run.zip` writes the evidence of a commit as a
+bundle signed with a key from `vt evidence keygen`. Another job or machine runs
+`vt evidence import run.zip`, which accepts only the same `project.id` and
+signers listed under `evidence.trust.keys`, and adds nothing on reimport.
+Imported results count as current only when their execution context matches,
+strictly by default or across platforms with `match = "portable"`. See
+[evidence portability](docs/configuration.md#evidence-portability).
+
 ## Reports
 
 `vt report` exports Markdown, JSON or a standalone HTML dashboard. The
@@ -248,6 +260,9 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt status`](docs/cli/status.md) | Summarize verification coverage for the current revision. |
 | [`vt verify`](docs/cli/verify.md) | Preview and approve automated checks. |
 | [`vt evidence add-manual`](docs/cli/evidence.md) | Record a human review for a manual criterion. |
+| [`vt evidence export`](docs/cli/evidence-export.md) | Write a signed bundle with the evidence of one commit. |
+| [`vt evidence import`](docs/cli/evidence-import.md) | Validate and record a trusted evidence bundle. |
+| [`vt evidence keygen`](docs/cli/evidence-keygen.md) | Create a key pair for signing evidence bundles. |
 | [`vt history`](docs/cli/history.md) | Read chronological attempts and reviews, including retries. |
 | [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
@@ -266,6 +281,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [pytest](examples/pytest/) | Parametrized pytest node IDs as selectors |
 | [junit-xml](examples/junit-xml/) | Node tests verified case by case from JUnit XML, then a regression |
 | [badges](examples/badges/) | Publishing badges from GitLab CI |
+| [evidence-portability](examples/evidence-portability/) | Verify in one CI job and gate another with a signed evidence bundle |
 | [spec-kit](examples/spec-kit/), [spec-kitty](examples/spec-kitty/), [kiro](examples/kiro/), [bmad](examples/bmad/), [zeespec](examples/zeespec/), [spectorque](examples/spectorque/), [YAML](examples/requirements.vt.yaml) | Minimal inputs for each importer |
 
 ## Principles

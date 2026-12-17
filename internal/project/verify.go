@@ -341,12 +341,15 @@ func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval st
 			return err
 		}
 		kind, origin := current.evidenceSource()
+		portable, strict := current.contextHashes(cfg.Profiles[plan.Profile])
 		return conn.QueryRowContext(ctx, `
 			INSERT INTO verification_evidence
-			  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin,
+			   evidence_uid, context_portable, context_strict)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?)
 			RETURNING id`, plan.criterionID, plan.Revision, plan.Selector, plan.Profile, plan.Approval,
-			plan.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin).Scan(&result.ID)
+			plan.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin,
+			portable, strict).Scan(&result.ID)
 	})
 	return result, err
 }

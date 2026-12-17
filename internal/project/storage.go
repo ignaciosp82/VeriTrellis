@@ -103,7 +103,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 6
+const schemaVersion = 7
 
 func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
 	var version, owner int
@@ -240,6 +240,25 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
             PRIMARY KEY (revision, requirement_id, criterion_id)
         );
         PRAGMA user_version = 6`)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 7 {
+		// Stable identifiers let bundles be reimported without duplicates. Context hashes
+		// let imported evidence be compared with a workspace that has other paths.
+		_, err := conn.ExecContext(ctx, `
+        ALTER TABLE verification_evidence ADD COLUMN evidence_uid TEXT;
+        ALTER TABLE verification_evidence ADD COLUMN context_portable TEXT NOT NULL DEFAULT '';
+        ALTER TABLE verification_evidence ADD COLUMN context_strict TEXT NOT NULL DEFAULT '';
+        ALTER TABLE verification_evidence ADD COLUMN imported_from TEXT NOT NULL DEFAULT '';
+        ALTER TABLE manual_evidence ADD COLUMN evidence_uid TEXT;
+        ALTER TABLE manual_evidence ADD COLUMN imported_from TEXT NOT NULL DEFAULT '';
+        UPDATE verification_evidence SET evidence_uid = lower(hex(randomblob(16))) WHERE evidence_uid IS NULL;
+        UPDATE manual_evidence SET evidence_uid = lower(hex(randomblob(16))) WHERE evidence_uid IS NULL;
+        CREATE UNIQUE INDEX verification_evidence_uid ON verification_evidence(evidence_uid);
+        CREATE UNIQUE INDEX manual_evidence_uid ON manual_evidence(evidence_uid);
+        PRAGMA user_version = 7`)
 		return err
 	}
 	return nil

@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -82,6 +82,12 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return showDiff(ctx, root, args[1:], out)
 	case len(args) > 1 && args[0] == "evidence" && args[1] == "add-manual":
 		return addManualEvidence(ctx, root, args[2:], out)
+	case len(args) > 1 && args[0] == "evidence" && args[1] == "export":
+		return exportEvidence(ctx, root, args[2:], out)
+	case len(args) > 1 && args[0] == "evidence" && args[1] == "import":
+		return importEvidence(ctx, root, args[2:], out)
+	case len(args) > 1 && args[0] == "evidence" && args[1] == "keygen":
+		return generateSigningKey(root, args[2:], out)
 	case args[0] == "status":
 		return showStatus(ctx, root, args[1:], out)
 	case args[0] == "verify":

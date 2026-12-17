@@ -47,6 +47,9 @@ func showHistory(ctx context.Context, root string, args []string, out io.Writer)
 		if entry.PreviousResult != "" {
 			fmt.Fprintf(&text, " (previous: %s)", entry.PreviousResult)
 		}
+		if entry.ImportedFrom != "" {
+			fmt.Fprintf(&text, "  imported from %s", entry.ImportedFrom)
+		}
 		fmt.Fprintln(&text)
 	}
 	_, err = io.WriteString(out, text.String())

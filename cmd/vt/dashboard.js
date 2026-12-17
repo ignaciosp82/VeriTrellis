@@ -225,7 +225,8 @@
     const id = e ? "#" + e.id : c ? c.id : localID;
     const title = e ? e.selector || e.author : c ? c.title : a.title;
     const sub = e
-      ? c.id + " · " + labels[e.evidence_type] + " · " + labels[e.origin] + " · " + labels[e.freshness] + " · " + c.title
+      ? c.id + " · " + labels[e.evidence_type] + " · " + labels[e.origin] + " · " + labels[e.freshness] +
+        (e.imported_from ? " · Importada de " + e.imported_from : "") + " · " + c.title
       : c
         ? localID + " · " + a.title
         : a.source;

@@ -20,6 +20,7 @@ type configuration struct {
 	Project struct {
 		Name string `toml:"name"`
 		Root string `toml:"root"`
+		ID   string `toml:"id,omitempty"`
 	} `toml:"project"`
 	Storage struct {
 		Database string `toml:"database"`
@@ -37,6 +38,9 @@ type configuration struct {
 	Git      struct {
 		BaseRevision string `toml:"base_revision,omitempty"`
 	} `toml:"git,omitempty"`
+	Evidence struct {
+		Trust evidenceTrust `toml:"trust,omitempty"`
+	} `toml:"evidence,omitempty"`
 }
 
 type Initialization struct {
@@ -67,6 +71,9 @@ func Initialize(ctx context.Context, root string) (Initialization, error) {
 		return Initialization{}, fmt.Errorf("initialize database: %w", err)
 	}
 	if !exists {
+		if cfg.Project.ID, err = newProjectID(); err != nil {
+			return Initialization{}, err
+		}
 		data, err := toml.Marshal(cfg)
 		if err != nil {
 			return Initialization{}, err
@@ -77,6 +84,8 @@ func Initialize(ctx context.Context, root string) (Initialization, error) {
 				return Initialization{}, fmt.Errorf("create %s: %w", ConfigFile, err)
 			}
 			current, _, readErr := loadConfiguration(configPath, result.Name)
+			// Concurrent initializers generate different identifiers; either one is valid.
+			current.Project.ID = cfg.Project.ID
 			if readErr != nil || !reflect.DeepEqual(current, cfg) {
 				return Initialization{}, fmt.Errorf("%s changed during initialization", ConfigFile)
 			}
@@ -106,6 +115,9 @@ func loadConfiguration(path, defaultName string) (configuration, bool, error) {
 	}
 	if err == nil && (cfg.Project.Name == "" || cfg.Project.Root != ".") {
 		err = errors.New("project name must be nonempty and project root must be '.'")
+	}
+	if err == nil {
+		err = cfg.validateEvidence()
 	}
 	return cfg, true, err
 }

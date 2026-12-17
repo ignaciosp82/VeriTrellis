@@ -57,7 +57,11 @@ func showStatus(ctx context.Context, root string, args []string, out io.Writer) 
 			for _, check := range criterion.Checks {
 				fmt.Fprintf(&report, "    %s %s", check.State, check.Selector)
 				for _, evidence := range check.Evidence {
-					fmt.Fprintf(&report, " [%s: evidence %d, %s]", evidence.Profile, evidence.ID, evidence.Result)
+					imported := ""
+					if evidence.ImportedFrom != "" {
+						imported = ", imported from " + evidence.ImportedFrom
+					}
+					fmt.Fprintf(&report, " [%s: evidence %d, %s%s]", evidence.Profile, evidence.ID, evidence.Result, imported)
 				}
 				fmt.Fprintln(&report)
 			}

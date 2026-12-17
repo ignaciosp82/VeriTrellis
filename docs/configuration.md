@@ -38,12 +38,14 @@ result_format = "exit-code"
 | Key | Behavior |
 | --- | --- |
 | `project.name`, `project.root` | Defaults to the directory name and `.`. Keep the root at `.`. |
+| `project.id` | Stable project identity written by `vt init`. Required to export or import [evidence bundles](#evidence-portability). Keep it when copying or forking the configuration only if the evidence should be shared. |
 | `storage.database` | Project-relative SQLite path, default `.veritrellis/state.db`. Changing it selects another history. |
 | `paths.specifications` | Project-relative source paths or supported patterns. OpenSpec discovery uses `openspec/specs/`. |
 | `paths.importer` | Defaults to `auto`. See [supported formats and conventions](architecture.md#select-an-importer). |
 | `paths.mappings` | List of [YAML mapping files](test-mappings.md). |
 | `git.base_revision` | Default comparison ancestor. The first parent is used when unset. Regression gates require an explicit base. |
 | `security.execution_mode`, `security.allow_network` | Explicitly choose trusted local execution with true or Docker with false. |
+| `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 
 ## Profiles
 
@@ -105,3 +107,43 @@ In Docker, `{report_dir}` and `VT_JUNIT_REPORT_DIR` point to `/tmp/vt-junit` ins
 ## Docker isolation
 
 Set `execution_mode = "docker"` and `allow_network = false`. Add `image` to each profile using the complete local image ID from `docker image inspect --format '{{.Id}}' <name>`. Prepare a Linux image with the runner, dependencies, tar and /bin/sh. The runner receives a Git archive in /work. See [Docker prerequisites](architecture.md#docker-runner) and the [execution model](security.md).
+
+## Evidence portability
+
+[vt evidence export](cli/evidence-export.md) and [vt evidence import](cli/evidence-import.md) move signed evidence between CI jobs and machines of the same project. Trust is part of the committed configuration, so adding a signer goes through review like any other change.
+
+```toml
+[project]
+name = "discount"
+root = "."
+id = "6f1c2a4e-8b3d-4c7a-9e21-5d0f3b8a7c64"
+
+[evidence.trust]
+match = "strict"
+
+[evidence.trust.keys]
+ci = "ed25519:9Lr0kPzQ4m8sV1n2c3x4b5v6n7m8q9w0e1r2t3y4u5i="
+```
+
+| Key | Behavior |
+| --- | --- |
+| `project.id` | Bundles from another identity are rejected. Add one to existing projects with any unique value, such as a UUID. |
+| `evidence.trust.keys` | Named Ed25519 public keys from [vt evidence keygen](cli/evidence-keygen.md). Bundles signed by any other key, or unsigned, are rejected. The name is recorded on each imported record. |
+| `evidence.trust.match` | `strict` (default) counts imported automated evidence as current only for the same commit, criterion, mapping, declared profile, platform and executable hash or Docker image. `portable` drops the platform and executable, so evidence from CI on Linux can count on a Windows or macOS workstation. |
+
+Context never includes absolute paths, environment variables or database row IDs, so a fresh clone can match. Evidence that does not match stays in [vt history](cli/history.md) as historical. Local evidence is unaffected by `match` and still needs the full approved plan.
+
+A CI job can verify and export, and a later job can import and evaluate:
+
+```sh
+# Job 1: verify and export. VT_EVIDENCE_SIGNING_KEY comes from a CI secret.
+vt verify --all --dry-run --format json > plan.json
+vt verify --all --approve "$(jq -r .approval plan.json)"
+vt evidence export --output evidence.zip
+
+# Job 2: same commit, fresh checkout.
+vt init
+vt requirements import --apply
+vt evidence import evidence.zip
+vt gate --policy release.toml
+```

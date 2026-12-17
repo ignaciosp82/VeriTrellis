@@ -17,3 +17,10 @@ fingerprints, normalized outcome, exit code if present, duration and timestamp.
 Version 4 adds manual evidence, also keyed to the criterion row. A review
 stores its revision, criterion and manual mapping fingerprint, author,
 description, outcome and timestamp.
+Version 5 classifies automated evidence by type and origin. Version 6 marks
+retired requirements and criteria and records which items each import
+contained. Version 7 gives every automated and manual record a stable
+`evidence_uid`, stores portable and strict execution-context fingerprints for
+automated evidence, and records `imported_from` (trusted signer and bundle
+digest) for evidence received through `vt evidence import`. Upgrading assigns
+identifiers to existing records.

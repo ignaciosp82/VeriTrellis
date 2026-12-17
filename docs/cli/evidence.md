@@ -44,4 +44,4 @@ If the criterion is automated, inspect its mapping. Record reviews only for crit
 
 ## Related commands
 
-[vt history](history.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)
+[vt history](history.md) · [vt evidence export](evidence-export.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)

@@ -1,0 +1,372 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	"veritrellis/internal/project"
+)
+
+const portabilityProjectID = "6f1c2a4e-8b3d-4c7a-9e21-5d0f3b8a7c64"
+
+func TestEvidencePortability(t *testing.T) {
+	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
+		t.Skip("modified copies of a signed test binary do not run on Apple silicon")
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two runner copies with different bytes stand for different machines.
+	runner := "vtrunner"
+	if runtime.GOOS == "windows" {
+		runner += ".exe"
+	}
+	binaries := map[string]string{}
+	for _, machine := range []string{"ci", "laptop"} {
+		dir := t.TempDir()
+		data, err := os.ReadFile(executable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if machine == "laptop" {
+			data = append(data, []byte("laptop build")...)
+		}
+		if err := os.WriteFile(filepath.Join(dir, runner), data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		binaries[machine] = dir
+	}
+	originalPath := os.Getenv("PATH")
+	useMachine := func(machine string) {
+		t.Setenv("PATH", binaries[machine]+string(os.PathListSeparator)+originalPath)
+	}
+
+	keys := t.TempDir()
+	vtIn := func(root string, args ...string) (string, error) {
+		t.Helper()
+		var output bytes.Buffer
+		err := run(context.Background(), args, func() (string, error) { return root, nil }, &output)
+		return output.String(), err
+	}
+	okIn := func(root string, args ...string) string {
+		t.Helper()
+		output, err := vtIn(root, args...)
+		if err != nil {
+			t.Fatalf("vt %v: %v\n%s", args, err, output)
+		}
+		return output
+	}
+	keygen := func(name string) (private, public string) {
+		t.Helper()
+		output := okIn(keys, "evidence", "keygen", "--output", name)
+		_, public, _ = strings.Cut(output, "signer = ")
+		data, err := os.ReadFile(filepath.Join(keys, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(data)), strings.Trim(strings.TrimSpace(public), `"`)
+	}
+	private, public := keygen("ci.key")
+	untrusted, _ := keygen("other.key")
+	if _, err := vtIn(keys, "evidence", "keygen", "--output", "ci.key"); err == nil {
+		t.Fatal("keygen overwrote an existing key")
+	}
+
+	git := func(root string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+		return strings.TrimSpace(string(output))
+	}
+	write := func(root, name, content string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	criterionState := func(root, id string) string {
+		t.Helper()
+		var status project.Status
+		if err := json.Unmarshal([]byte(okIn(root, "status", "--format", "json")), &status); err != nil {
+			t.Fatal(err)
+		}
+		for _, criterion := range status.Requirements[0].Criteria {
+			if criterion.ID == id {
+				return criterion.State
+			}
+		}
+		t.Fatalf("missing criterion %s", id)
+		return ""
+	}
+
+	// workspace creates the exporting repository, records evidence on the CI machine and
+	// returns the repository, its commit and a signed bundle.
+	workspace := func(match, projectID string) (string, string, string) {
+		t.Helper()
+		root := t.TempDir()
+		write(root, "openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n#### Scenario: SC-001 Check\n\n#### Scenario: SC-002 Review\n")
+		write(root, "mapping.yaml", "requirements:\n  - id: REQ-001\n    criteria:\n      - id: SC-001\n        tests: [smoke]\n      - id: SC-002\n        manual: true\n")
+		id := ""
+		if projectID != "" {
+			id = fmt.Sprintf("id = %q\n", projectID)
+		}
+		write(root, "veritrellis.toml", fmt.Sprintf(`[project]
+name = "portable"
+root = "."
+%s
+[paths]
+mappings = ["mapping.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[evidence.trust]
+match = %q
+
+[evidence.trust.keys]
+ci = %q
+
+[profiles.smoke]
+selector = "smoke"
+command = [%q, "-test.run=^TestVerificationSubprocess$", "--", "pass"]
+timeout_seconds = 10
+`, id, match, public, strings.TrimSuffix(runner, ".exe")))
+		git(root, "init", "--quiet")
+		git(root, "config", "core.autocrlf", "false")
+		git(root, "add", ".")
+		git(root, "-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "Fixture")
+		okIn(root, "init")
+		okIn(root, "requirements", "import", "--apply")
+		useMachine("ci")
+		base := []string{"verify", "--requirement", "REQ-001", "--criterion", "SC-001", "--profile", "smoke"}
+		plan := okIn(root, append(slices.Clone(base), "--dry-run")...)
+		_, approval, _ := strings.Cut(plan, "Approval: ")
+		okIn(root, append(base, "--approve", strings.TrimSpace(approval))...)
+		okIn(root, "evidence", "add-manual", "--requirement", "REQ-001", "--criterion", "SC-002",
+			"--author", "Reviewer", "--result", "passed", "--description", "Checked by hand")
+		if criterionState(root, "SC-001") != "VERIFIED" {
+			t.Fatal("local evidence is not current")
+		}
+		bundle := filepath.Join(t.TempDir(), "run.zip")
+		if projectID != "" {
+			t.Setenv(project.DefaultSigningKey, private)
+			output := okIn(root, "evidence", "export", "--revision", "HEAD", "--output", bundle)
+			if !strings.Contains(output, "Automated evidence: 1") || !strings.Contains(output, "Manual reviews: 1") {
+				t.Fatalf("unexpected export:\n%s", output)
+			}
+			if _, err := vtIn(root, "evidence", "export", "--output", bundle); err == nil || !strings.Contains(err.Error(), "already exists") {
+				t.Fatalf("export overwrote a bundle: %v", err)
+			}
+		}
+		return root, git(root, "rev-parse", "HEAD"), bundle
+	}
+	clone := func(origin string) string {
+		t.Helper()
+		root := filepath.Join(t.TempDir(), "clone")
+		git(filepath.Dir(root), "-c", "core.autocrlf=false", "clone", "--quiet", origin, root)
+		okIn(root, "init")
+		okIn(root, "requirements", "import", "--apply")
+		return root
+	}
+
+	t.Run("strict", func(t *testing.T) {
+		origin, revision, bundle := workspace("strict", portabilityProjectID)
+		target := clone(origin)
+		preview := okIn(target, "evidence", "import", "--dry-run", bundle)
+		if !strings.Contains(preview, "Would import automated evidence: 1") || !strings.Contains(preview, "Commit: "+revision) {
+			t.Fatalf("unexpected preview:\n%s", preview)
+		}
+		if strings.Contains(okIn(target, "history", "REQ-001"), "imported from") {
+			t.Fatal("dry run recorded evidence")
+		}
+		output := okIn(target, "evidence", "import", bundle)
+		if !strings.Contains(output, "Imported automated evidence: 1") || !strings.Contains(output, "Imported manual reviews: 1") || !strings.Contains(output, "Signer: ci") {
+			t.Fatalf("unexpected import:\n%s", output)
+		}
+		again := okIn(target, "evidence", "import", bundle)
+		if !strings.Contains(again, "Imported automated evidence: 0") || !strings.Contains(again, "Already present: 2") {
+			t.Fatalf("reimport duplicated evidence:\n%s", again)
+		}
+		history := okIn(target, "history", "REQ-001")
+		if strings.Count(history, "imported from ci@") != 2 {
+			t.Fatalf("history does not mark imported evidence:\n%s", history)
+		}
+		// Another executable keeps strict evidence historical; the same one makes it current.
+		useMachine("laptop")
+		if state := criterionState(target, "SC-001"); state != "PENDING" {
+			t.Fatalf("strict evidence from another executable is %s", state)
+		}
+		if state := criterionState(target, "SC-002"); state != "VERIFIED" {
+			t.Fatalf("imported manual review is %s", state)
+		}
+		useMachine("ci")
+		if state := criterionState(target, "SC-001"); state != "VERIFIED" {
+			t.Fatalf("strict evidence from the same executable is %s", state)
+		}
+		if !strings.Contains(okIn(target, "status"), "imported from ci@") {
+			t.Fatal("status does not mark imported evidence")
+		}
+		// Bundles round-trip back into the exporting workspace without duplicates.
+		if back := okIn(origin, "evidence", "import", bundle); !strings.Contains(back, "Already present: 2") {
+			t.Fatalf("round trip duplicated evidence:\n%s", back)
+		}
+
+		rejected := func(path, reason string) {
+			t.Helper()
+			if _, err := vtIn(target, "evidence", "import", path); err == nil || !strings.Contains(err.Error(), reason) {
+				t.Fatalf("expected %q, got %v", reason, err)
+			}
+		}
+		files := readZip(t, bundle)
+		altered := slices.Clone(files)
+		for i := range altered {
+			if altered[i].name == "evidence.json" {
+				altered[i].data = bytes.Replace(altered[i].data, []byte(`"PASSED"`), []byte(`"FAILED"`), 1)
+			}
+		}
+		rejected(writeZip(t, altered), "does not match the signed digest")
+		rejected(writeZip(t, append(slices.Clone(files), zipEntry{"../escape.txt", []byte("x")})), "unexpected bundle entry")
+		rejected(writeZip(t, resign(t, files, private, func(m map[string]any) {
+			m["project"].(map[string]any)["id"] = "another-project"
+		})), "belongs to project")
+		rejected(writeZip(t, resign(t, files, private, func(m map[string]any) {
+			m["revision"] = strings.Repeat("a", 40)
+		})), "not present in this repository")
+		rejected(writeZip(t, resign(t, files, untrusted, func(map[string]any) {})), "is not listed under evidence.trust.keys")
+	})
+
+	t.Run("portable", func(t *testing.T) {
+		origin, _, bundle := workspace("portable", portabilityProjectID)
+		target := clone(origin)
+		useMachine("laptop")
+		okIn(target, "evidence", "import", bundle)
+		if state := criterionState(target, "SC-001"); state != "VERIFIED" {
+			t.Fatalf("portable evidence from another executable is %s", state)
+		}
+	})
+
+	t.Run("identity", func(t *testing.T) {
+		origin, _, _ := workspace("strict", "")
+		t.Setenv(project.DefaultSigningKey, private)
+		_, err := vtIn(origin, "evidence", "export", "--output", filepath.Join(t.TempDir(), "run.zip"))
+		if err == nil || !strings.Contains(err.Error(), "add id =") {
+			t.Fatalf("export without project.id: %v", err)
+		}
+	})
+}
+
+type zipEntry struct {
+	name string
+	data []byte
+}
+
+func readZip(t *testing.T, path string) []zipEntry {
+	t.Helper()
+	reader, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	var entries []zipEntry
+	for _, file := range reader.File {
+		handle, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(handle)
+		handle.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, zipEntry{file.Name, data})
+	}
+	return entries
+}
+
+func writeZip(t *testing.T, entries []zipEntry) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "bundle.zip")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := zip.NewWriter(file)
+	for _, entry := range entries {
+		w, err := writer.Create(entry.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(entry.data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// resign edits the manifest and signs it again, so that only the checked field differs.
+func resign(t *testing.T, entries []zipEntry, private string, edit func(map[string]any)) []zipEntry {
+	t.Helper()
+	seed, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(private, "vt-ed25519-key:"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := ed25519.NewKeyFromSeed(seed)
+	result := slices.Clone(entries)
+	var manifest []byte
+	for i := range result {
+		if result[i].name == "manifest.json" {
+			var value map[string]any
+			if err := json.Unmarshal(result[i].data, &value); err != nil {
+				t.Fatal(err)
+			}
+			edit(value)
+			if manifest, err = json.Marshal(value); err != nil {
+				t.Fatal(err)
+			}
+			result[i].data = manifest
+		}
+	}
+	for i := range result {
+		if result[i].name == "manifest.sig" {
+			signature, err := json.Marshal(map[string]string{
+				"algorithm":  "ed25519",
+				"public_key": "ed25519:" + base64.StdEncoding.EncodeToString(key.Public().(ed25519.PublicKey)),
+				"signature":  base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifest)),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result[i].data = signature
+		}
+	}
+	return result
+}

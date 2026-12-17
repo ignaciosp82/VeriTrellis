@@ -51,9 +51,10 @@ type CheckStatus struct {
 }
 
 type CurrentEvidence struct {
-	ID      int64  `json:"id"`
-	Profile string `json:"profile"`
-	Result  string `json:"result"`
+	ID           int64  `json:"id"`
+	Profile      string `json:"profile"`
+	Result       string `json:"result"`
+	ImportedFrom string `json:"imported_from,omitempty"`
 }
 
 // ProjectStatus evaluates persisted evidence without executing verification profiles.
@@ -116,11 +117,15 @@ func evaluateProjectStatus(ctx context.Context, root string, cfg configuration, 
 				profile, _ = resolveProfile(ctx, cfg, evidence.profile)
 				profiles[evidence.profile] = profile
 			}
+			if len(profile.command) == 0 && evidence.ImportedFrom != "" && cfg.matchMode() == matchPortable {
+				// Portable evidence does not depend on the local executable.
+				profile, _ = declaredProfile(cfg, evidence.profile)
+			}
 			if len(profile.command) == 0 || profile.Selector != evidence.Selector {
 				return false
 			}
 			plan, err := buildVerificationPlan(root, status.Revision, cfg.Storage.Database, item, criterion, evidence.profile, profile, env)
-			return err == nil && plan.Approval == evidence.planHash
+			return err == nil && evidence.matchesPlan(plan, cfg.Profiles[evidence.profile], cfg.matchMode())
 		}
 		currentManual := func(criterion CriterionDetails, evidence ManualEvidence) bool {
 			return status.Revision != "" && evidence.Revision == status.Revision &&
@@ -197,7 +202,7 @@ func evaluateCriterion(criterion CriterionDetails, current func(CriterionDetails
 				!current(criterion, evidence) {
 				continue
 			}
-			check.Evidence = append(check.Evidence, CurrentEvidence{evidence.ID, evidence.profile, evidence.Result})
+			check.Evidence = append(check.Evidence, CurrentEvidence{evidence.ID, evidence.profile, evidence.Result, evidence.ImportedFrom})
 			if evidence.Result == "FAILED" {
 				check.State = stateFailed
 			}
