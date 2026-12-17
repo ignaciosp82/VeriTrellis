@@ -64,6 +64,43 @@ jobs:
             ${{ runner.temp }}/quality-gates/**
             ${{ runner.temp }}/badges/**
 
+  publish-badges:
+    # Publishes the verified main snapshot to GitHub Pages. Runs only after
+    # self-verification succeeds on a push to main, so a failed or skipped run
+    # leaves the previous badges and report online. Nothing is committed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, self-verification]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}report.html
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vt-self-verification
+          path: evidence
+      - name: Assemble the site
+        run: |
+          for name in verification requirements criteria direct-tests regressions gate; do
+            python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "evidence/badges/$name.json"
+            test -s "evidence/badges/$name.svg"
+          done
+          mkdir site
+          cp evidence/self-verification.html site/report.html
+          cp -r evidence/badges site/badges
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
   docker-isolation:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -8,16 +8,16 @@
 ![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ignaciosp82-veritrellis-k8f3pg?v=78e019d6c926920c6ea8eb3d5b9455a0)](https://m8ven.ai/mcp/ignaciosp82-veritrellis-k8f3pg?s=readme)
-[![Verification status](https://img.shields.io/badge/verification-passing-brightgreen?style=flat)][vt-run]
-[![Verified requirements](https://img.shields.io/badge/requirements-64%2F64-brightgreen?style=flat)][vt-run]
-[![Verified acceptance criteria](https://img.shields.io/badge/acceptance%20criteria-115%2F115-brightgreen?style=flat)][vt-run]
-[![Criteria with direct tests](https://img.shields.io/badge/direct%20tests-86.1%25-blue?style=flat)][vt-run]
-[![Confirmed regressions](https://img.shields.io/badge/regressions-unavailable-lightgrey?style=flat)][vt-run]
-[![Quality gate decision](https://img.shields.io/badge/quality%20gate-indeterminate-lightgrey?style=flat)][vt-run]
+[![Verification status](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fverification.json&style=flat)][vt-report]
+[![Verified requirements](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Frequirements.json&style=flat)][vt-report]
+[![Verified acceptance criteria](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fcriteria.json&style=flat)][vt-report]
+[![Criteria with direct tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fdirect-tests.json&style=flat)][vt-report]
+[![Confirmed regressions](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fregressions.json&style=flat)][vt-report]
+[![Quality gate decision](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fgate.json&style=flat)][vt-report]
 
-Self-verification snapshot from [CI run 49768107895][vt-run] · [How to read and generate these badges](docs/cli/badges.md)
+Live self-verification of `main`, published by CI · [Latest report][vt-report] · [How to read and generate these badges](docs/cli/badges.md)
 
-[vt-run]: https://github.com/ignaciosp82/VeriTrellis/actions/runs/49768107895
+[vt-report]: https://ignaciosp82.github.io/VeriTrellis/report.html
 
 **From requirements to verifiable evidence.**
 
@@ -30,14 +30,18 @@ SQLite database.
 
 ## Reading the verification badges
 
-All 115 criteria passed in the linked run. Direct tests supported 99 of them
-(86.1%). Three new checks had no earlier results to compare, so the regression
-count is unavailable and the [quality gate](specs/badge-policy.toml) is indeterminate.
+The verification badges show the latest successful self-verification of `main`.
+After each push, CI verifies the commit against its parent, then publishes the
+badge JSON and the HTML report to GitHub Pages. The README reads them through
+Shields.io, so it never needs a commit to stay current. A failed run publishes
+nothing and the previous snapshot stays online. Shields.io and GitHub cache the
+images, so a new result can take a few minutes to appear.
 
-CI generates fresh badges in each `vt-self-verification` artifact. The images
-above show the linked run. To generate a set for your own verified checkout, run
-`vt badges --base HEAD^ --output ../badges`. Add `--policy <file>` for the gate
-and `--report-url <url>` to link each image to the report.
+Each `vt-self-verification` artifact also contains the badges for its run. To
+generate a set for your own verified checkout, run
+`vt badges --base HEAD^ --output ../badges`. Add `--policy <file>` for the
+[quality gate](specs/badge-policy.toml) and `--report-url <url>` to link each
+image to the report.
 
 ## What it does
 
