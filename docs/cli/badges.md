@@ -73,10 +73,12 @@ CI never triggers itself.
 1. In the repository settings, open **Pages** and set **Source** to **GitHub Actions**.
 2. Add a job that runs only on pushes to the default branch, after verification
    succeeds. It copies the report to `report.html` and the badge directory to
-   `badges/`, then deploys them with `actions/upload-pages-artifact` and
-   `actions/deploy-pages`. See the `publish-badges` job in
-   [the CI workflow](https://github.com/ignaciosp82/VeriTrellis/blob/main/.github/workflows/ci.yml). It needs `pages: write` and
-   `id-token: write` and the `github-pages` environment.
+   `badges/` and uploads them with `actions/upload-pages-artifact`. Deploy them
+   with `actions/deploy-pages` in a second job that needs the first, because the
+   deploy step can miss an artifact uploaded moments earlier in the same job.
+   The deploy job needs `pages: write`, `id-token: write` and the `github-pages`
+   environment. See the `publish-badges` and `deploy-badges` jobs in
+   [the CI workflow](https://github.com/ignaciosp82/VeriTrellis/blob/main/.github/workflows/ci.yml).
 3. Reference each JSON file through the Shields endpoint and link to the report.
 
 ```markdown
