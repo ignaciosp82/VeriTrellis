@@ -22,3 +22,9 @@ selector = "policy.py::test_policy[incomplete]"
 command = ["python"]
 result_format = "pytest"
 timeout_seconds = 30
+
+[profiles.timeout]
+selector = "policy.py::test_policy[timeout]"
+command = ["python"]
+result_format = "pytest"
+timeout_seconds = 3

@@ -6,4 +6,4 @@ requirements:
       - id: SEC-001-02
         tests: ["policy.py::test_policy[violation]"]
       - id: SEC-001-03
-        tests: ["policy.py::test_policy[incomplete]"]
+        tests: ["policy.py::test_policy[incomplete]", "policy.py::test_policy[timeout]"]
