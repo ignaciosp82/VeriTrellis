@@ -14,13 +14,15 @@ type ManualReview struct {
 }
 
 type ManualEvidence struct {
-	ID          int64  `json:"id"`
-	Revision    string `json:"revision"`
-	Author      string `json:"author"`
-	Description string `json:"description"`
-	Result      string `json:"result"`
-	Recorded    string `json:"recorded_at"`
-	contextHash string
+	ID           int64  `json:"id"`
+	Revision     string `json:"revision"`
+	Author       string `json:"author"`
+	Description  string `json:"description"`
+	Result       string `json:"result"`
+	Recorded     string `json:"recorded_at"`
+	ImportedFrom string `json:"imported_from,omitempty"`
+	contextHash  string
+	uid          string
 }
 
 // AddManualEvidence records an explicit review of a configured manual criterion.
@@ -90,8 +92,8 @@ func AddManualEvidence(ctx context.Context, root string, review ManualReview) (M
 		evidence.Revision = current
 		evidence.contextHash = manualFingerprint(item, criterion)
 		return conn.QueryRowContext(ctx, `
-			INSERT INTO manual_evidence (criterion_id, revision, context_hash, author, description, result)
-			VALUES (?, ?, ?, ?, ?, ?) RETURNING id, recorded_at`,
+			INSERT INTO manual_evidence (criterion_id, revision, context_hash, author, description, result, evidence_uid)
+			VALUES (?, ?, ?, ?, ?, ?, lower(hex(randomblob(16)))) RETURNING id, recorded_at`,
 			criterion.rowID, evidence.Revision, evidence.contextHash, evidence.Author, evidence.Description, evidence.Result).
 			Scan(&evidence.ID, &evidence.Recorded)
 	})
@@ -114,10 +116,14 @@ func manualFingerprint(item RequirementDetails, criterion CriterionDetails) stri
 	})
 }
 
-func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails) error {
+func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
+	columns := "'', ''"
+	if version >= 7 {
+		columns = "evidence_uid, imported_from"
+	}
 	for i := range criteria {
 		rows, err := conn.QueryContext(ctx, `
-			SELECT id, revision, context_hash, author, description, result, recorded_at
+			SELECT id, revision, context_hash, author, description, result, recorded_at, `+columns+`
 			FROM manual_evidence WHERE criterion_id = ? ORDER BY id DESC`, criteria[i].rowID)
 		if err != nil {
 			return err
@@ -125,7 +131,7 @@ func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []Criterio
 		for rows.Next() {
 			var evidence ManualEvidence
 			if err := rows.Scan(&evidence.ID, &evidence.Revision, &evidence.contextHash, &evidence.Author,
-				&evidence.Description, &evidence.Result, &evidence.Recorded); err != nil {
+				&evidence.Description, &evidence.Result, &evidence.Recorded, &evidence.uid, &evidence.ImportedFrom); err != nil {
 				rows.Close()
 				return err
 			}

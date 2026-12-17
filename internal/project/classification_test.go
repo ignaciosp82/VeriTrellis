@@ -22,6 +22,14 @@ func TestLegacyEvidenceClassification(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = conn.ExecContext(ctx, `
+	DROP INDEX verification_evidence_uid;
+	DROP INDEX manual_evidence_uid;
+	ALTER TABLE verification_evidence DROP COLUMN evidence_uid;
+	ALTER TABLE verification_evidence DROP COLUMN context_portable;
+	ALTER TABLE verification_evidence DROP COLUMN context_strict;
+	ALTER TABLE verification_evidence DROP COLUMN imported_from;
+	ALTER TABLE manual_evidence DROP COLUMN evidence_uid;
+	ALTER TABLE manual_evidence DROP COLUMN imported_from;
 	DROP TABLE import_membership;
     ALTER TABLE requirement DROP COLUMN retired;
     ALTER TABLE criterion DROP COLUMN retired;
@@ -46,6 +54,10 @@ func TestLegacyEvidenceClassification(t *testing.T) {
 		e := rows[0].Evidence[0]
 		if e.evidenceType != "unclassified" || e.origin != "unknown" || e.Result != "PASSED" {
 			t.Fatal(e)
+		}
+		// The upgrade assigns stable identifiers to existing evidence.
+		if version == schemaVersion && !evidenceUID.MatchString(e.uid) {
+			t.Fatalf("missing stable identifier: %q", e.uid)
 		}
 	}
 }

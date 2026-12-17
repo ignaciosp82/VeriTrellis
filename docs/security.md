@@ -32,3 +32,13 @@ environment. It runs without a network, with a read-only root filesystem,
 an unprivileged user, no extra capabilities and CPU, memory and PID limits.
 On interruption or timeout the verifier requests forced removal and reports
 an error if it cannot confirm removal.
+
+Evidence bundles are signed with Ed25519. `vt evidence import` trusts only the
+public keys listed under `evidence.trust.keys` in the committed configuration
+and the project's own `project.id`. A digest alone never grants trust. Import
+accepts exactly three regular ZIP entries with fixed names and bounded sizes,
+so paths such as `../` or links are rejected. It verifies the signature and
+digests, the commit and every criterion before one transaction writes the
+records, and it never runs commands. Bundles contain no commands, paths,
+environment variables or logs. Keep private keys in CI secrets; anyone holding
+one can sign evidence that a project trusting it will accept.

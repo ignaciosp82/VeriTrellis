@@ -43,9 +43,13 @@ type HistoricalEvidence struct {
 	Revision             string `json:"revision"`
 	Selector             string `json:"selector"`
 	Recorded             string `json:"recorded_at"`
+	ImportedFrom         string `json:"imported_from,omitempty"`
 	profile, planHash    string
 	exitCode             *int
 	durationMS           int64
+	uid                  string
+	contextPortable      string
+	contextStrict        string
 }
 
 type TestLink struct {
@@ -120,7 +124,7 @@ func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, crit
 		}
 	}
 	if version >= 4 {
-		return readManualEvidence(ctx, conn, criteria)
+		return readManualEvidence(ctx, conn, criteria, version)
 	}
 	return nil
 }
@@ -157,9 +161,11 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly 
 }
 
 func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
-	columns := "'unclassified', 'unknown'"
-	if version >= 5 {
-		columns = "evidence_type, evidence_origin"
+	columns := "'unclassified', 'unknown', '', '', '', ''"
+	if version >= 7 {
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from"
+	} else if version >= 5 {
+		columns = "evidence_type, evidence_origin, '', '', '', ''"
 	}
 	for i := range criteria {
 		rows, err := conn.QueryContext(ctx, `
@@ -171,7 +177,8 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetai
 		for rows.Next() {
 			var evidence HistoricalEvidence
 			if err := rows.Scan(&evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
-				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS, &evidence.evidenceType, &evidence.origin); err != nil {
+				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS, &evidence.evidenceType, &evidence.origin,
+				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom); err != nil {
 				rows.Close()
 				return err
 			}

@@ -912,17 +912,17 @@ Allow new formats without core changes. Current adapters ship with vt.
 
 ### 13.12. Evidence Portability
 
-Reuse evidence across CI jobs and developer machines. Results currently live in local SQLite databases and exported reports.
+Reuse evidence across CI jobs and developer machines. [`vt evidence export`](docs/cli/evidence-export.md) writes a signed bundle for one commit and [`vt evidence import`](docs/cli/evidence-import.md) records it in another workspace of the same project.
 
-**Proposed approach.** Export a versioned bundle with project identity, commit, configuration fingerprints, run IDs and artifact digests. Validate provenance under an explicit trust policy before importing transactionally.
+**Implemented behavior.** The ZIP bundle holds a versioned manifest with the project identity (`project.id`), the commit, configuration fingerprints, stable evidence identifiers and the SHA-256 of the evidence file. An Ed25519 signature covers the manifest. Import accepts only signers listed under `evidence.trust.keys` in the committed configuration, validates the whole bundle first and writes it in one transaction. Reimporting a bundle adds nothing. Imported evidence counts as current only when its execution context matches the local one: `strict` (default) also binds the platform and the executable or Docker image, `portable` binds the commit, criterion, mapping and declared profile. Other imported evidence stays historical.
 
 **Example.** `vt evidence export --revision HEAD --output run.zip`
 
-**Dependencies.** Stable evidence identifiers, a manifest schema and a trusted source for provenance.
+**Dependencies.** Stable evidence identifiers (schema version 7), a manifest schema and trusted keys in `veritrellis.toml`.
 
-**Acceptance and verification.** Round-trip a run between clean workspaces. Reimport it without duplicates. Reject altered artifacts, path traversal and foreign projects. Keep valid older evidence historical when the current context differs.
+**Acceptance and verification.** Round-trip a run between clean workspaces. Reimport it without duplicates. Reject altered artifacts, path traversal, untrusted signers, unknown commits and foreign projects. Keep valid evidence historical when the current context differs.
 
-**Outside this increment.** Transferring credentials, approving commands or granting trust based on a checksum alone.
+**Outside this increment.** Transferring credentials, approving commands, granting trust based on a checksum alone, keyless signing (Sigstore) and re-exporting imported evidence.
 
 ### 13.13. Test Quality Analysis
 
@@ -1148,7 +1148,7 @@ Start with dependency scanning (13.2), then quality gates (13.10) and badges (13
 
 ### Phase 9 — Evidence and Change Analysis
 
-Move evidence between environments (13.12), build multi-revision history (13.6) and evaluate indirect impact (13.8). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
+Move evidence between environments (13.12, delivered), build multi-revision history (13.6) and evaluate indirect impact (13.8). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
 
 ### Phase 10 — External Tools and Agent Workflows
 

@@ -152,7 +152,7 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 						if err != nil {
 							return RevisionDiff{}, err
 						}
-						classifyCheck(&check, criterion.Evidence, basePlan, plan)
+						classifyCheck(&check, criterion.Evidence, basePlan, plan, cfg.Profiles[name], cfg.matchMode())
 						if affected {
 							report.Plans = append(report.Plans, plan)
 						}
@@ -192,9 +192,9 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 	return report, nil
 }
 
-func classifyCheck(check *ComparedCheck, evidence []HistoricalEvidence, base, head VerificationPlan) {
-	before, baseExists := latestComparable(evidence, base)
-	after, headExists := latestComparable(evidence, head)
+func classifyCheck(check *ComparedCheck, evidence []HistoricalEvidence, base, head VerificationPlan, declared verificationProfile, mode string) {
+	before, baseExists := latestComparable(evidence, base, declared, mode)
+	after, headExists := latestComparable(evidence, head, declared, mode)
 	check.BaseEvidence, check.HeadEvidence = before.ID, after.ID
 	switch after.Result {
 	case "":
@@ -226,12 +226,12 @@ func classifyCheck(check *ComparedCheck, evidence []HistoricalEvidence, base, he
 	}
 }
 
-func latestComparable(evidence []HistoricalEvidence, plan VerificationPlan) (HistoricalEvidence, bool) {
+func latestComparable(evidence []HistoricalEvidence, plan VerificationPlan, declared verificationProfile, mode string) (HistoricalEvidence, bool) {
 	exists := false
 	for _, record := range evidence {
 		if record.Revision == plan.Revision && record.Selector == plan.Selector && record.profile == plan.Profile {
 			exists = true
-			if record.planHash == plan.Approval {
+			if record.matchesPlan(plan, declared, mode) {
 				return record, true
 			}
 		}

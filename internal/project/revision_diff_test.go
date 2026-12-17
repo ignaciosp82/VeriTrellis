@@ -26,7 +26,7 @@ func TestCompareEvidenceClassifications(t *testing.T) {
 			if tt.before != "" {
 				evidence = append(evidence, HistoricalEvidence{ID: 1, Revision: "base", Selector: "check", profile: "test", planHash: tt.baselineHash, Result: tt.before})
 			}
-			classifyCheck(&check, evidence, base, head)
+			classifyCheck(&check, evidence, base, head, verificationProfile{}, matchStrict)
 			if check.State != tt.want {
 				t.Fatalf("got %s, want %s", check.State, tt.want)
 			}

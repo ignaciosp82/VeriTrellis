@@ -23,6 +23,7 @@ type HistoryEntry struct {
 	Profile        string `json:"profile,omitempty"`
 	Selector       string `json:"selector,omitempty"`
 	Author         string `json:"author,omitempty"`
+	ImportedFrom   string `json:"imported_from,omitempty"`
 }
 
 // ReadVerificationHistory reads recorded outcomes independently of the current verification context.
@@ -41,12 +42,14 @@ func ReadVerificationHistory(ctx context.Context, root, id string) (RequirementH
 			history.Entries = append(history.Entries, HistoryEntry{
 				ID: evidence.ID, Kind: "automated", Criterion: criterion.ID, Revision: evidence.Revision,
 				Recorded: evidence.Recorded, Result: evidence.Result, Profile: evidence.profile, Selector: evidence.Selector,
+				ImportedFrom: evidence.ImportedFrom,
 			})
 		}
 		for _, review := range criterion.ManualEvidence {
 			history.Entries = append(history.Entries, HistoryEntry{
 				ID: review.ID, Kind: "manual", Criterion: criterion.ID, Revision: review.Revision,
 				Recorded: review.Recorded, Result: review.Result, Author: review.Author,
+				ImportedFrom: review.ImportedFrom,
 			})
 		}
 	}

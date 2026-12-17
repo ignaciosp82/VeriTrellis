@@ -1,0 +1,639 @@
+package project
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	BundleSchema       = "veritrellis.evidence/v1"
+	DefaultSigningKey  = "VT_EVIDENCE_SIGNING_KEY"
+	bundleManifestName = "manifest.json"
+	bundleSigName      = "manifest.sig"
+	bundleRecordsName  = "evidence.json"
+	maxBundleFile      = 32 << 20
+	maxBundleSize      = 64 << 20
+)
+
+var (
+	evidenceUID    = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	commitID       = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
+	contextHashHex = regexp.MustCompile(`^([0-9a-f]{64})?$`)
+	errDryRun      = errors.New("dry run")
+)
+
+type bundleManifest struct {
+	Schema        string            `json:"schema"`
+	Project       bundleProject     `json:"project"`
+	Revision      string            `json:"revision"`
+	CreatedAt     string            `json:"created_at"`
+	Generator     string            `json:"generator"`
+	Match         string            `json:"match_contexts"`
+	Configuration map[string]string `json:"configuration"`
+	Files         []bundleFile      `json:"files"`
+}
+
+type bundleProject struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type bundleFile struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+}
+
+type bundleSignature struct {
+	Algorithm string `json:"algorithm"`
+	PublicKey string `json:"public_key"`
+	Signature string `json:"signature"`
+}
+
+type bundleRecords struct {
+	Automated []bundleAutomated `json:"automated"`
+	Manual    []bundleManual    `json:"manual"`
+}
+
+type bundleAutomated struct {
+	UID             string `json:"uid"`
+	Requirement     string `json:"requirement"`
+	Criterion       string `json:"criterion"`
+	Revision        string `json:"revision"`
+	Selector        string `json:"selector"`
+	Profile         string `json:"profile"`
+	Result          string `json:"result"`
+	ExitCode        *int   `json:"exit_code,omitempty"`
+	DurationMS      int64  `json:"duration_ms"`
+	RecordedAt      string `json:"recorded_at"`
+	EvidenceType    string `json:"evidence_type"`
+	EvidenceOrigin  string `json:"evidence_origin"`
+	ContextPortable string `json:"context_portable"`
+	ContextStrict   string `json:"context_strict"`
+}
+
+type bundleManual struct {
+	UID         string `json:"uid"`
+	Requirement string `json:"requirement"`
+	Criterion   string `json:"criterion"`
+	Revision    string `json:"revision"`
+	ContextHash string `json:"context_hash"`
+	Author      string `json:"author"`
+	Description string `json:"description"`
+	Result      string `json:"result"`
+	RecordedAt  string `json:"recorded_at"`
+}
+
+type ExportOptions struct {
+	Revision  string
+	Output    string
+	KeyEnv    string
+	Generator string
+}
+
+type ExportResult struct {
+	Revision   string
+	Output     string
+	Signer     string
+	Automated  int
+	Manual     int
+	Historical int
+	Skipped    int
+}
+
+type ImportOptions struct {
+	Path   string
+	DryRun bool
+}
+
+type ImportResult struct {
+	Revision   string
+	Signer     string
+	Bundle     string
+	Automated  int
+	Manual     int
+	Duplicates int
+	DryRun     bool
+}
+
+// ExportEvidence writes a signed bundle with the evidence recorded for one commit.
+func ExportEvidence(ctx context.Context, root string, options ExportOptions) (ExportResult, error) {
+	root, cfg, err := verificationConfiguration(root)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	if cfg.Project.ID == "" {
+		suggestion, _ := newProjectID()
+		return ExportResult{}, fmt.Errorf("evidence bundles need a stable project identity; add id = %q to the [project] table of %s and commit it", suggestion, ConfigFile)
+	}
+	if options.KeyEnv == "" {
+		options.KeyEnv = DefaultSigningKey
+	}
+	secret, ok := os.LookupEnv(options.KeyEnv)
+	if !ok || secret == "" {
+		return ExportResult{}, fmt.Errorf("set %s to a signing key created with vt evidence keygen", options.KeyEnv)
+	}
+	key, err := parsePrivateKey(secret)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	if options.Output == "" {
+		return ExportResult{}, errors.New("an output file is required")
+	}
+	if options.Revision == "" {
+		options.Revision = "HEAD"
+	}
+	revision, err := resolveCommit(ctx, root, options.Revision)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	if err := upgradeDatabase(ctx, root, cfg); err != nil {
+		return ExportResult{}, err
+	}
+	items, err := readProjectRequirements(ctx, root, cfg.Storage.Database)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	docs, err := loadMappings(root, cfg.Paths.Mappings)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	// Evidence recorded before context hashes existed can only be described when it is
+	// still current in this clean workspace.
+	current, _ := cleanRevision(ctx, root, cfg.Storage.Database)
+	env := verificationEnvironment()
+	profiles := make(map[string]resolvedProfile)
+
+	result := ExportResult{Revision: revision, Output: options.Output, Signer: formatPublicKey(key.Public().(ed25519.PublicKey))}
+	records := bundleRecords{Automated: []bundleAutomated{}, Manual: []bundleManual{}}
+	for _, item := range items {
+		item.Criteria = slices.Clone(item.Criteria)
+		if err := attachTestLinks(docs, &item); err != nil {
+			return ExportResult{}, err
+		}
+		for _, criterion := range item.Criteria {
+			stable := !strings.HasPrefix(item.ID, "local:") && !strings.HasPrefix(criterion.ID, "local:")
+			for _, evidence := range criterion.Evidence {
+				if evidence.Revision != revision {
+					continue
+				}
+				if !stable || evidence.ImportedFrom != "" {
+					result.Skipped++
+					continue
+				}
+				portable, strict := evidence.contextPortable, evidence.contextStrict
+				if portable == "" && current == revision {
+					profile, loaded := profiles[evidence.profile]
+					if !loaded {
+						profile, _ = resolveProfile(ctx, cfg, evidence.profile)
+						profiles[evidence.profile] = profile
+					}
+					if len(profile.command) > 0 {
+						plan, err := buildVerificationPlan(root, revision, cfg.Storage.Database, item, criterion, evidence.profile, profile, env)
+						if err == nil && plan.Approval == evidence.planHash {
+							portable, strict = plan.contextHashes(cfg.Profiles[evidence.profile])
+						}
+					}
+				}
+				if portable == "" {
+					result.Historical++
+				}
+				records.Automated = append(records.Automated, bundleAutomated{
+					UID: evidence.uid, Requirement: item.ID, Criterion: criterion.ID, Revision: revision,
+					Selector: evidence.Selector, Profile: evidence.profile, Result: evidence.Result,
+					ExitCode: evidence.exitCode, DurationMS: evidence.durationMS, RecordedAt: evidence.Recorded,
+					EvidenceType: evidence.evidenceType, EvidenceOrigin: evidence.origin,
+					ContextPortable: portable, ContextStrict: strict,
+				})
+			}
+			for _, review := range criterion.ManualEvidence {
+				if review.Revision != revision {
+					continue
+				}
+				if !stable || review.ImportedFrom != "" {
+					result.Skipped++
+					continue
+				}
+				records.Manual = append(records.Manual, bundleManual{
+					UID: review.uid, Requirement: item.ID, Criterion: criterion.ID, Revision: revision,
+					ContextHash: review.contextHash, Author: review.Author, Description: review.Description,
+					Result: review.Result, RecordedAt: review.Recorded,
+				})
+			}
+		}
+	}
+	if len(records.Automated)+len(records.Manual) == 0 {
+		return ExportResult{}, fmt.Errorf("no exportable evidence is recorded for %s", revision)
+	}
+	for _, record := range records.Automated {
+		if record.UID == "" {
+			return ExportResult{}, errors.New("evidence has no stable identifier; run a write command such as vt requirements import --apply to upgrade the database")
+		}
+	}
+	for _, record := range records.Manual {
+		if record.UID == "" {
+			return ExportResult{}, errors.New("evidence has no stable identifier; run a write command such as vt requirements import --apply to upgrade the database")
+		}
+	}
+	result.Automated, result.Manual = len(records.Automated), len(records.Manual)
+
+	data, err := json.MarshalIndent(records, "", "  ")
+	if err != nil {
+		return ExportResult{}, err
+	}
+	digest := sha256.Sum256(data)
+	manifest := bundleManifest{
+		Schema: BundleSchema, Project: bundleProject{ID: cfg.Project.ID, Name: cfg.Project.Name}, Revision: revision,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339), Generator: options.Generator, Match: "portable,strict",
+		Configuration: map[string]string{},
+		Files:         []bundleFile{{Path: bundleRecordsName, SHA256: hex.EncodeToString(digest[:]), Size: int64(len(data))}},
+	}
+	for _, path := range append([]string{ConfigFile}, cfg.Paths.Mappings...) {
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil {
+			return ExportResult{}, err
+		}
+		sum := sha256.Sum256(content)
+		manifest.Configuration[filepath.ToSlash(path)] = hex.EncodeToString(sum[:])
+	}
+	manifestData, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return ExportResult{}, err
+	}
+	signature, err := json.MarshalIndent(bundleSignature{
+		Algorithm: "ed25519", PublicKey: result.Signer,
+		Signature: base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifestData)),
+	}, "", "  ")
+	if err != nil {
+		return ExportResult{}, err
+	}
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	for _, entry := range []struct {
+		name string
+		data []byte
+	}{{bundleManifestName, manifestData}, {bundleSigName, signature}, {bundleRecordsName, data}} {
+		header := &zip.FileHeader{Name: entry.name, Method: zip.Deflate}
+		header.SetMode(0o644)
+		file, err := writer.CreateHeader(header)
+		if err != nil {
+			return ExportResult{}, err
+		}
+		if _, err := file.Write(entry.data); err != nil {
+			return ExportResult{}, err
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return ExportResult{}, err
+	}
+	output, err := filepath.Abs(options.Output)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	if err := publishConfiguration(output, archive.Bytes()); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return ExportResult{}, fmt.Errorf("%s already exists", options.Output)
+		}
+		return ExportResult{}, err
+	}
+	return result, nil
+}
+
+// ImportEvidence validates a bundle against the project's trust policy and records its
+// evidence in one transaction. It never runs verification commands.
+func ImportEvidence(ctx context.Context, root string, options ImportOptions) (ImportResult, error) {
+	root, cfg, err := verificationConfiguration(root)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	files, err := readBundle(options.Path)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	var signature bundleSignature
+	if err := strictJSON(files[bundleSigName], &signature); err != nil || signature.Algorithm != "ed25519" {
+		return ImportResult{}, errors.New("REJECTED: the bundle signature is malformed")
+	}
+	signer := ""
+	for _, name := range sortedKeys(cfg.Evidence.Trust.Keys) {
+		trusted, _ := parsePublicKey(cfg.Evidence.Trust.Keys[name])
+		if formatPublicKey(trusted) == strings.TrimSpace(signature.PublicKey) {
+			signer = name
+			break
+		}
+	}
+	if signer == "" {
+		return ImportResult{}, fmt.Errorf("REJECTED: the signer %s is not listed under evidence.trust.keys", signature.PublicKey)
+	}
+	raw, err := base64.StdEncoding.DecodeString(signature.Signature)
+	key, _ := parsePublicKey(signature.PublicKey)
+	if err != nil || !ed25519.Verify(key, files[bundleManifestName], raw) {
+		return ImportResult{}, errors.New("REJECTED: the manifest signature is invalid")
+	}
+	var manifest bundleManifest
+	if err := strictJSON(files[bundleManifestName], &manifest); err != nil {
+		return ImportResult{}, fmt.Errorf("REJECTED: malformed manifest: %w", err)
+	}
+	if manifest.Schema != BundleSchema {
+		return ImportResult{}, fmt.Errorf("REJECTED: unsupported bundle schema %q", manifest.Schema)
+	}
+	if cfg.Project.ID == "" || manifest.Project.ID != cfg.Project.ID {
+		return ImportResult{}, fmt.Errorf("REJECTED: the bundle belongs to project %q, not to this project (project.id %q)", manifest.Project.ID, cfg.Project.ID)
+	}
+	if !commitID.MatchString(manifest.Revision) {
+		return ImportResult{}, errors.New("REJECTED: the bundle revision is not a full commit ID")
+	}
+	if len(manifest.Files) != 1 || manifest.Files[0].Path != bundleRecordsName {
+		return ImportResult{}, errors.New("REJECTED: the manifest must describe exactly evidence.json")
+	}
+	digest := sha256.Sum256(files[bundleRecordsName])
+	if manifest.Files[0].SHA256 != hex.EncodeToString(digest[:]) || manifest.Files[0].Size != int64(len(files[bundleRecordsName])) {
+		return ImportResult{}, errors.New("REJECTED: evidence.json does not match the signed digest")
+	}
+	if resolved, err := resolveCommit(ctx, root, manifest.Revision); err != nil || resolved != manifest.Revision {
+		return ImportResult{}, fmt.Errorf("REJECTED: commit %s is not present in this repository; fetch it first", manifest.Revision)
+	}
+	var records bundleRecords
+	if err := strictJSON(files[bundleRecordsName], &records); err != nil {
+		return ImportResult{}, fmt.Errorf("REJECTED: malformed evidence.json: %w", err)
+	}
+	if err := validateRecords(records, manifest.Revision); err != nil {
+		return ImportResult{}, fmt.Errorf("REJECTED: %w", err)
+	}
+	manifestDigest := sha256.Sum256(files[bundleManifestName])
+	result := ImportResult{Revision: manifest.Revision, Signer: signer, Bundle: hex.EncodeToString(manifestDigest[:]), DryRun: options.DryRun}
+	origin := signer + "@" + result.Bundle[:12]
+
+	db, err := openDatabase(root, cfg.Storage.Database, false)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	defer db.Close()
+	err = databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
+		version, err := databaseVersion(ctx, conn, false)
+		if err != nil {
+			return err
+		}
+		if version < 2 {
+			return errors.New("import requirements with vt requirements import --apply first")
+		}
+		if err := migrate(ctx, conn, cfg.Project.Name); err != nil {
+			return err
+		}
+		for _, record := range records.Automated {
+			criterion, err := criterionRow(ctx, conn, record.Requirement, record.Criterion)
+			if err != nil {
+				return err
+			}
+			var existing struct {
+				criterion       int64
+				revision        string
+				selector        string
+				profile, result string
+			}
+			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, selector, profile, result FROM verification_evidence WHERE evidence_uid = ?`, record.UID).
+				Scan(&existing.criterion, &existing.revision, &existing.selector, &existing.profile, &existing.result)
+			if err == nil {
+				if existing.criterion != criterion || existing.revision != record.Revision || existing.selector != record.Selector ||
+					existing.profile != record.Profile || existing.result != record.Result {
+					return fmt.Errorf("REJECTED: evidence %s conflicts with a different local record", record.UID)
+				}
+				result.Duplicates++
+				continue
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if _, err := conn.ExecContext(ctx, `
+				INSERT INTO verification_evidence
+				  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, recorded_at,
+				   evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from)
+				VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				criterion, record.Revision, record.Selector, record.Profile, record.Result, record.ExitCode, record.DurationMS, record.RecordedAt,
+				record.EvidenceType, record.EvidenceOrigin, record.UID, record.ContextPortable, record.ContextStrict, origin); err != nil {
+				return err
+			}
+			result.Automated++
+		}
+		for _, record := range records.Manual {
+			criterion, err := criterionRow(ctx, conn, record.Requirement, record.Criterion)
+			if err != nil {
+				return err
+			}
+			var existing struct {
+				criterion                  int64
+				revision, context, outcome string
+			}
+			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, context_hash, result FROM manual_evidence WHERE evidence_uid = ?`, record.UID).
+				Scan(&existing.criterion, &existing.revision, &existing.context, &existing.outcome)
+			if err == nil {
+				if existing.criterion != criterion || existing.revision != record.Revision || existing.context != record.ContextHash || existing.outcome != record.Result {
+					return fmt.Errorf("REJECTED: review %s conflicts with a different local record", record.UID)
+				}
+				result.Duplicates++
+				continue
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if _, err := conn.ExecContext(ctx, `
+				INSERT INTO manual_evidence (criterion_id, revision, context_hash, author, description, result, recorded_at, evidence_uid, imported_from)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				criterion, record.Revision, record.ContextHash, record.Author, record.Description, record.Result, record.RecordedAt, record.UID, origin); err != nil {
+				return err
+			}
+			result.Manual++
+		}
+		if options.DryRun {
+			return errDryRun
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, errDryRun) {
+		return ImportResult{}, err
+	}
+	return result, nil
+}
+
+// upgradeDatabase adds stable evidence identifiers to databases created by older releases.
+func upgradeDatabase(ctx context.Context, root string, cfg configuration) error {
+	db, err := openDatabase(root, cfg.Storage.Database, false)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
+		version, err := databaseVersion(ctx, conn, false)
+		if err != nil || version >= schemaVersion {
+			return err
+		}
+		if version < 2 {
+			return errors.New("import requirements with vt requirements import --apply first")
+		}
+		return migrate(ctx, conn, cfg.Project.Name)
+	})
+}
+
+func readBundle(path string) (map[string][]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxBundleSize {
+		return nil, errors.New("REJECTED: the bundle must be a regular file of at most 64 MiB")
+	}
+	reader, err := zip.OpenReader(path)
+	if err != nil {
+		return nil, fmt.Errorf("REJECTED: not a ZIP bundle: %w", err)
+	}
+	defer reader.Close()
+	files := make(map[string][]byte)
+	for _, entry := range reader.File {
+		switch entry.Name {
+		case bundleManifestName, bundleSigName, bundleRecordsName:
+		default:
+			return nil, fmt.Errorf("REJECTED: unexpected bundle entry %q", entry.Name)
+		}
+		if _, seen := files[entry.Name]; seen {
+			return nil, fmt.Errorf("REJECTED: duplicate bundle entry %q", entry.Name)
+		}
+		if !entry.Mode().IsRegular() || entry.UncompressedSize64 > maxBundleFile {
+			return nil, fmt.Errorf("REJECTED: bundle entry %q must be a regular file of at most 32 MiB", entry.Name)
+		}
+		file, err := entry.Open()
+		if err != nil {
+			return nil, fmt.Errorf("REJECTED: %w", err)
+		}
+		data, err := io.ReadAll(io.LimitReader(file, maxBundleFile+1))
+		file.Close()
+		if err != nil {
+			return nil, fmt.Errorf("REJECTED: %w", err)
+		}
+		if len(data) > maxBundleFile {
+			return nil, fmt.Errorf("REJECTED: bundle entry %q is too large", entry.Name)
+		}
+		files[entry.Name] = data
+	}
+	for _, name := range []string{bundleManifestName, bundleSigName, bundleRecordsName} {
+		if _, ok := files[name]; !ok {
+			return nil, fmt.Errorf("REJECTED: the bundle has no %s", name)
+		}
+	}
+	return files, nil
+}
+
+func validateRecords(records bundleRecords, revision string) error {
+	seen := make(map[string]bool)
+	check := func(uid, requirement, criterion, recordRevision, recorded string) error {
+		if !evidenceUID.MatchString(uid) || seen[uid] {
+			return fmt.Errorf("invalid or repeated evidence identifier %q", uid)
+		}
+		seen[uid] = true
+		if requirement == "" || criterion == "" || strings.HasPrefix(requirement, "local:") || strings.HasPrefix(criterion, "local:") {
+			return fmt.Errorf("evidence %s has no stable requirement and criterion IDs", uid)
+		}
+		if recordRevision != revision {
+			return fmt.Errorf("evidence %s belongs to another revision", uid)
+		}
+		if _, err := time.Parse("2006-01-02T15:04:05.999Z", recorded); err != nil {
+			return fmt.Errorf("evidence %s has an invalid timestamp", uid)
+		}
+		return nil
+	}
+	for _, record := range records.Automated {
+		if err := check(record.UID, record.Requirement, record.Criterion, record.Revision, record.RecordedAt); err != nil {
+			return err
+		}
+		if !slices.Contains([]string{"PASSED", "FAILED", "SKIPPED", "TIMEOUT", "ERROR"}, record.Result) ||
+			record.Selector == "" || record.Profile == "" || record.DurationMS < 0 ||
+			!contextHashHex.MatchString(record.ContextPortable) || !contextHashHex.MatchString(record.ContextStrict) {
+			return fmt.Errorf("evidence %s is malformed", record.UID)
+		}
+		probe := verificationProfile{EvidenceType: record.EvidenceType, EvidenceOrigin: record.EvidenceOrigin}
+		if probe.EvidenceType == "unclassified" {
+			probe.EvidenceType = ""
+		}
+		if probe.EvidenceOrigin == "unknown" {
+			probe.EvidenceOrigin = ""
+		}
+		if record.EvidenceType == "" || record.EvidenceOrigin == "" || probe.validateEvidence() != nil {
+			return fmt.Errorf("evidence %s has an unsupported classification", record.UID)
+		}
+	}
+	for _, record := range records.Manual {
+		if err := check(record.UID, record.Requirement, record.Criterion, record.Revision, record.RecordedAt); err != nil {
+			return err
+		}
+		if (record.Result != "PASSED" && record.Result != "FAILED") || strings.TrimSpace(record.Author) == "" ||
+			strings.TrimSpace(record.Description) == "" || !contextHashHex.MatchString(record.ContextHash) || record.ContextHash == "" {
+			return fmt.Errorf("review %s is malformed", record.UID)
+		}
+	}
+	return nil
+}
+
+func criterionRow(ctx context.Context, conn *sql.Conn, requirement, criterion string) (int64, error) {
+	var row int64
+	err := conn.QueryRowContext(ctx, `
+		SELECT c.id FROM criterion c JOIN requirement r ON r.id = c.requirement_id
+		WHERE r.external_id = ? AND c.external_id = ?`, requirement, criterion).Scan(&row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("REJECTED: criterion %s of %s is not imported here; run vt requirements import --apply on the bundle's revision first", criterion, requirement)
+	}
+	return row, err
+}
+
+func strictJSON(data []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if decoder.More() {
+		return errors.New("unexpected trailing data")
+	}
+	return nil
+}
+
+func sortedKeys(values map[string]string) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func resolveCommit(ctx context.Context, root, revision string) (string, error) {
+	if strings.HasPrefix(revision, "-") {
+		return "", fmt.Errorf("invalid revision %q", revision)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "rev-parse", "--verify", "--quiet", "--end-of-options", revision+"^{commit}")
+	cmd.Dir = root
+	cmd.Env = gitReadEnvironment()
+	output, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("cannot resolve revision %q", revision)
+	}
+	return strings.TrimSpace(string(output)), nil
+}
