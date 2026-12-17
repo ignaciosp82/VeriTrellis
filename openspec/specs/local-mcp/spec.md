@@ -21,3 +21,9 @@ VeriTrellis SHALL provide a project-scoped MCP server over stdio with typed quer
 - **GIVEN** a server bound to a single local project
 - **WHEN** a client sends invalid input or attempts a mutation
 - **THEN** the server rejects the request without running a test or changing the project database
+
+#### Scenario: MCP-001-03 Describe the server without a project
+
+- **GIVEN** a server started without an available initialized project
+- **WHEN** an MCP client lists tools and calls one
+- **THEN** it receives all tools with titles and complete read-only hints, and each call returns an error that explains how to configure the project

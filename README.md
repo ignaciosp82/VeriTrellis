@@ -189,7 +189,25 @@ Its tools are read-only: `get_project_status`, `list_requirements`,
 `get_requirement_details`, `get_requirement_coverage`,
 `list_failed_verifications`, `get_affected_requirements` and
 `get_latest_evidence`. Running checks and recording evidence stay in the CLI.
-See [client configuration](docs/architecture.md#local-mcp-server).
+
+Most clients, including Claude Code and Claude Desktop, accept this entry.
+Keep `--project` with an absolute path, because clients often start servers
+from another directory.
+
+```json
+{
+  "mcpServers": {
+    "veritrellis": {
+      "command": "vt",
+      "args": ["mcp", "serve", "--project", "/absolute/path/to/project"]
+    }
+  }
+}
+```
+
+The server makes no network requests and collects no data. See
+[client configuration](docs/architecture.md#local-mcp-server) and the
+[privacy policy](PRIVACY.md).
 
 ## Verified by itself
 
@@ -261,7 +279,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 - [CLI reference](docs/cli/README.md)
 - [Configuration](docs/configuration.md) and [test mappings](docs/test-mappings.md)
 - [Architecture](docs/architecture.md): importers, runners and the MCP server
-- [Security and execution](docs/security.md)
+- [Security and execution](docs/security.md) and [privacy policy](PRIVACY.md)
 - [Quality gates](docs/quality-gates.md)
 - [Data model](docs/data-model.md)
 - [Self-verification](docs/self-verification.md)

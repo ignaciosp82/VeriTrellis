@@ -5,14 +5,14 @@ Serve read-only project queries over MCP stdio.
 ## Usage
 
 ```text
-vt mcp serve --project <path>
+vt mcp serve [--project <path>]
 ```
 
 ## Arguments and options
 
 | Argument | Meaning |
 | --- | --- |
-| `--project` | Required path to an initialized project. Prefer an absolute path. |
+| `--project` | Path to an initialized project. Defaults to the working directory. Prefer an absolute path. |
 
 ## Prerequisites
 
@@ -27,6 +27,8 @@ vt mcp serve --project /absolute/path/to/project
 ## Example output
 
 The server waits for a client handshake. A tools/list response includes get_project_status.
+If the project is missing or not initialized, the server still starts, writes
+the reason to standard error, and returns it as an error from each tool call.
 
 ## Exit codes
 
@@ -34,7 +36,8 @@ The server waits for a client handshake. A tools/list response includes get_proj
 
 ## Common errors
 
-If the client cannot connect, check the executable and project paths. Use the CLI for imports and approved verification runs.
+If the client cannot connect, check the executable path. If tool calls report
+that no project is available, check the `--project` path. Use the CLI for imports and approved verification runs.
 
 ## Related commands
 
