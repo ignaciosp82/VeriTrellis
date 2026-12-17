@@ -26,7 +26,7 @@ and records which checks passed on a specific Git revision. It works with
 projects developed by people or coding agents and keeps evidence in a local
 SQLite database.
 
-[Getting Started](#install) · [Releases](https://github.com/ignaciosp82/VeriTrellis/releases) · [Roadmap](ROADMAP.md) · [Specifications](openspec/specs)
+[Website](https://ignaciosp82.github.io/VeriTrellis/) · [Getting Started](#install) · [Releases](https://github.com/ignaciosp82/VeriTrellis/releases) · [Roadmap](ROADMAP.md) · [Specifications](openspec/specs)
 
 ## Reading the verification badges
 

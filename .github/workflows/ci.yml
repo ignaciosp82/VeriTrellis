@@ -80,8 +80,15 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}report.html
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # The landing page lives in site/ and is deployed in this same job:
+      # Pages keeps one site per repository, so a separate deployment would
+      # replace the report and badges.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: site
       - uses: actions/download-artifact@v4
         with:
           name: vt-self-verification
@@ -92,12 +99,14 @@ jobs:
             python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "evidence/badges/$name.json"
             test -s "evidence/badges/$name.svg"
           done
-          mkdir site
-          cp evidence/self-verification.html site/report.html
-          cp -r evidence/badges site/badges
+          test -s site/index.html
+          mkdir _site
+          cp -r site/. _site/
+          cp evidence/self-verification.html _site/report.html
+          cp -r evidence/badges _site/badges
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
 
