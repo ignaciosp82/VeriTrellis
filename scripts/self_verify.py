@@ -196,9 +196,11 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         root.mkdir()
         directories = ("cmd", "docs", "examples", "internal", "openspec/specs", "openspec/changes", "scripts", "specs")
         files = ("go.mod", "go.sum", "README.md", "ROADMAP.md")
+        # Older base revisions may lack these root files.
+        optional_files = ("LICENSE", "PRIVACY.md")
         for name in directories:
             shutil.copytree(source / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in (*files, "LICENSE"):
+        for name in (*files, *optional_files):
             shutil.copy2(source / name, root / name)
         if docker:
             (root / "veritrellis.toml").write_text(docker_configuration(), encoding="utf-8")
@@ -241,11 +243,10 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             proposed = scratch / "proposed"
             root.rename(proposed)
             archive = scratch / "base.tar"
-            # Revisions before Apache-2.0 adoption have no LICENSE.
-            license_paths = subprocess.check_output(
-                ["git", "ls-tree", "--name-only", source_base, "--", "LICENSE"], cwd=source, text=True
+            optional_paths = subprocess.check_output(
+                ["git", "ls-tree", "--name-only", source_base, "--", *optional_files], cwd=source, text=True
             ).splitlines()
-            subprocess.run(["git", "archive", "-o", archive, source_base, "--", *directories, *files, *license_paths],
+            subprocess.run(["git", "archive", "-o", archive, source_base, "--", *directories, *files, *optional_paths],
                            cwd=source, check=True)
             with tarfile.open(archive) as base_tree:
                 base_tree.extractall(root, filter="data")
