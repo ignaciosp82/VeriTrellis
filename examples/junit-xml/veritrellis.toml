@@ -1,0 +1,20 @@
+[paths]
+mappings = ["test-mappings.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+# Node's built-in runner writes JUnit XML to the directory vt creates for each run.
+# The selector is the report's classname and name joined by "::".
+[profiles.cart-total]
+selector = "test::adds item prices"
+command = ["node", "--test", "--test-reporter=junit", "--test-reporter-destination={report_dir}/node.xml", "--test-name-pattern=^adds item prices$", "cart.test.mjs"]
+result_format = "junit-xml"
+timeout_seconds = 30
+
+[profiles.cart-coupon]
+selector = "test::applies a percentage coupon"
+command = ["node", "--test", "--test-reporter=junit", "--test-reporter-destination={report_dir}/node.xml", "--test-name-pattern=^applies a percentage coupon$", "cart.test.mjs"]
+result_format = "junit-xml"
+timeout_seconds = 30

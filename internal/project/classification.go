@@ -27,7 +27,7 @@ func (p VerificationPlan) evidenceSource() (string, string) {
 	kind, origin := p.EvidenceType, p.EvidenceOrigin
 	if kind == "" {
 		kind = "unclassified"
-		if p.ResultFormat == "go-test-json" || p.ResultFormat == "pytest" {
+		if p.ResultFormat == "go-test-json" || p.ResultFormat == "pytest" || p.ResultFormat == "junit-xml" {
 			kind = "test"
 		}
 	}

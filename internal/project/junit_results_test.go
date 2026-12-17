@@ -1,0 +1,258 @@
+package project
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func readJUnitFixture(t *testing.T, name string) []junitReport {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "junit", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return []junitReport{{name, data}}
+}
+
+// TestJUnitOutcomes normalizes reports captured from pytest, Node, Vitest,
+// Jest, gotestsum, Maven Surefire, Gradle and the documented PHPUnit shape.
+func TestJUnitOutcomes(t *testing.T) {
+	for _, tt := range []struct {
+		fixture, selector string
+		exit              int
+		want              string
+	}{
+		{"pytest.xml", "test_a::test_ok", 0, "PASSED"},
+		{"pytest.xml", "test_a::test_p[b]", 0, "PASSED"},
+		{"pytest.xml", "test_a.TestK::test_m", 0, "PASSED"},
+		{"pytest.xml", "test_a::test_fail", 1, "FAILED"},
+		{"pytest.xml", "test_a::test_err", 1, "FAILED"},
+		{"pytest.xml", "test_a::test_skip", 0, "SKIPPED"},
+		{"pytest.xml", "test_a::test_missing", 0, "ERROR"},
+		{"pytest.xml", "test_a::test_ok", 1, "ERROR"},
+		{"pytest.xml", "test_a::test_fail", 0, "ERROR"},
+		{"pytest.xml", "test_a::test_skip", 1, "ERROR"},
+		{"node.xml", "test::ok", 0, "PASSED"},
+		{"node.xml", "test::nested ok", 0, "PASSED"},
+		{"node.xml", "test::fail", 1, "FAILED"},
+		{"node.xml", "test::skip", 0, "SKIPPED"},
+		{"vitest.xml", "v.test.mjs::suite > ok", 0, "PASSED"},
+		{"vitest.xml", "v.test.mjs::suite > fail", 1, "FAILED"},
+		{"vitest.xml", "v.test.mjs::suite > skip", 0, "SKIPPED"},
+		{"jest.xml", "suite ok::suite ok", 0, "PASSED"},
+		{"jest.xml", "top::top", 0, "PASSED"},
+		{"jest.xml", "suite fail::suite fail", 1, "FAILED"},
+		{"gotestsum.xml", "example.com/demo::TestOK", 0, "PASSED"},
+		{"gotestsum.xml", "example.com/demo::TestSub/case_one", 0, "PASSED"},
+		{"gotestsum.xml", "example.com/demo::TestFail", 1, "FAILED"},
+		{"gotestsum.xml", "example.com/demo::TestSkip", 0, "SKIPPED"},
+		{"surefire.xml", "demo.DemoTest::ok", 0, "PASSED"},
+		{"surefire.xml", "demo.DemoTest::fail", 1, "FAILED"},
+		{"surefire.xml", "demo.DemoTest::boom", 1, "FAILED"},
+		{"surefire.xml", "demo.DemoTest::skip", 0, "SKIPPED"},
+		{"gradle.xml", "demo.DemoTest::ok()", 0, "PASSED"},
+		{"surefire-rerun.xml", "demo.RetryTest::flaky", 0, "ERROR"},
+		{"surefire-rerun.xml", "demo.RetryTest::broken", 1, "FAILED"},
+		{"phpunit.xml", "App.Tests.CartTest::testTotal", 0, "PASSED"},
+		{"phpunit.xml", "App.Tests.CartTest::testDiscount with data set #0", 0, "PASSED"},
+	} {
+		if got := junitOutcome(readJUnitFixture(t, tt.fixture), tt.selector, tt.exit); got != tt.want {
+			t.Errorf("%s %s exit %d: got %s, want %s", tt.fixture, tt.selector, tt.exit, got, tt.want)
+		}
+	}
+}
+
+func TestJUnitRejectsAmbiguousAndUnsafeReports(t *testing.T) {
+	valid := `<testsuite><testcase classname="a" name="b"/></testsuite>`
+	for name, reports := range map[string][]junitReport{
+		"no report":         nil,
+		"duplicate file":    {{"one.xml", []byte(valid)}, {"two.xml", []byte(valid)}},
+		"duplicate case":    {{"r.xml", []byte(`<testsuites><testsuite><testcase classname="a" name="b"/></testsuite><testsuite><testcase classname="a" name="b"/></testsuite></testsuites>`)}},
+		"ambiguous split":   {{"r.xml", []byte(`<testsuite><testcase classname="a::b" name="c"/><testcase classname="a" name="b::c"/></testsuite>`)}},
+		"doctype":           {{"r.xml", []byte(`<!DOCTYPE testsuite [<!ENTITY x "y">]><testsuite><testcase classname="a" name="b"/></testsuite>`)}},
+		"malformed":         {{"r.xml", []byte(`<testsuite><testcase classname="a" name="b">`)}},
+		"other root":        {{"r.xml", []byte(`<results><testcase classname="a" name="b"/></results>`)}},
+		"empty file":        {{"r.xml", nil}},
+		"conflicting":       {{"r.xml", []byte(`<testsuite><testcase classname="a" name="b"><failure/><skipped/></testcase></testsuite>`)}},
+		"unsupported codec": {{"r.xml", []byte(`<?xml version="1.0" encoding="ISO-8859-1"?><testsuite><testcase classname="a" name="b"/></testsuite>`)}},
+	} {
+		selector := "a::b"
+		if name == "ambiguous split" {
+			selector = "a::b::c"
+		}
+		if got := junitOutcome(reports, selector, 1); name == "conflicting" && got != "ERROR" {
+			t.Errorf("%s: got %s, want ERROR", name, got)
+		}
+		if got := junitOutcome(reports, selector, 0); got != "ERROR" {
+			t.Errorf("%s: got %s, want ERROR", name, got)
+		}
+	}
+	// A nested element with the same name is not a case outcome.
+	nested := []junitReport{{"r.xml", []byte(`<testsuite><testcase classname="a" name="b"><system-out><failure/></system-out></testcase></testsuite>`)}}
+	if got := junitOutcome(nested, "a::b", 0); got != "PASSED" {
+		t.Errorf("nested element: got %s, want PASSED", got)
+	}
+}
+
+func TestJUnitReportDirectory(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.xml", `<testsuite><testcase classname="a" name="b"/></testsuite>`)
+	write("notes.txt", "ignored")
+	reports, err := readJUnitDirectory(dir)
+	if err != nil || len(reports) != 1 || junitOutcome(reports, "a::b", 0) != "PASSED" {
+		t.Fatalf("reports %v, err %v", reports, err)
+	}
+	write("big.xml", strings.Repeat(" ", junitReportLimit))
+	if _, err := readJUnitDirectory(dir); err == nil {
+		t.Fatal("oversized reports were accepted")
+	}
+	os.Remove(filepath.Join(dir, "big.xml"))
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(filepath.Join(dir, "a.xml"), filepath.Join(dir, "link.xml")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readJUnitDirectory(dir); err == nil {
+			t.Fatal("a symbolic link was accepted as a report")
+		}
+	}
+}
+
+func TestJUnitReportArchive(t *testing.T) {
+	var buffer bytes.Buffer
+	writer := tar.NewWriter(&buffer)
+	add := func(header *tar.Header, content string) {
+		header.Size = int64(len(content))
+		if err := writer.WriteHeader(header); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := writer.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(&tar.Header{Name: "./", Typeflag: tar.TypeDir, Mode: 0o755}, "")
+	add(&tar.Header{Name: "./r.xml", Typeflag: tar.TypeReg, Mode: 0o644}, `<testsuite><testcase classname="a" name="b"/></testsuite>`)
+	add(&tar.Header{Name: "./sub/other.xml", Typeflag: tar.TypeReg, Mode: 0o644}, `<testsuite><testcase classname="a" name="b"/></testsuite>`)
+	writer.Close()
+	reports, err := readJUnitArchive(buffer.Bytes())
+	if err != nil || len(reports) != 1 || junitOutcome(reports, "a::b", 0) != "PASSED" {
+		t.Fatalf("reports %v, err %v", reports, err)
+	}
+	buffer.Reset()
+	writer = tar.NewWriter(&buffer)
+	add(&tar.Header{Name: "./r.xml", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"}, "")
+	writer.Close()
+	if _, err := readJUnitArchive(buffer.Bytes()); err == nil {
+		t.Fatal("a symbolic link was accepted from the archive")
+	}
+}
+
+func TestJUnitProfileValidation(t *testing.T) {
+	for _, selector := range []string{"", "TestOnly", "pkg::", "a::b"} {
+		err := validateJUnitProfile(verificationProfile{Selector: selector})
+		if (err == nil) != (selector == "a::b") {
+			t.Errorf("selector %q: err %v", selector, err)
+		}
+	}
+	got := junitCommand([]string{"pytest", "--junitxml={report_dir}/r.xml", "-q"}, "/tmp/x")
+	if strings.Join(got, " ") != "pytest --junitxml=/tmp/x/r.xml -q" {
+		t.Fatalf("command %v", got)
+	}
+}
+
+// TestJUnitRunner runs pytest through the junit-xml result format, writing the
+// report to the directory vt provides for the execution.
+func TestJUnitRunner(t *testing.T) {
+	python, err := exec.LookPath("python")
+	if err != nil {
+		t.Skip("Python is unavailable")
+	}
+	if err := exec.Command(python, "-B", "-m", "pytest", "--version").Run(); err != nil {
+		t.Skip("pytest is unavailable in the selected Python environment")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "test_cart.py"), []byte(`import pytest
+
+def test_total():
+    pass
+
+def test_discount():
+    assert 1 == 2
+
+@pytest.mark.skip(reason="pending")
+def test_coupon():
+    pass
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ node, selector, want string }{
+		{"test_cart.py::test_total", "test_cart::test_total", "PASSED"},
+		{"test_cart.py::test_discount", "test_cart::test_discount", "FAILED"},
+		{"test_cart.py::test_coupon", "test_cart::test_coupon", "SKIPPED"},
+		{"test_cart.py::test_total", "test_cart::test_other", "ERROR"},
+	} {
+		plan := VerificationPlan{
+			Root: root, Selector: tt.selector, ResultFormat: "junit-xml", TimeoutSeconds: 60,
+			Command:     []string{python, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml={report_dir}/pytest.xml", tt.node},
+			environment: verificationEnvironment(),
+		}
+		if got := runCommand(context.Background(), plan); got.Outcome != tt.want {
+			t.Errorf("%s: got %s, want %s", tt.node, got.Outcome, tt.want)
+		}
+	}
+	// A run that writes no report gets no credit.
+	plan := VerificationPlan{
+		Root: root, Selector: "test_cart::test_total", ResultFormat: "junit-xml", TimeoutSeconds: 60,
+		Command:     []string{python, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_cart.py::test_total"},
+		environment: verificationEnvironment(),
+	}
+	if got := runCommand(context.Background(), plan); got.Outcome != "ERROR" {
+		t.Errorf("missing report: got %s, want ERROR", got.Outcome)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("the run left files in the project: %v %v", entries, err)
+	}
+}
+
+// TestJUnitDockerBootstrap runs the container bootstrap with /bin/sh on the
+// host, using temporary directories in place of /work and the report path.
+func TestJUnitDockerBootstrap(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the bootstrap runs in a Linux container")
+	}
+	work, reports := t.TempDir(), filepath.Join(t.TempDir(), "vt-junit")
+	bootstrap := strings.NewReplacer("/work", work, junitDockerReportDir, reports).Replace(junitDockerBootstrap)
+	var snapshot bytes.Buffer
+	writer := tar.NewWriter(&snapshot)
+	script := `echo "noise on stdout"; printf '<testsuite><testcase classname="a" name="b"><failure/></testcase></testsuite>' > "$1/r.xml"; exit 3`
+	if err := writer.WriteHeader(&tar.Header{Name: "check.sh", Mode: 0o755, Size: int64(len(script))}); err != nil {
+		t.Fatal(err)
+	}
+	writer.Write([]byte(script))
+	writer.Close()
+	cmd := exec.Command("/bin/sh", "-c", bootstrap, "vt-test", "/bin/sh", filepath.Join(work, "check.sh"), reports)
+	cmd.Stdin = &snapshot
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	err := cmd.Run()
+	exit, ok := err.(*exec.ExitError)
+	if !ok || exit.ExitCode() != 3 {
+		t.Fatalf("exit status: %v", err)
+	}
+	parsed, err := readJUnitArchive(stdout.Bytes())
+	if err != nil || junitOutcome(parsed, "a::b", 3) != "FAILED" {
+		t.Fatalf("reports %v, err %v", parsed, err)
+	}
+}

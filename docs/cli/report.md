@@ -63,7 +63,7 @@ evidence_origin = "local"
 ```
 
 Types are `test`, `documentation`, `analysis`, `infrastructure`, `artifact` and `receipt`.
-Go test JSON and pytest default to test. Generic commands default to unclassified.
+Go test JSON, pytest and JUnit XML default to test. Generic commands default to unclassified.
 Origins are `local`, `docker`, `github-actions`, `gitlab-ci` and `external`.
 The default follows the runner, with external as the default for local receipt checks.
 Use receipt for a check of previously recorded results. Its method is recorded and

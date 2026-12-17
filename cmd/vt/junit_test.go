@@ -1,0 +1,83 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestJUnitExample verifies the JUnit XML example with Node's built-in test
+// runner, then records a regression after the coupon calculation breaks.
+func TestJUnitExample(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("Node.js is unavailable")
+	}
+	if output, err := exec.Command("node", "--test-reporter=junit", "--version").CombinedOutput(); err != nil {
+		t.Skipf("this Node.js has no JUnit reporter: %s", output)
+	}
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(filepath.Join("..", "..", "examples", "junit-xml"))); err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+	}
+	vt := func(args ...string) (string, error) {
+		t.Helper()
+		var output bytes.Buffer
+		err := run(context.Background(), args, func() (string, error) { return root, nil }, &output)
+		return output.String(), err
+	}
+	verify := func(criterion, profile string) string {
+		t.Helper()
+		selection := []string{"verify", "--requirement", "CART-001", "--criterion", criterion, "--profile", profile}
+		plan, err := vt(append(selection, "--dry-run")...)
+		_, approval, found := strings.Cut(plan, "Approval: ")
+		if err != nil || !found || !strings.Contains(plan, "Result format: junit-xml") || !strings.Contains(plan, "{report_dir}") {
+			t.Fatalf("unexpected plan: %v\n%s", err, plan)
+		}
+		output, _ := vt(append(selection, "--approve", strings.TrimSpace(approval))...)
+		return output
+	}
+	git("init", "--quiet")
+	git("add", ".")
+	git("commit", "-qm", "Example")
+	for _, args := range [][]string{{"init"}, {"requirements", "import", "--apply"}} {
+		if output, err := vt(args...); err != nil {
+			t.Fatalf("vt %v: %v\n%s", args, err, output)
+		}
+	}
+	for criterion, profile := range map[string]string{"CART-001-01": "cart-total", "CART-001-02": "cart-coupon"} {
+		if output := verify(criterion, profile); !strings.Contains(output, "Result: PASSED") {
+			t.Fatalf("%s: %s", criterion, output)
+		}
+	}
+	cart := filepath.Join(root, "cart.mjs")
+	data, err := os.ReadFile(cart)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := strings.Replace(string(data), "amount - (amount * percent) / 100", "amount - percent", 1)
+	if broken == string(data) {
+		t.Fatal("the example changed; update the regression edit")
+	}
+	if err := os.WriteFile(cart, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-qam", "Break coupons")
+	if output := verify("CART-001-02", "cart-coupon"); !strings.Contains(output, "Result: FAILED") {
+		t.Fatalf("expected a failed coupon check: %s", output)
+	}
+	if output := verify("CART-001-01", "cart-total"); !strings.Contains(output, "Result: PASSED") {
+		t.Fatalf("expected the unaffected check to pass: %s", output)
+	}
+}

@@ -286,6 +286,23 @@ requirements:
       - id: EXE-006-02
         tests:
           - "veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"
+  - id: EXE-008
+    criteria:
+      - id: EXE-008-01
+        tests:
+          - "veritrellis/internal/project::TestJUnitOutcomes"
+      - id: EXE-008-02
+        tests:
+          - "veritrellis/internal/project::TestJUnitRejectsAmbiguousAndUnsafeReports"
+          - "veritrellis/internal/project::TestJUnitReportDirectory"
+          - "veritrellis/internal/project::TestJUnitReportArchive"
+      - id: EXE-008-03
+        tests:
+          - "veritrellis/cmd/vt::TestJUnitExample"
+          - "veritrellis/internal/project::TestJUnitRunner"
+      - id: EXE-008-04
+        tests:
+          - "veritrellis/internal/project::TestJUnitDockerBootstrap"
   - id: REG-001
     criteria:
       - id: REG-001-01

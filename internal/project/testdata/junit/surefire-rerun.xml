@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shape of a Maven Surefire report with rerunFailingTestsCount=2 (hand-written). -->
+<testsuite name="demo.RetryTest" tests="2" errors="0" skipped="0" failures="1" flakes="1">
+  <testcase name="flaky" classname="demo.RetryTest" time="0.010">
+    <flakyFailure message="first attempt" type="org.opentest4j.AssertionFailedError"><stackTrace>AssertionFailedError: first attempt</stackTrace></flakyFailure>
+  </testcase>
+  <testcase name="broken" classname="demo.RetryTest" time="0.010">
+    <failure message="always" type="org.opentest4j.AssertionFailedError">AssertionFailedError: always</failure>
+    <rerunFailure message="always" type="org.opentest4j.AssertionFailedError"><stackTrace>AssertionFailedError: always</stackTrace></rerunFailure>
+  </testcase>
+</testsuite>

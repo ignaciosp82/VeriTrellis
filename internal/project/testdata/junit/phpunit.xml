@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shape of a PHPUnit 10 log-junit report with nested suites (hand-written). -->
+<testsuites>
+  <testsuite name="default" tests="2" assertions="2" errors="0" failures="0" skipped="0" time="0.004">
+    <testsuite name="App\Tests\CartTest" file="tests/CartTest.php" tests="2" assertions="2" errors="0" failures="0" skipped="0" time="0.004">
+      <testcase name="testTotal" file="tests/CartTest.php" line="9" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="1" time="0.002"/>
+      <testsuite name="App\Tests\CartTest::testDiscount" tests="1" assertions="1" errors="0" failures="0" skipped="0" time="0.002">
+        <testcase name="testDiscount with data set #0" file="tests/CartTest.php" line="15" class="App\Tests\CartTest" classname="App.Tests.CartTest" assertions="1" time="0.002"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

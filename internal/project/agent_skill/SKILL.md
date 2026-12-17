@@ -27,5 +27,7 @@ description: Use vt to inspect requirements, link tests to scenarios, preview ve
    timeout_seconds = 60
    ```
 
+   For other frameworks that write JUnit XML (Jest, Vitest, Node, gotestsum, Maven, Gradle, pytest), use `result_format = "junit-xml"`, write the report to `{report_dir}` and use the report's `classname::name` as the selector. See the project's configuration documentation for per-tool commands.
+
 4. Reinspect the mapping, then use `vt verify --requirement <requirement-id> --criterion <criterion-id> --profile <name> --dry-run --format json`. For revision-wide verification use `vt verify --changed --base <revision> --dry-run --format json`. Verification requires a clean Git revision. If changes are pending, report the blocker and respect the project's commit workflow.
 5. Present the selected criteria, commands and execution mode for approval. Pass the approved digest with `--approve <digest>` in place of `--dry-run --format json`. If the plan changes, preview again. Use `vt report --format json` to report evidence IDs and outcome. Treat a mapping, a preview, and an unavailable or blocked check as pending evidence.
