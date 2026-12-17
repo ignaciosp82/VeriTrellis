@@ -16,16 +16,11 @@ A detached merge request compares the GitLab diff base with the proposed source 
 
 ## Pilot validation
 
-With `v0.3.0-rc.1` and `v0.3.0` from the official releases, `vt` recorded a regression (`PASSED` → `FAILED`) and a recovery (`FAILED` → `PASSED`) in the private JavaScript pilot. Each run uploaded both plans and the HTML and JSON reports.
+With `v0.4.0-rc.1` and `v0.4.0` from the official releases, `vt` recorded a regression (`PASSED` → `FAILED`) and a recovery (`FAILED` → `PASSED`) in the [JavaScript pilot](https://github.com/ignaciosp82/VeriTrellis-js-pilot), which runs this template. Each run uploaded both plans and the HTML and JSON reports. The same template recorded the regression and recovery with `v0.4.0` in merge request pipelines on a disposable GitLab CE 19.6.3 instance with GitLab Runner 19.7.0.
 
-- [Candidate regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49283231771)
-- [Candidate recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49283231164)
-- [Stable regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49285601337)
-- [Stable recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49285604100)
-
-The private pilot validated `v0.2.0-rc.1` on all three platforms. Each passing job recorded `PASSED` for `DIS-001-01`. The failing branch accepted a negative discount, so the same test and scenario produced `FAILED` evidence and the Linux job failed. Both runs retained the verification artifacts.
-
-- [Passing candidate matrix](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49144360215)
-- [Expected Linux failure with the candidate](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49144364968)
-- [Stable release matrix](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49145094905)
-- [Expected Linux failure with the stable release](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/49145098050)
+- [Candidate regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118442842)
+- [Candidate recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118443191)
+- [Stable regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118642405)
+- [Stable recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118643845)
+- [Stable push on Linux, Windows and macOS](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118430967)
+- [Stable push with the failing discount](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118429681)
