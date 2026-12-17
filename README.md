@@ -154,6 +154,9 @@ Criteria that need human judgment are marked `manual: true` and recorded with
   changed files. Unlinked files can have unknown impact.
 - `vt diff --base HEAD~1` lists affected checks, regressions and removed
   requirements between revisions.
+- `vt history --trend --limit 10` shows verified requirements over the total
+  for each of the last commits, with regressions, recoveries, gaps and scope
+  changes.
 - `vt badges` writes SVG, Shields JSON and Markdown from the results.
 
 The [JavaScript CI example](examples/downstream-js/) verifies another
@@ -263,7 +266,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt evidence export`](docs/cli/evidence-export.md) | Write a signed bundle with the evidence of one commit. |
 | [`vt evidence import`](docs/cli/evidence-import.md) | Validate and record a trusted evidence bundle. |
 | [`vt evidence keygen`](docs/cli/evidence-keygen.md) | Create a key pair for signing evidence bundles. |
-| [`vt history`](docs/cli/history.md) | Read chronological attempts and reviews, including retries. |
+| [`vt history`](docs/cli/history.md) | Read attempts per requirement or a verification trend across revisions. |
 | [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
 | [`vt badges`](docs/cli/badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |

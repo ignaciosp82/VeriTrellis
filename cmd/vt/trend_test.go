@@ -1,0 +1,169 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"veritrellis/internal/project"
+)
+
+func TestVerificationTrend(t *testing.T) {
+	root := t.TempDir()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, contents string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+		return strings.TrimSpace(string(output))
+	}
+	vt := func(args ...string) (string, error) {
+		var output bytes.Buffer
+		err := run(context.Background(), args, func() (string, error) { return root, nil }, &output)
+		return output.String(), err
+	}
+	ok := func(args ...string) string {
+		t.Helper()
+		output, err := vt(args...)
+		if err != nil {
+			t.Fatalf("vt %v: %v\n%s", args, err, output)
+		}
+		return output
+	}
+	commit := func(message string) string {
+		t.Helper()
+		git("add", "openspec", "mapping.yaml", "veritrellis.toml", "behavior.txt", "notes.txt")
+		git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", message)
+		return git("rev-parse", "HEAD")
+	}
+	verify := func(expected string) {
+		t.Helper()
+		args := []string{"verify", "--requirement", "REQ-001", "--criterion", "SC-001", "--profile", "example"}
+		preview := ok(append(args, "--dry-run")...)
+		_, approval, found := strings.Cut(preview, "Approval: ")
+		if !found {
+			t.Fatal(preview)
+		}
+		output, err := vt(append(args, "--approve", strings.TrimSpace(approval))...)
+		if (err == nil) != (expected == "PASSED") || !strings.Contains(output, "Result: "+expected) {
+			t.Fatalf("wanted %s, got %v\n%s", expected, err, output)
+		}
+	}
+	trend := func(args ...string) project.VerificationTrend {
+		t.Helper()
+		output := ok(append([]string{"history", "--trend", "--format", "json"}, args...)...)
+		var result project.VerificationTrend
+		if err := json.Unmarshal([]byte(output), &result); err != nil {
+			t.Fatalf("%v\n%s", err, output)
+		}
+		return result
+	}
+
+	write("openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n#### Scenario: SC-001 Automated\n")
+	write("mapping.yaml", "requirements:\n  - id: REQ-001\n    criteria:\n      - id: SC-001\n        tests: [behavior]\n")
+	write("veritrellis.toml", fmt.Sprintf(`
+[paths]
+mappings = ["mapping.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[profiles.example]
+selector = "behavior"
+command = [%q, "-test.run=^TestVerificationSubprocess$", "--", "from-file"]
+timeout_seconds = 10
+`, filepath.ToSlash(executable)))
+	write("behavior.txt", "pass")
+	write("notes.txt", "one")
+	git("init", "--quiet")
+	git("config", "--local", "core.autocrlf", "false")
+	pass := commit("Passing behavior")
+	ok("init")
+	ok("requirements", "import", "--apply")
+	verify("PASSED")
+
+	write("behavior.txt", "fail")
+	fail := commit("Introduce regression")
+	verify("FAILED")
+	verify("FAILED")
+
+	write("behavior.txt", "pass")
+	recovered := commit("Recover behavior")
+	verify("PASSED")
+	verify("PASSED")
+
+	write("notes.txt", "two")
+	gap := commit("Unverified change")
+
+	write("behavior.txt", "fail")
+	write("openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n#### Scenario: SC-001 Automated\n\n### Requirement: REQ-002 Added later\n\n#### Scenario: SC-201 Pending\n")
+	afterGap := commit("Fail after a gap and add a requirement")
+	ok("requirements", "import", "--apply")
+	verify("FAILED")
+
+	result := trend()
+	if result.Head != afterGap || result.Path != "first-parent" || result.Limit != project.DefaultTrendLimit {
+		t.Fatalf("unexpected trend header: %+v", result)
+	}
+	var observed []string
+	for _, revision := range result.Revisions {
+		observed = append(observed, fmt.Sprintf("%s %s %d/%d failed=%d none=%d gap=%v reg=%v rec=%v add=%v",
+			revision.Revision, revision.Scope, revision.Counts["VERIFIED"], revision.Total, revision.Counts["FAILED"],
+			revision.Counts["NO_EVIDENCE"], revision.Gap, revision.Regressions, revision.Recoveries, fmt.Sprint(revision.Added)))
+	}
+	expected := []string{
+		pass + " snapshot 1/1 failed=0 none=0 gap=false reg=[] rec=[] add=[]",
+		fail + " inherited 0/1 failed=1 none=0 gap=false reg=[REQ-001] rec=[] add=[]",
+		recovered + " inherited 1/1 failed=0 none=0 gap=false reg=[] rec=[REQ-001] add=[]",
+		gap + " inherited 0/1 failed=0 none=1 gap=true reg=[] rec=[] add=[]",
+		afterGap + " snapshot 0/2 failed=1 none=1 gap=false reg=[] rec=[] add=[{REQ-002 }]",
+	}
+	if !reflect.DeepEqual(observed, expected) {
+		t.Fatalf("unexpected trend:\n%s\nwant:\n%s", strings.Join(observed, "\n"), strings.Join(expected, "\n"))
+	}
+	// Repeated attempts link every revision to the attempts that decided it.
+	if attempts := result.Revisions[1].Requirements[0].Automated; len(attempts) != 1 {
+		t.Fatalf("retries must collapse into the latest attempt: %v", attempts)
+	}
+
+	if limited := trend("--limit", "2"); len(limited.Revisions) != 2 || limited.Revisions[0].Revision != gap || limited.Revisions[0].Scope != project.ScopeCurrent {
+		t.Fatalf("unexpected limited trend: %+v", limited)
+	}
+
+	text := ok("history", "--trend")
+	for _, detail := range []string{"Verification trend along 5 first-parent revisions", pass[:9] + " 1/1", "regression REQ-001", "recovery REQ-001", "GAP", "+REQ-002", "vt history <id>"} {
+		if !strings.Contains(text, detail) {
+			t.Fatalf("text trend missing %q:\n%s", detail, text)
+		}
+	}
+	for _, args := range [][]string{{"history", "--trend", "REQ-001"}, {"history", "--limit", "3", "REQ-001"}, {"history", "--trend", "--limit", "0"}} {
+		if _, err := vt(args...); err == nil {
+			t.Fatalf("vt %v should fail", args)
+		}
+	}
+}
