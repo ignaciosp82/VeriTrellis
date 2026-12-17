@@ -55,9 +55,6 @@ func ReadOpenSpec(path, source string) ([]Requirement, error) {
 	doc := markdownDocument{source: source, format: FormatOpenSpec}
 	var inRequirements, comment bool
 	err := walkMarkdown(path, source, func(line int, text, raw string) {
-		if line == 1 {
-			text = strings.TrimSpace(strings.TrimPrefix(text, "\uFEFF"))
-		}
 		if comment || strings.HasPrefix(text, "<!--") {
 			comment = !strings.Contains(text, "-->")
 			return

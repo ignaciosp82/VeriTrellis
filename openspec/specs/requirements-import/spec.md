@@ -142,11 +142,11 @@ VeriTrellis SHALL discover configured Spec Kit specifications and retain functio
 
 VeriTrellis SHALL recognize configured Spec Kitty mission specs and retain the source identifiers and locations of their requirements and scenarios.
 
-#### Scenario: IMP-010-01 Import numbered and legacy Spec Kitty missions
+#### Scenario: IMP-010-01 Import current, numbered and legacy Spec Kitty missions
 
-- **GIVEN** configured Spec Kitty mission specs using numbered tables and legacy story layouts
+- **GIVEN** configured Spec Kitty mission specs using the current nested requirement tables, numbered tables and legacy story layouts
 - **WHEN** the operator scans and applies the import
-- **THEN** the CLI identifies both as Spec Kitty, preserves their requirements and scenarios, and distinguishes repeated requirement IDs by source
+- **THEN** the CLI identifies all as Spec Kitty, preserves their requirements, stories, scenarios and success criteria, and distinguishes repeated requirement IDs by source
 
 ### Requirement: IMP-011 Import Kiro feature and bugfix specifications
 
@@ -229,6 +229,16 @@ Importers SHALL preserve source context and explicit associations.
 
 - **WHEN** a requirement table includes a threshold and status
 - **THEN** the description retains both named values and the original requirement ID
+
+#### Scenario: IMP-016-03 Ignore a byte order mark
+
+- **WHEN** a Spec Kit, ZeeSpec, BMAD or OpenSpec document starts with a UTF-8 byte order mark
+- **THEN** the importer recognizes it and reads the same requirements as without the mark
+
+#### Scenario: IMP-016-04 Keep grouped subsections in place
+
+- **WHEN** Spec Kit success criteria or SpecTorque acceptance criteria are grouped under subheadings
+- **THEN** the outcomes remain under one requirement and subheadings, notes and tables are not imported as criteria
 
 ### Requirement: IMP-017 Retire missing requirements and criteria
 

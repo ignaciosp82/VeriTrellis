@@ -84,10 +84,15 @@ and story scenarios unspecified.
 ## Spec Kitty
 
 Configure `kitty-specs/*/spec.md` in `[paths].specifications`. The importer
-supports legacy story-based specifications and numbered mission documents
-with functional requirements, non-functional requirements and constraints in
-tables. Named scenarios keep their text and heading lines, and appear under
-`#scenarios` with identifiers such as `scenario-4.1`. References such as
+supports current mission documents, numbered mission documents and legacy
+story-based specifications. Functional requirements, non-functional
+requirements and constraints are read from tables, either as top-level
+sections or nested under `## Requirements`. The title column becomes the
+requirement title and the other named columns are kept in its description.
+Stories use `#story-1` with criteria such as `scenario-1`, and success
+outcomes keep their `SC-xxx` IDs under `#success-criteria`. Named scenarios
+keep their text and heading lines, and appear under `#scenarios` with
+identifiers such as `scenario-4.1`. References such as
 `kitty-specs/001-preferences/spec.md#FR-001` distinguish IDs across missions.
 Only the configured mission specifications are used by this adapter.
 [Spec Kitty file structure](https://docs.spec-kitty.ai/api/file-structure/)

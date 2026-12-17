@@ -28,39 +28,76 @@ func ReadSpecKitty(path, source string) ([]Requirement, error) {
 	var section, idPrefix string
 	var sectionLine int
 	var headers []string
+	var story, acceptance bool
+	scenarios := -1
 	err = walkMarkdown(path, source, func(line int, text, raw string) {
 		depth, title := markdownHeading(text)
-		switch depth {
-		case 1, 2:
+		if depth > 0 && depth <= 2 {
 			doc.endRequirement()
-			section = numberedSectionPrefix.ReplaceAllString(title, "")
-			sectionLine = line
-			headers = nil
-			switch section {
-			case "Functional Requirements":
-				idPrefix = "FR-"
-			case "Non-Functional Requirements":
-				idPrefix = "NFR-"
-			case "Constraints":
-				idPrefix = "C-"
-			case "Success Criteria":
-				idPrefix = "SC-"
-			default:
-				idPrefix = ""
-			}
+			section, sectionLine = kittySectionName(title), line
+			idPrefix, headers, story, acceptance = kittyPrefix(section), nil, false, false
 			return
-		case 3:
-			if section == "User Scenarios and Testing" || section == "User Scenarios & Testing" {
-				if parts := kittyScenario.FindStringSubmatch(title); parts != nil {
-					if doc.requirement == nil {
+		}
+		if depth == 3 {
+			name := kittySectionName(title)
+			story, acceptance = false, false
+			switch {
+			case kittyPrefix(name) != "":
+				// Current missions nest requirement tables under "## Requirements".
+				doc.endRequirement()
+				idPrefix, headers = kittyPrefix(name), nil
+				if idPrefix == "SC-" {
+					sectionLine = line
+				}
+			case kittyScenarioSection(section):
+				if parts := specKitStory.FindStringSubmatch(title); parts != nil {
+					doc.startRequirement(identifiedItem(source+"#story-"+parts[1], parts[2], line))
+					story = true
+				} else if parts := kittyScenario.FindStringSubmatch(title); parts != nil {
+					if scenarios < 0 {
 						doc.startRequirement(identifiedItem(source+"#scenarios", "User Scenarios", sectionLine))
+						scenarios = len(doc.found) - 1
 					}
+					doc.flush()
+					doc.requirement = &doc.found[scenarios]
 					doc.startCriterion(identifiedItem("scenario-"+parts[1], parts[2], line))
 				} else {
-					doc.flush()
-					doc.item = nil
+					doc.endRequirement()
 				}
+			case idPrefix == "SC-":
+				// Keep grouped outcomes under the single success criteria requirement.
+				doc.flush()
+				doc.item = nil
+			default:
+				doc.endRequirement()
+				idPrefix, headers = "", nil
+			}
+			return
+		}
+		if story && doc.requirement != nil {
+			if strings.ReplaceAll(text, "**", "") == "Acceptance Scenarios:" {
+				acceptance = true
 				return
+			}
+			if acceptance {
+				if parts := specKitScenario.FindStringSubmatch(text); parts != nil {
+					doc.startCriterion(identifiedItem("scenario-"+parts[1], parts[2], line))
+					return
+				}
+				if text == "---" {
+					doc.endRequirement()
+					story = false
+					return
+				}
+			}
+		}
+		if idPrefix == "SC-" {
+			if bullet, ok := markdownListItem(text); ok {
+				if parts := specKitBullet.FindStringSubmatch(bullet); parts != nil && strings.HasPrefix(parts[1], "SC-") {
+					kittySuccess(&doc, source, sectionLine)
+					doc.startCriterion(identifiedItem(parts[1], parts[2], line))
+					return
+				}
 			}
 		}
 		if idPrefix != "" {
@@ -73,9 +110,7 @@ func ReadSpecKitty(path, source string) ([]Requirement, error) {
 			if parts != nil && strings.HasPrefix(parts[1], idPrefix) {
 				title := strings.TrimSpace(strings.ReplaceAll(parts[2], `\|`, "|"))
 				if idPrefix == "SC-" {
-					if doc.requirement == nil {
-						doc.startRequirement(identifiedItem(source+"#success-criteria", "Success Criteria", sectionLine))
-					}
+					kittySuccess(&doc, source, sectionLine)
 					doc.startCriterion(identifiedItem(parts[1], title, line))
 				} else {
 					doc.startRequirement(identifiedItem(source+"#"+parts[1], title, line))
@@ -92,6 +127,52 @@ func ReadSpecKitty(path, source string) ([]Requirement, error) {
 	})
 	doc.flush()
 	return doc.found, err
+}
+
+// kittySuccess reuses the mission's success criteria requirement across
+// grouped outcome subsections.
+func kittySuccess(doc *markdownDocument, source string, line int) {
+	id := source + "#success-criteria"
+	if doc.requirement != nil && doc.requirement.ExternalID == id {
+		return
+	}
+	for i := range doc.found {
+		if doc.found[i].ExternalID == id {
+			doc.flush()
+			doc.requirement = &doc.found[i]
+			return
+		}
+	}
+	doc.startRequirement(identifiedItem(id, "Success Criteria", line))
+}
+
+// kittySectionName drops section numbers and template hints such as
+// "*(mandatory)*".
+func kittySectionName(title string) string {
+	title = numberedSectionPrefix.ReplaceAllString(title, "")
+	if before, _, found := strings.Cut(title, " *("); found {
+		title = before
+	}
+	return strings.TrimSpace(title)
+}
+
+func kittyPrefix(section string) string {
+	switch section {
+	case "Functional Requirements":
+		return "FR-"
+	case "Non-Functional Requirements":
+		return "NFR-"
+	case "Constraints":
+		return "C-"
+	case "Success Criteria":
+		return "SC-"
+	default:
+		return ""
+	}
+}
+
+func kittyScenarioSection(section string) bool {
+	return section == "User Scenarios and Testing" || section == "User Scenarios & Testing"
 }
 
 func kittyCells(text string) []string {
