@@ -50,6 +50,7 @@ func TestJUnitExample(t *testing.T) {
 		return output
 	}
 	git("init", "--quiet")
+	git("config", "--local", "core.autocrlf", "false")
 	git("add", ".")
 	git("commit", "-qm", "Example")
 	for _, args := range [][]string{{"init"}, {"requirements", "import", "--apply"}} {
