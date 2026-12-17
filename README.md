@@ -140,6 +140,7 @@ Codex and OpenCode can also use the read-only MCP server over stdio. See
 - [Test mappings](docs/test-mappings.md) connects scenarios, files, tasks and tests.
 - [Quality gates](docs/quality-gates.md) explains thresholds and exceptions in CI.
 - [Troubleshooting](docs/troubleshooting.md) covers common diagnostics.
+- [Style guide](docs/style-guide.md) defines the logo, colors and typography for the website and HTML report.
 
 - [Current specifications](openspec/specs/) define supported behavior.
 - [Architecture and configuration](docs/architecture.md) describe import sources,

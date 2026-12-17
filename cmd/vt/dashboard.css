@@ -3,14 +3,19 @@
 }
 body {
   margin: 0;
-  background: #f4f6f9;
-  color: #19273b;
+  /* Brand tokens: keep in step with docs/style-guide.md. */
+  background: #f7f7fc;
+  color: #1a1745;
   font:
-    14px/1.5 "Segoe UI",
-    Arial,
+    14px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
     sans-serif;
-  --line: #dfe5ec;
-  --muted: #59697f;
+  --night: #0b1437;
+  --mint-bright: #31f9be;
+  --line: #e2e1f2;
+  --muted: #55587a;
   --green: #087866;
   --mint: #11a389;
   --gold: #efa938;
@@ -46,7 +51,7 @@ a {
   margin: auto;
 }
 #dashboard header {
-  background: #122237;
+  background: var(--night);
   color: white;
 }
 .flex,
@@ -81,7 +86,7 @@ nav,
 }
 #dashboard nav button[aria-current="true"],
 #dashboard nav button:hover {
-  border-color: #45dfbd;
+  border-color: var(--mint-bright);
   color: white;
 }
 .right {
@@ -136,7 +141,7 @@ code,
   overflow-wrap: anywhere;
 }
 code {
-  background: #e8eef4;
+  background: #ecebf8;
   padding: 3px 6px;
   border-radius: 5px;
 }
