@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VeriTrellis · De los requisitos a la evidencia verificable</title>
+  <meta name="description" content="VeriTrellis (vt) es una CLI local que vincula los requisitos del software con sus tests y registra qué comprobaciones pasaron en una revisión concreta de Git.">
+  <meta property="og:title" content="VeriTrellis">
+  <meta property="og:description" content="De los requisitos a la evidencia verificable. Una CLI local para verificar software hecho por personas o por agentes de programación.">
+  <meta property="og:image" content="../logo.png">
+  <link rel="alternate" hreflang="en" href="https://ignaciosp82.github.io/VeriTrellis/">
+  <link rel="alternate" hreflang="es" href="https://ignaciosp82.github.io/VeriTrellis/es/">
+  <link rel="icon" type="image/svg+xml" href="../logo.svg">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="./"><img src="../favicon.png" alt="" width="28" height="28"> VeriTrellis</a>
+    <nav>
+      <a href="#features">Funciones</a>
+      <a href="#status">Estado en vivo</a>
+      <a href="#install">Instalación</a>
+      <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/ROADMAP.md">Hoja de ruta</a>
+      <a class="nav-gh" href="https://github.com/ignaciosp82/VeriTrellis">GitHub</a>
+      <a class="lang" href="../" hreflang="en" lang="en" data-lang="en" title="Read in English">EN</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img class="hero-logo" src="../logo.png" alt="Logo de VeriTrellis" width="160" height="160">
+      <h1>De los requisitos a la <span class="grad">evidencia verificable</span>.</h1>
+      <p class="lead">
+        VeriTrellis (<code>vt</code>) es una CLI local que vincula los requisitos del software con sus tests
+        y registra qué comprobaciones pasaron en una revisión concreta de Git. Sirve para proyectos
+        desarrollados por personas o por agentes de programación, y guarda la evidencia en una base de datos SQLite local.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/ignaciosp82/VeriTrellis/releases/latest">Descargar la última versión</a>
+        <a class="btn" href="https://github.com/ignaciosp82/VeriTrellis#quick-start">Primeros pasos</a>
+      </div>
+      <p class="question">¿Podemos demostrar que el software cumple su especificación?</p>
+    </section>
+
+    <section id="status" class="status">
+      <div class="section-head">
+        <h2>VeriTrellis se verifica a sí mismo</h2>
+        <p>
+          Cada push a <code>main</code> se verifica con <code>vt</code> frente a su commit padre.
+          Estas cifras salen de esa ejecución y se actualizan solas.
+        </p>
+      </div>
+      <div class="badges" id="badges" aria-live="polite">
+        <div class="stat" data-badge="verification"><span class="stat-label">verificación</span><span class="stat-value">…</span></div>
+        <div class="stat" data-badge="requirements"><span class="stat-label">requisitos</span><span class="stat-value">…</span></div>
+        <div class="stat" data-badge="criteria"><span class="stat-label">criterios de aceptación</span><span class="stat-value">…</span></div>
+        <div class="stat" data-badge="direct-tests"><span class="stat-label">tests directos</span><span class="stat-value">…</span></div>
+        <div class="stat" data-badge="regressions"><span class="stat-label">regresiones</span><span class="stat-value">…</span></div>
+        <div class="stat" data-badge="gate"><span class="stat-label">puerta de calidad</span><span class="stat-value">…</span></div>
+      </div>
+      <p class="status-links">
+        <a href="../report.html">Ver el informe de verificación completo</a> (en inglés) ·
+        <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/badges.md">Cómo leer estas cifras</a>
+      </p>
+    </section>
+
+    <section id="features" class="features">
+      <div class="section-head">
+        <h2>Qué hace</h2>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <h3>Importa requisitos</h3>
+          <p>Lee requisitos y escenarios de OpenSpec, Spec Kit, Spec Kitty, Kiro, BMAD, ZeeSpec,
+            la salida de SpecTorque, Markdown genérico y YAML de VeriTrellis.</p>
+        </article>
+        <article class="card">
+          <h3>Traza hasta la implementación</h3>
+          <p>Vincula cada requisito con tareas, archivos y selectores de tests de forma explícita,
+            para que cada afirmación apunte al código y a las comprobaciones que la respaldan.</p>
+        </article>
+        <article class="card">
+          <h3>Verifica escenarios</h3>
+          <p>Ejecuta comprobaciones con pytest, la salida de Go test o un comando autorizado del proyecto,
+            después de que las revises y apruebes. Registra revisiones manuales donde debe decidir una persona.</p>
+        </article>
+        <article class="card">
+          <h3>Detecta regresiones</h3>
+          <p>Compara revisiones de Git, selecciona las comprobaciones afectadas por un cambio e informa
+            del estado, la evidencia y las regresiones en Markdown, JSON o HTML autónomo.</p>
+        </article>
+        <article class="card">
+          <h3>Controla tu CI</h3>
+          <p>Evalúa políticas de calidad sobre la evidencia registrada con <code>vt gate</code> y publica
+            el resultado como badges con <code>vt badges</code>.</p>
+        </article>
+        <article class="card">
+          <h3>Trabaja con agentes</h3>
+          <p>Instala una skill del proyecto para Claude Code, Codex u OpenCode con <code>vt integrate</code>,
+            o consulta el proyecto mediante el servidor MCP de solo lectura.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="principles">
+      <div class="section-head">
+        <h2>Principios</h2>
+      </div>
+      <ul class="pill-list">
+        <li><strong>Evidencia primero.</strong> Algo solo cuenta como verificado si hay evidencia.</li>
+        <li><strong>Independencia.</strong> La verificación no se fía del agente que escribió el código.</li>
+        <li><strong>Determinismo.</strong> El mismo contexto y los mismos resultados dan el mismo veredicto.</li>
+        <li><strong>Local primero.</strong> Las funciones básicas no necesitan servicios externos.</li>
+        <li><strong>Sin dependencia de proveedor.</strong> No requiere ningún proveedor de IA concreto.</li>
+        <li><strong>Transparencia.</strong> Cada estado explica por qué se ha alcanzado.</li>
+      </ul>
+    </section>
+
+    <section id="install" class="install">
+      <div class="section-head">
+        <h2>Empieza</h2>
+        <p>Descarga el archivo para tu plataforma desde
+          <a href="https://github.com/ignaciosp82/VeriTrellis/releases">GitHub Releases</a> y compruébalo
+          con <code>SHA256SUMS.txt</code>. Hay builds nativos para Windows, macOS y Linux en x64 y ARM64.
+          También puedes compilarlo desde el código fuente con Go.</p>
+      </div>
+      <div class="terminal">
+        <div class="terminal-bar"><span></span><span></span><span></span></div>
+<pre><code><span class="c"># compilar desde el código fuente</span>
+go install ./cmd/vt
+
+<span class="c"># configurar e importar requisitos</span>
+vt init
+vt scan
+vt requirements import --apply
+
+<span class="c"># revisar, aprobar e inspeccionar</span>
+vt verify --all --dry-run
+vt verify --all --approve DIGEST_FROM_PREVIEW
+vt status</code></pre>
+      </div>
+      <p class="more"><a href="https://github.com/ignaciosp82/VeriTrellis/tree/main/docs/cli">Referencia completa de la CLI</a> (en inglés)</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>VeriTrellis es código abierto bajo la
+      <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/LICENSE">licencia Apache 2.0</a>.</p>
+    <p><a href="https://github.com/ignaciosp82/VeriTrellis">GitHub</a> ·
+      <a href="https://github.com/ignaciosp82/VeriTrellis/releases">Versiones</a> ·
+      <a href="../report.html">Informe de verificación</a></p>
+  </footer>
+
+  <script src="../badges.js" defer></script>
+</body>
+</html>

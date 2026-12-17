@@ -4,27 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VeriTrellis report · {{.Project}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20256%20256%22%3E%3Crect%20width%3D%22256%22%20height%3D%22256%22%20rx%3D%2256%22%20fill%3D%22%230b1437%22%2F%3E%3Cg%20transform%3D%22translate%280%20-6%29%22%3E%3Cpath%20d%3D%22M80%2076%20128%20168M176%2076%20128%20168%22%20stroke%3D%22%2331f9be%22%20stroke-width%3D%2218%22%20stroke-linecap%3D%22round%22%2F%3E%3Cg%20fill%3D%22%2331f9be%22%3E%3Ccircle%20cx%3D%2280%22%20cy%3D%2270%22%20r%3D%2222%22%2F%3E%3Ccircle%20cx%3D%22176%22%20cy%3D%2270%22%20r%3D%2222%22%2F%3E%3Ccircle%20cx%3D%22128%22%20cy%3D%22178%22%20r%3D%2242%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M108%20179l14%2014%2027-28%22%20stroke%3D%22%230b1437%22%20stroke-width%3D%2213%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>
-  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #182238; background: #f3f5f8; }
+  :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1a1745; background: #f7f7fc; }
   body { margin: 0; }
   #full { max-width: 76rem; margin: auto; padding: clamp(1rem, 3vw, 3rem); }
-  #full header, #full section { background: white; border: 1px solid #d5deea; border-radius: .65rem; padding: clamp(1rem, 3vw, 1.75rem); margin-block: 0 1.25rem; }
+  #full header, #full section { background: white; border: 1px solid #e2e1f2; border-radius: .65rem; padding: clamp(1rem, 3vw, 1.75rem); margin-block: 0 1.25rem; }
   h1, h2 { margin-top: 0; }
   h3 { margin-bottom: .35rem; }
-  article + article { border-top: 1px solid #d5deea; margin-top: 1.25rem; padding-top: 1rem; }
+  article + article { border-top: 1px solid #e2e1f2; margin-top: 1.25rem; padding-top: 1rem; }
   nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
-  a { color: #174b93; }
+  a { color: #087866; }
+  #full header { border-top: 4px solid #0b1437; }
+  .report-brand { display: flex; align-items: center; gap: .6rem; font-weight: 650; margin-bottom: .75rem; }
   dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .85rem 1.5rem; }
   dt { font-weight: 650; }
   dd { margin: .25rem 0 0; }
   p, li, code, td { overflow-wrap: anywhere; }
-  .state { display: inline-block; font-weight: 650; color: #173c70; background: #eaf1ff; padding: .18rem .5rem; border-radius: .3rem; }
+  .state { display: inline-block; font-weight: 650; color: #0b1437; background: #ecebf8; padding: .18rem .5rem; border-radius: .3rem; }
   .table { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; margin-block: .65rem 1rem; }
   caption, th, td { text-align: left; }
   caption { font-weight: 650; margin-bottom: .35rem; }
-  th, td { padding: .55rem; border-bottom: 1px solid #d5deea; vertical-align: top; }
-  th { background: #eef2f8; }
+  th, td { padding: .55rem; border-bottom: 1px solid #e2e1f2; vertical-align: top; }
+  th { background: #f1f0fa; }
   .description { white-space: pre-wrap; }
   @media print { :root { background: white; } main { max-width: none; padding: 0; } nav { display: none; } }
 </style>
@@ -32,7 +35,7 @@
 </head>
 <body>
 <div id="dashboard" lang="es" hidden>
-<header><div class="wrap flex top"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#52e1bd" stroke-width="3.3" stroke-linejoin="round"><path d="M3 5l13 22L29 5M9 5l7 12 7-12"/><path stroke="white" d="M4 13h8m8 0h8M11 21h10"/></svg>VeriTrellis</div><nav id="nav"></nav><button class="right" id="fullButton">Informe completo ↗</button></div></header>
+<header><div class="wrap flex top"><div class="brand"><svg width="32" height="32" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#0b1437"/><g transform="translate(0 -6)"><path d="M80 76 128 168M176 76 128 168" stroke="#31f9be" stroke-width="18" stroke-linecap="round"/><g fill="#31f9be"><circle cx="80" cy="70" r="22"/><circle cx="176" cy="70" r="22"/><circle cx="128" cy="178" r="42"/></g><path d="M108 179l14 14 27-28" stroke="#0b1437" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></svg>VeriTrellis</div><nav id="nav"></nav><button class="right" id="fullButton">Informe completo ↗</button></div></header>
 <main class="wrap"><div class="head"><div><h1 id="heading"></h1><div class="meta flex">{{.Project}} <code>{{printf "%.12s" .Revision}}</code> {{.Summary.LastEvidence}}</div></div><div class="flex"><button id="json">JSON</button><button id="csv" class="primary"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Exportar CSV</button></div></div>
 <div id="dash"></div>
 <div id="sheet" class="sheet"><div class="section"><h2 id="caption"></h2><span class="pill" id="count" aria-live="polite"></span><button class="link right" id="expand">Desplegar todo</button></div>
@@ -42,6 +45,7 @@
 <main id="full">
 <button id="back" hidden>← Volver al resumen</button>
 <header>
+  <div class="report-brand"><svg width="32" height="32" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#0b1437"/><g transform="translate(0 -6)"><path d="M80 76 128 168M176 76 128 168" stroke="#31f9be" stroke-width="18" stroke-linecap="round"/><g fill="#31f9be"><circle cx="80" cy="70" r="22"/><circle cx="176" cy="70" r="22"/><circle cx="128" cy="178" r="42"/></g><path d="M108 179l14 14 27-28" stroke="#0b1437" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></svg>VeriTrellis</div>
   <h1>VeriTrellis report · {{.Project}}</h1>
   {{if .Revision}}<p>Revision <code>{{.Revision}}</code></p>{{end}}
   {{if .ContextIssue}}<p>Verification context unavailable: {{.ContextIssue}}</p>{{end}}
