@@ -37,7 +37,9 @@ var (
 	evidenceUID    = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	commitID       = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 	contextHashHex = regexp.MustCompile(`^([0-9a-f]{64})?$`)
-	errDryRun      = errors.New("dry run")
+	// vt records times as strftime('%Y-%m-%dT%H:%M:%fZ'); a fixed width keeps them ordered as text.
+	recordedAt = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`)
+	errDryRun  = errors.New("dry run")
 )
 
 type bundleManifest struct {
@@ -267,13 +269,15 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 		Configuration: map[string]string{},
 		Files:         []bundleFile{{Path: bundleRecordsName, SHA256: hex.EncodeToString(digest[:]), Size: int64(len(data))}},
 	}
+	// Fingerprint the configuration of the exported commit, not of the working tree.
 	for _, path := range append([]string{ConfigFile}, cfg.Paths.Mappings...) {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		path = filepath.ToSlash(path)
+		content, err := readGitBlob(ctx, root, revision+":"+path, maxBundleFile)
 		if err != nil {
-			return ExportResult{}, err
+			return ExportResult{}, fmt.Errorf("%s is not committed at %s", path, shortRevision(revision))
 		}
 		sum := sha256.Sum256(content)
-		manifest.Configuration[filepath.ToSlash(path)] = hex.EncodeToString(sum[:])
+		manifest.Configuration[path] = hex.EncodeToString(sum[:])
 	}
 	manifestData, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -555,7 +559,7 @@ func validateRecords(records bundleRecords, revision string) error {
 		if recordRevision != revision {
 			return fmt.Errorf("evidence %s belongs to another revision", uid)
 		}
-		if _, err := time.Parse("2006-01-02T15:04:05.999Z", recorded); err != nil {
+		if _, err := time.Parse("2006-01-02T15:04:05.000Z", recorded); err != nil || !recordedAt.MatchString(recorded) {
 			return fmt.Errorf("evidence %s has an invalid timestamp", uid)
 		}
 		return nil

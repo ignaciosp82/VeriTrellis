@@ -113,6 +113,10 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestEvidencePortability", "veritrellis/internal/project::TestEvidenceContextHashes"]
       - id: EVD-008-05
         tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+      - id: EVD-008-06
+        tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+      - id: EVD-008-07
+        tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
   - id: EVD-009
     criteria:
       - id: EVD-009-01

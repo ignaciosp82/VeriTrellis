@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -121,11 +123,14 @@ func TestEvidencePortability(t *testing.T) {
 		return ""
 	}
 
-	// workspace creates the exporting repository, records evidence on the CI machine and
-	// returns the repository, its commit and a signed bundle.
-	workspace := func(match, projectID string) (string, string, string) {
+	// workspace creates the exporting repository, records evidence with the given outcome
+	// (pass or fail) on the CI machine and returns the repository, its commit and a signed bundle.
+	workspace := func(match, projectID, outcome string) (string, string, string) {
 		t.Helper()
 		root := t.TempDir()
+		// The ignored behavior.txt decides the outcome without changing the commit or the plan.
+		write(root, ".gitignore", "behavior.txt\n")
+		write(root, "behavior.txt", outcome)
 		write(root, "openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n#### Scenario: SC-001 Check\n\n#### Scenario: SC-002 Review\n")
 		write(root, "mapping.yaml", "requirements:\n  - id: REQ-001\n    criteria:\n      - id: SC-001\n        tests: [smoke]\n      - id: SC-002\n        manual: true\n")
 		id := ""
@@ -151,7 +156,7 @@ ci = %q
 
 [profiles.smoke]
 selector = "smoke"
-command = [%q, "-test.run=^TestVerificationSubprocess$", "--", "pass"]
+command = [%q, "-test.run=^TestVerificationSubprocess$", "--", "from-file"]
 timeout_seconds = 10
 `, id, match, public, strings.TrimSuffix(runner, ".exe")))
 		git(root, "init", "--quiet")
@@ -164,11 +169,13 @@ timeout_seconds = 10
 		base := []string{"verify", "--requirement", "REQ-001", "--criterion", "SC-001", "--profile", "smoke"}
 		plan := okIn(root, append(slices.Clone(base), "--dry-run")...)
 		_, approval, _ := strings.Cut(plan, "Approval: ")
-		okIn(root, append(base, "--approve", strings.TrimSpace(approval))...)
+		if _, err := vtIn(root, append(base, "--approve", strings.TrimSpace(approval))...); (err == nil) != (outcome == "pass") {
+			t.Fatalf("verify with outcome %s: %v", outcome, err)
+		}
 		okIn(root, "evidence", "add-manual", "--requirement", "REQ-001", "--criterion", "SC-002",
 			"--author", "Reviewer", "--result", "passed", "--description", "Checked by hand")
-		if criterionState(root, "SC-001") != "VERIFIED" {
-			t.Fatal("local evidence is not current")
+		if want := map[string]string{"pass": "VERIFIED", "fail": "FAILED"}[outcome]; criterionState(root, "SC-001") != want {
+			t.Fatalf("local evidence is not current as %s", want)
 		}
 		bundle := filepath.Join(t.TempDir(), "run.zip")
 		if projectID != "" {
@@ -187,13 +194,14 @@ timeout_seconds = 10
 		t.Helper()
 		root := filepath.Join(t.TempDir(), "clone")
 		git(filepath.Dir(root), "-c", "core.autocrlf=false", "clone", "--quiet", origin, root)
+		write(root, "behavior.txt", "pass")
 		okIn(root, "init")
 		okIn(root, "requirements", "import", "--apply")
 		return root
 	}
 
 	t.Run("strict", func(t *testing.T) {
-		origin, revision, bundle := workspace("strict", portabilityProjectID)
+		origin, revision, bundle := workspace("strict", portabilityProjectID, "pass")
 		target := clone(origin)
 		preview := okIn(target, "evidence", "import", "--dry-run", bundle)
 		if !strings.Contains(preview, "Would import automated evidence: 1") || !strings.Contains(preview, "Commit: "+revision) {
@@ -259,7 +267,7 @@ timeout_seconds = 10
 	})
 
 	t.Run("portable", func(t *testing.T) {
-		origin, _, bundle := workspace("portable", portabilityProjectID)
+		origin, _, bundle := workspace("portable", portabilityProjectID, "pass")
 		target := clone(origin)
 		useMachine("laptop")
 		okIn(target, "evidence", "import", bundle)
@@ -268,8 +276,81 @@ timeout_seconds = 10
 		}
 	})
 
+	t.Run("latest", func(t *testing.T) {
+		// CI recorded a failure; the clone passes later. Importing the older bundle afterwards
+		// must not override the newer local outcome, and status and trend must agree.
+		origin, _, bundle := workspace("strict", portabilityProjectID, "fail")
+		target := clone(origin)
+		useMachine("ci")
+		base := []string{"verify", "--requirement", "REQ-001", "--criterion", "SC-001", "--profile", "smoke"}
+		plan := okIn(target, append(slices.Clone(base), "--dry-run")...)
+		_, approval, _ := strings.Cut(plan, "Approval: ")
+		okIn(target, append(base, "--approve", strings.TrimSpace(approval))...)
+		if output := okIn(target, "evidence", "import", bundle); !strings.Contains(output, "Imported automated evidence: 1") {
+			t.Fatalf("unexpected import:\n%s", output)
+		}
+		if state := criterionState(target, "SC-001"); state != "VERIFIED" {
+			t.Fatalf("an older imported failure overrides the newer local pass: %s", state)
+		}
+		var trend project.VerificationTrend
+		if err := json.Unmarshal([]byte(okIn(target, "history", "--trend", "--format", "json")), &trend); err != nil {
+			t.Fatal(err)
+		}
+		last := trend.Revisions[len(trend.Revisions)-1]
+		if len(last.Requirements) != 1 || last.Requirements[0].State != "VERIFIED" {
+			t.Fatalf("trend disagrees with status: %+v", last.Requirements)
+		}
+		// The manifest fingerprints the configuration committed at the exported revision.
+		original, err := os.ReadFile(filepath.Join(origin, "veritrellis.toml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		committed := sha256.Sum256(original)
+		write(origin, "veritrellis.toml", "# uncommitted edit\n"+string(original))
+		edited := filepath.Join(t.TempDir(), "edited.zip")
+		okIn(origin, "evidence", "export", "--output", edited)
+		for _, entry := range readZip(t, edited) {
+			if entry.name != "manifest.json" {
+				continue
+			}
+			var manifest struct{ Configuration map[string]string }
+			if err := json.Unmarshal(entry.data, &manifest); err != nil {
+				t.Fatal(err)
+			}
+			if manifest.Configuration["veritrellis.toml"] != hex.EncodeToString(committed[:]) {
+				t.Fatalf("manifest fingerprints the working tree: %v", manifest.Configuration)
+			}
+		}
+
+		// Bundle timestamps must use the fixed millisecond format that vt records.
+		files := readZip(t, bundle)
+		var digest [32]byte
+		var size int
+		for i := range files {
+			if files[i].name == "evidence.json" {
+				var records map[string]any
+				if err := json.Unmarshal(files[i].data, &records); err != nil {
+					t.Fatal(err)
+				}
+				records["automated"].([]any)[0].(map[string]any)["recorded_at"] = "2026-01-02T03:04:05Z"
+				data, err := json.Marshal(records)
+				if err != nil {
+					t.Fatal(err)
+				}
+				files[i].data, digest, size = data, sha256.Sum256(data), len(data)
+			}
+		}
+		resigned := writeZip(t, resign(t, files, private, func(m map[string]any) {
+			entry := m["files"].([]any)[0].(map[string]any)
+			entry["sha256"], entry["size"] = hex.EncodeToString(digest[:]), size
+		}))
+		if _, err := vtIn(target, "evidence", "import", resigned); err == nil || !strings.Contains(err.Error(), "invalid timestamp") {
+			t.Fatalf("expected an invalid timestamp rejection, got %v", err)
+		}
+	})
+
 	t.Run("identity", func(t *testing.T) {
-		origin, _, _ := workspace("strict", "")
+		origin, _, _ := workspace("strict", "", "pass")
 		t.Setenv(project.DefaultSigningKey, private)
 		_, err := vtIn(origin, "evidence", "export", "--output", filepath.Join(t.TempDir(), "run.zip"))
 		if err == nil || !strings.Contains(err.Error(), "add id =") {

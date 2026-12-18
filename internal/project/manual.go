@@ -124,7 +124,7 @@ func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []Criterio
 	for i := range criteria {
 		rows, err := conn.QueryContext(ctx, `
 			SELECT id, revision, context_hash, author, description, result, recorded_at, `+columns+`
-			FROM manual_evidence WHERE criterion_id = ? ORDER BY id DESC`, criteria[i].rowID)
+			FROM manual_evidence WHERE criterion_id = ? ORDER BY recorded_at DESC, id DESC`, criteria[i].rowID)
 		if err != nil {
 			return err
 		}
