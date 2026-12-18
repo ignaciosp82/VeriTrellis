@@ -55,11 +55,37 @@ def check_reference(binary):
         if actual != flags:
             raise ValueError(f"{name}: parser flags {actual} differ from help {flags}")
 
+    check_skill(commands)
     check_links(ROOT / "README.md")
     for page in CLI.glob("*.md"):
         check_links(page)
     for guide in ("configuration", "test-mappings", "quality-gates", "troubleshooting"):
         check_links(DOCS / (guide + ".md"))
+
+
+def check_skill(commands):
+    """Keep the agent skill in step with the CLI: every command is covered and
+    every vt invocation it shows uses a real command and its real flags."""
+    skill = ROOT / "internal/project/agent_skill"
+    pages = sorted(skill.rglob("*.md"))
+    text = "\n".join(read(page) for page in pages)
+    for name in commands:
+        if not re.search(r"\bvt " + re.escape(name) + r"(?![a-z-])", text):
+            raise ValueError(f"agent skill does not mention vt {name}")
+    snippets = re.findall(r"`(vt [^`\n]+)`", text)
+    for block in re.findall(r"```[a-z]*\n(.*?)```", text, re.DOTALL):
+        snippets += [line.strip() for line in block.splitlines() if line.strip().startswith("vt ")]
+    for snippet in snippets:
+        words = snippet.split()[1:]
+        names = [name for name in commands if words[: len(name.split())] == name.split()]
+        if not names:
+            raise ValueError(f"agent skill uses an unknown command: {snippet}")
+        name = max(names, key=len)
+        unknown = set(re.findall(r"(?<![a-z-])--[a-z-]+", snippet)) - commands[name]
+        if unknown:
+            raise ValueError(f"agent skill uses unknown flags {sorted(unknown)} in: {snippet}")
+    for page in pages:
+        check_links(page)
 
 
 def check_examples(binary, root):

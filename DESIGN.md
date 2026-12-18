@@ -634,7 +634,7 @@ Expose the project's verification data to a local MCP client. See the integratio
 
 ## 10. MCP Integration
 
-The initial agent integration uses one shared skill. Install it with `vt integrate --agent claude-code|codex|opencode`. The skill guides agents through linking test selectors to scenarios, reviewing JSON verification plans, and consulting report evidence. The three agents use the same `vt` executable from the project root.
+Agent integration uses one shared skill in the open Agent Skills format. `vt integrate` installs it in `.agents/skills`, read by Codex, OpenCode, GitHub Copilot, Cursor, Gemini CLI and most other agents, and `--agent` adds directories such as `.claude/skills` (Claude Code, ThinkRail) or `.kiro/skills`. A short `SKILL.md` covers the daily workflow (mapping tests to criteria, approved verification, change impact, failure investigation) and `references/` holds setup, runner, release and MCP details. A manifest of file hashes lets later releases update unedited copies and preserve local edits, and `vt integrate --check` reports stale copies. `scripts/check_cli_docs.py` fails when the skill omits a command or shows a flag that does not exist. All agents use the same `vt` executable from the project root.
 
 The client starts `vt mcp serve --project <path>` over MCP `stdio`. Standard output carries the protocol, and diagnostics go to standard error. See the [architecture guide](docs/architecture.md#local-mcp-server) for Codex and OpenCode setup. Compatible agents, including Claude Code and Codex, should be able to query verification without direct database access.
 
@@ -1116,7 +1116,7 @@ The original plan delivered the MVP in six phases: foundations, requirements eng
 | [v0.2.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.2.0) | Approved full verification batches, explicit importer selection, standalone HTML reports, GitHub Actions summaries. |
 | [v0.3.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.3.0) | Per-requirement verification history, evolution between revisions, pull request summaries, JavaScript CI pilot on GitHub Actions and GitLab. |
 | [v0.4.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.4.0) | Quality gates (13.10), verification badges (13.7), interactive HTML report, requirement retirement on reimport, MCP server improvements, importer hardening, Apache-2.0. |
-| [v0.5.0](https://github.com/ignaciosp82/VeriTrellis/milestone/1) (in progress) | JUnit XML results (13.16), dependency scanning with OSV-Scanner (13.2), evidence portability (13.12), verification trend (13.6), indirect impact (13.8). |
+| [v0.5.0](https://github.com/ignaciosp82/VeriTrellis/milestone/1) (in progress) | JUnit XML results (13.16), dependency scanning with OSV-Scanner (13.2), evidence portability (13.12), verification trend (13.6), indirect impact (13.8), agent skill for every Agent Skills client with safe updates. |
 
 ## 17. Out of Scope
 

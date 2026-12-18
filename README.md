@@ -36,8 +36,9 @@ meets its specification?
 - **Gate your CI** with quality policies and publish the result as badges.
 - **Share evidence** between CI jobs and machines as signed bundles that are
   checked against the project's trusted keys before import.
-- **Work with coding agents** through a project skill for Claude Code, Codex
-  and OpenCode, and a read-only MCP server.
+- **Work with coding agents** through a project skill for Claude Code, Codex,
+  OpenCode, GitHub Copilot, Cursor, Gemini CLI, Kiro and other agents that read
+  Agent Skills, and a read-only MCP server.
 
 ## Core concepts
 
@@ -199,9 +200,16 @@ classified by type, origin, method and freshness. See the
 
 ## Coding agents and MCP
 
-`vt integrate --agent claude-code|codex|opencode` installs a project skill
-that guides agents through mapping tests, previewing plans and reading
-evidence.
+`vt integrate` installs a project skill in `.agents/skills`, the shared
+[Agent Skills](https://agentskills.io) location read by Codex, OpenCode,
+GitHub Copilot, Cursor, Gemini CLI, Windsurf, Amp, Goose, Cline, Junie, Pi and
+others. Add `--agent claude-code`, `thinkrail`, `kiro`, `continue` or `trae` for
+agents with their own directory. The skill guides agents through mapping tests
+to criteria, previewing and approving verification, checking what a change
+affects and investigating failures, with references for setup, runners,
+releases and MCP. Rerun `vt integrate` after upgrading vt to update an unedited
+copy, and use `vt integrate --check` in CI. See
+[vt integrate](docs/cli/integrate.md).
 
 `vt mcp serve --project <path>` exposes the project to MCP clients over stdio.
 Its tools are read-only: `get_project_status`, `list_requirements`,
@@ -273,7 +281,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
 | [`vt badges`](docs/cli/badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |
 | [`vt gate`](docs/cli/gate.md) | Evaluate quality policies against recorded evidence. |
-| [`vt integrate`](docs/cli/integrate.md) | Install the project skill for a coding agent. |
+| [`vt integrate`](docs/cli/integrate.md) | Install or update the project skill for coding agents. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |
 
 ## Examples

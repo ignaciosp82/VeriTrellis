@@ -1,0 +1,45 @@
+# Profiles for each test runner
+
+A profile in `veritrellis.toml` has a `selector` that matches a mapped test exactly, a `command` as an argument array (executable first, no shell), a `timeout_seconds` from 1 to 86400 and a `result_format`. Narrow each command to the mapped test, because a failure elsewhere in the run can turn a passing case into `ERROR`.
+
+| `result_format` | Selector | Command |
+| --- | --- | --- |
+| `exit-code` (default) | Any project-defined name | Exit 0 passes, a normal nonzero exit fails |
+| `go-test-json` | `package::TestName` | `go test -json -count=1 -run ^TestName$ ./pkg` |
+| `pytest` | Exact pytest node, such as `tests/test_views.py::test_restore[compact]` | `command = ["python"]`; the interpreter needs pytest |
+| `junit-xml` | `classname::name` from the report | Any tool that writes JUnit XML to `{report_dir}` |
+
+```toml
+[profiles.negative-discount]
+selector = "negative-discount"
+command = ["node", "--test", "discount.test.mjs"]
+result_format = "exit-code"
+timeout_seconds = 30
+```
+
+## JUnit XML
+
+vt creates an empty directory for each run and deletes it afterwards. Pass it with `{report_dir}` inside any argument, or read `VT_JUNIT_REPORT_DIR` from the tool's configuration. Run the command once and read the XML to find the exact `classname` and `name`, because formats change between tool versions.
+
+| Tool | Command | Selector |
+| --- | --- | --- |
+| Node test runner | `node --test --test-reporter=junit --test-reporter-destination={report_dir}/node.xml --test-name-pattern=^adds item prices$ cart.test.mjs` | `test::adds item prices` |
+| Vitest | `node node_modules/vitest/vitest.mjs run --reporter=junit --outputFile={report_dir}/vitest.xml -t "^cart > adds$" src/cart.test.ts` | `src/cart.test.ts::cart > adds` |
+| Jest with jest-junit | `node node_modules/jest/bin/jest.js cart.test.js`, with `reporters: ["default", ["jest-junit", { outputDirectory: process.env.VT_JUNIT_REPORT_DIR }]]` in `jest.config.js` | `cart adds::cart adds` |
+| pytest | `python -m pytest -p no:cacheprovider --junitxml={report_dir}/pytest.xml tests/test_cart.py::test_total` | `tests.test_cart::test_total` |
+| gotestsum | `gotestsum --junitfile {report_dir}/go.xml -- -count=1 -run ^TestTotal$ ./cart` | `example.com/app/cart::TestTotal` |
+| Maven Surefire | `mvn -q -B test -Dtest=CartTest#total`, with a POM profile activated by `env.VT_JUNIT_REPORT_DIR` that sets Surefire's `reportsDirectory` to it | `com.example.CartTest::total` |
+| Gradle | `gradle --no-daemon test --rerun --tests com.example.CartTest.total`, with `System.getenv("VT_JUNIT_REPORT_DIR")?.let { reports.junitXml.outputLocation.set(file(it)) }` in `tasks.test` | `com.example.CartTest::total()` |
+| PHPUnit | `php vendor/bin/phpunit --log-junit {report_dir}/phpunit.xml --filter testTotal$ tests/CartTest.php` | `App.Tests.CartTest::testTotal` |
+| .NET with JunitXml.TestLogger | `dotnet test --filter FullyQualifiedName=App.Tests.CartTests.Total --logger junit;LogFilePath={report_dir}/dotnet.xml` | `App.Tests.CartTests::Total` |
+
+Pitfalls:
+
+- jest-junit reports cases excluded by `-t` as passed. Select Jest cases by test file, not by name.
+- Prefer the native `pytest` format when fixture errors should stay `ERROR`: JUnit XML reports them as `error`, which vt records as `FAILED` with failure kind `error`.
+- On Windows, local commands must be native executables. Call `node`, `java` or `python` directly instead of `npx`, `mvn.cmd` or `gradle.bat`.
+- A missing, duplicated or rerun-only (flaky) case is recorded as `ERROR`, never as a pass.
+
+## Other checks as profiles
+
+Anything that exits 0 on success can be a check: an HTTP contract test against an OpenAPI document, a mutation test that must kill a mutant, or a dependency policy that runs a scanner such as OSV-Scanner and fails on a known vulnerability. Map it to the criterion it proves, like any test.
