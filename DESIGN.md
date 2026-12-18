@@ -1,6 +1,6 @@
-# VeriTrellis Design and Roadmap
+# VeriTrellis Design
 
-This document records the product vision, proposed architecture, release scope, and development roadmap. It includes planned capabilities and illustrative designs. The [current OpenSpec specifications](openspec/specs/) define the behavior VeriTrellis is expected to support today.
+This document records the product vision, architecture, release scope and the design of each capability. It includes planned capabilities and illustrative designs. When each capability ships is planned in [GitHub milestones](https://github.com/ignaciosp82/VeriTrellis/milestones); see the [roadmap](ROADMAP.md). The [current OpenSpec specifications](openspec/specs/) define the behavior VeriTrellis is expected to support today.
 
 **Category**: Software engineering tool for AI-assisted development  
 **Model**: Local-first, open source, modular, and extensible  
@@ -748,9 +748,9 @@ No automated evidence available.
 
 Link to or cite original logs and evidence when possible. A web interface can follow delivery of the core engine.
 
-## 13. Delivered Capabilities and Next Increments
+## 13. Capabilities
 
-The [current specifications](openspec/specs/) define shipped behavior. Each increment below proposes a first implementation and a way to verify it. Command and configuration examples illustrate the intended interface. Consult the [README](README.md) for supported usage. Section 16 gives the proposed delivery order.
+The [current specifications](openspec/specs/) define shipped behavior. Each increment below proposes a first implementation and a way to verify it. Command and configuration examples illustrate the intended interface. Consult the [README](README.md) for supported usage. Each capability links the issues that track its pending work; the [roadmap](ROADMAP.md) explains how they are scheduled.
 
 ### 13.1. Mutation Testing
 
@@ -766,6 +766,8 @@ Measure whether linked tests detect changes to behavior. The [HTTP pilot](exampl
 
 **Outside this increment.** Generating mutations in the core or guessing links to requirements.
 
+**Tracking.** [#49](https://github.com/ignaciosp82/VeriTrellis/issues/49), [#50](https://github.com/ignaciosp82/VeriTrellis/issues/50)
+
 ### 13.2. Security Testing
 
 Check locked dependencies against project policy. The [dependency scan pilot](examples/dependency-scan/) runs a pinned [OSV-Scanner](https://github.com/google/osv-scanner) offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001](openspec/specs/dependency-security/).
@@ -778,9 +780,9 @@ Check locked dependencies against project policy. The [dependency scan pilot](ex
 
 **Acceptance and verification.** CI runs the fixtures through vt and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Diagnostics are retained in the CI artifact and the report.
 
-**Future work.** A native scanner result format or `security.minimum_severity` setting in vt, other ecosystems and a Go pilot with govulncheck.
-
 **Outside this increment.** Secret scanning, static analysis and configuration checks need separate policies and pilots.
+
+**Tracking.** [#45](https://github.com/ignaciosp82/VeriTrellis/issues/45), [#46](https://github.com/ignaciosp82/VeriTrellis/issues/46), [#61](https://github.com/ignaciosp82/VeriTrellis/issues/61)
 
 ### 13.3. Contract Testing
 
@@ -796,6 +798,8 @@ Detect API incompatibilities. The [HTTP pilot](examples/http-contract/) checks a
 
 **Outside this increment.** Consumer-driven contracts, schema compatibility across releases, AsyncAPI and GraphQL are later candidates.
 
+**Tracking.** [#51](https://github.com/ignaciosp82/VeriTrellis/issues/51), [#62](https://github.com/ignaciosp82/VeriTrellis/issues/62)
+
 ### 13.4. AI-Assisted Verification
 
 Help reviewers find tests for uncovered criteria. Current mappings require explicit links.
@@ -809,6 +813,8 @@ Help reviewers find tests for uncovered criteria. Current mappings require expli
 **Acceptance and verification.** Use a deterministic provider. Reject an unknown selector, dismiss a valid suggestion without changing mappings, then approve it. Verify that only a separate successful run supplies passing test evidence.
 
 **Outside this increment.** Automatic test approval, autonomous execution and mandatory hosted services.
+
+**Tracking.** [#54](https://github.com/ignaciosp82/VeriTrellis/issues/54)
 
 ### 13.5. Continuous Verification
 
@@ -824,6 +830,8 @@ Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js
 
 **Outside this increment.** Replacing the project build or treating missing history as a confirmed regression.
 
+**Tracking.** [#48](https://github.com/ignaciosp82/VeriTrellis/issues/48)
+
 ### 13.6. Verification History
 
 Track changes over several revisions. [`vt history --trend`](docs/cli/history.md#trend-across-revisions) summarizes verification along recent commits, alongside the per-requirement history and the two-revision comparison of `vt diff`.
@@ -838,11 +846,11 @@ Track changes over several revisions. [`vt history --trend`](docs/cli/history.md
 
 **Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically, non-first-parent paths, trend charts in the HTML report and an MCP tool.
 
+**Tracking.** [#43](https://github.com/ignaciosp82/VeriTrellis/issues/43), [#44](https://github.com/ignaciosp82/VeriTrellis/issues/44), [#59](https://github.com/ignaciosp82/VeriTrellis/issues/59)
+
 ### 13.7. Verification Badges
 
 Publish verification results in project READMEs. `vt badges` renders SVG, Shields-compatible JSON and Markdown. After each successful verification of main, CI publishes the badge JSON and the HTML report to GitHub Pages, and the repository README reads them through Shields.io. A failed run publishes nothing and the previous snapshot stays online.
-
-**Future work.** Mutation and security indicators, once Sections 13.1 and 13.2 produce comparable metrics.
 
 **Proposed approach.** Render SVG and Shields-compatible JSON from the report model. Generate Markdown links to the revision report. Show status, verified requirements divided by all in scope, and regressions against a supplied base.
 
@@ -853,6 +861,8 @@ Publish verification results in project READMEs. `vt badges` renders SVG, Shield
 **Acceptance and verification.** Compare labels with JSON reports for pass, regression and recovery. Use green for success, red for confirmed failure and grey for unknown. Show unavailable for an empty denominator or absent comparison. Check links and escape SVG text.
 
 **Outside this increment.** Hosting a badge service or embedding private evidence in public assets.
+
+**Tracking.** [#47](https://github.com/ignaciosp82/VeriTrellis/issues/47), [#50](https://github.com/ignaciosp82/VeriTrellis/issues/50)
 
 ### 13.8. Advanced Impact Analysis
 
@@ -868,6 +878,8 @@ Identify indirect effects of a change. With [`impact.graph`](docs/configuration.
 
 **Outside this increment.** Claiming that unlinked requirements are unaffected or silently narrowing full verification. Generating graphs inside vt, language-specific parsers, symbol-level impact and using the graph in gates or badges.
 
+**Tracking.** [#60](https://github.com/ignaciosp82/VeriTrellis/issues/60)
+
 ### 13.9. Advanced MCP Integration
 
 Allow agents to request reviewed actions. The [current server](openspec/specs/local-mcp/) exposes local read-only queries.
@@ -881,6 +893,8 @@ Allow agents to request reviewed actions. The [current server](openspec/specs/lo
 **Acceptance and verification.** Check that default sessions cannot execute. Deny a stale or replayed approval and confirm one approved request records the same evidence as the CLI.
 
 **Outside this increment.** Arbitrary shell commands. Mapping proposals and manual evidence writes require separate permissions and specifications.
+
+**Tracking.** [#53](https://github.com/ignaciosp82/VeriTrellis/issues/53), [#64](https://github.com/ignaciosp82/VeriTrellis/issues/64)
 
 ### 13.10. Quality Gates
 
@@ -910,6 +924,8 @@ Allow new formats without core changes. Current adapters ship with vt.
 
 **Outside this increment.** Automatic plugin discovery or installation. Runners and exporters follow after the importer contract stabilizes. The JUnit XML runner (Section 13.16) already covers most test frameworks without a plugin.
 
+**Tracking.** [#52](https://github.com/ignaciosp82/VeriTrellis/issues/52), [#63](https://github.com/ignaciosp82/VeriTrellis/issues/63)
+
 ### 13.12. Evidence Portability
 
 Reuse evidence across CI jobs and developer machines. [`vt evidence export`](docs/cli/evidence-export.md) writes a signed bundle for one commit and [`vt evidence import`](docs/cli/evidence-import.md) records it in another workspace of the same project.
@@ -923,6 +939,8 @@ Reuse evidence across CI jobs and developer machines. [`vt evidence export`](doc
 **Acceptance and verification.** Round-trip a run between clean workspaces. Reimport it without duplicates. Reject altered artifacts, path traversal, untrusted signers, unknown commits and foreign projects. Keep valid evidence historical when the current context differs.
 
 **Outside this increment.** Transferring credentials, approving commands, granting trust based on a checksum alone, keyless signing (Sigstore) and re-exporting imported evidence.
+
+**Tracking.** [#58](https://github.com/ignaciosp82/VeriTrellis/issues/58)
 
 ### 13.13. Test Quality Analysis
 
@@ -938,6 +956,8 @@ Identify unreliable checks. Existing history records individual attempts.
 
 **Outside this increment.** Automatically disabling tests or inferring redundancy from identical outcomes.
 
+**Tracking.** [#55](https://github.com/ignaciosp82/VeriTrellis/issues/55)
+
 ### 13.14. Release Verification
 
 Give maintainers a consolidated assessment for a release candidate. Current reports compare two revisions.
@@ -951,6 +971,8 @@ Give maintainers a consolidated assessment for a release candidate. Current repo
 **Acceptance and verification.** Compare a candidate with its predecessor. Run passing, regressing and incomplete candidates. Confirm every decision resolves to evidence for the intended commit and that missing required artifacts prevent approval.
 
 **Outside this increment.** Publishing releases, signing binaries or overriding maintainer approval.
+
+**Tracking.** [#56](https://github.com/ignaciosp82/VeriTrellis/issues/56)
 
 ### 13.15. Bounded MCP Responses
 
@@ -966,6 +988,8 @@ Keep MCP results small enough for agent context windows. On this repository, `ge
 
 **Outside this increment.** Changing the CLI output or removing the current full-status query without a migration note.
 
+**Tracking.** [#42](https://github.com/ignaciosp82/VeriTrellis/issues/42)
+
 ### 13.16. JUnit XML Results
 
 Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, Node, gotestsum, Maven, Gradle, .NET, PHPUnit and pytest can all produce it, so one adapter gives case-level evidence across most languages.
@@ -980,7 +1004,7 @@ Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, 
 
 **Outside this increment.** Storing report content as evidence and test discovery without execution.
 
-**Future work.** Record whether a failed case came from a JUnit `failure` or `error` element as evidence detail and show it in reports, so the distinction survives the `FAILED` normalization. This needs a database schema migration. Add a CI check that runs a `junit-xml` profile in a real Docker container. The container bootstrap is currently tested under `/bin/sh` on the host, and the Docker CI job covers only the isolation boundary.
+**Tracking.** [#39](https://github.com/ignaciosp82/VeriTrellis/issues/39), [#40](https://github.com/ignaciosp82/VeriTrellis/issues/40)
 
 ## 14. First Release Scope (MVP)
 
@@ -1082,81 +1106,17 @@ On each supported target, in a clean environment without Go, Python, or Node.js,
 
 The workflow records individual pytest case evidence in a Python project and evidence from an authorized generic profile in at least one project in another language. Both workflows produce status and reports through the same engine.
 
-## 16. Development Roadmap
+## 16. Delivery History
 
-Phases 1–7 record the original rollout and delivered integrations. Phases 8–11 propose an order for the increments in Section 13. Each increment needs an OpenSpec change and verification with vt before it is considered delivered.
+The original plan delivered the MVP in six phases: foundations, requirements engine, verification engine, Git and regressions, reporting, and stabilization. Later work shipped by release. Pending work is planned in [GitHub milestones](https://github.com/ignaciosp82/VeriTrellis/milestones), as described in the [roadmap](ROADMAP.md). Each capability needs an OpenSpec change and verification with vt before it is considered delivered.
 
-### Phase 1 — Foundations
-
-- Prepare the repository and write the four technical documents in Section 19 before implementation.
-- Initialize OpenSpec and turn CA-002 into the first capability specification, with identifiable requirements and scenarios.
-- Create the Go module and the `vt` executable in `cmd/vt`.
-- Define the modular architecture and data models.
-- Set up SQLite and implement TOML configuration.
-- Define authorized profiles and isolation requirements.
-- Add internal tests.
-
-**Outcome**. Executable core.
-
-### Phase 2 — Requirements Engine
-
-- Recognize sources and import the formats in Section 2.4.
-- Test representative artifacts from each source, including generic Markdown. Use VeriTrellis's import specification to test the OpenSpec importer end to end.
-- Manage requirements, acceptance criteria, links, traceability, and status.
-
-**Outcome**. Requirement and acceptance criterion management.
-
-### Phase 3 — Verification Engine
-
-- Define the runner interface and support pytest.
-- Run authorized commands under the execution policy established in Phase 1.
-- Normalize results and record automated and manual evidence.
-- Enforce timeouts and secure execution controls.
-
-**Outcome**. Execution and recording of real verification runs.
-
-### Phase 4 — Git and Regressions
-
-- Detect and compare revisions.
-- Identify modified files and assess impact.
-- Compare runs and detect regressions.
-
-**Outcome**. Analysis of code changes.
-
-### Phase 5 — Reporting
-
-- Add project summaries, Markdown and JSON reports, verification history, and coverage metrics.
-
-**Outcome**. Readable project audits.
-
-### Phase 6 — Stabilization
-
-- Run comprehensive tests, including security and regression checks.
-- Write user documentation and real examples.
-- Build, publish, and test installation of Windows, macOS, and Linux binaries.
-- Publish version 0.1.0.
-
-**Outcome**. An MVP usable by others.
-
-### Phase 7 — Delivered Integrations and Pilots
-
-The local read-only MCP server and standalone HTML reports are available. The JavaScript CI, HTTP contract and mutation pilots demonstrate specific workflows. Client compatibility in CA-013 requires a separate check for each client.
-
-### Phase 8 — CI Decisions and Visibility
-
-Start with dependency scanning (13.2), then quality gates (13.10) and badges (13.7). Validate them together in an existing downstream pipeline (13.5). The job decision, badge and report should agree for the same revision and policy.
-
-### Phase 9 — Evidence and Change Analysis
-
-Move evidence between environments (13.12, delivered), build multi-revision history (13.6, delivered) and evaluate indirect impact (13.8, delivered). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
-
-### Phase 10 — External Tools and Agent Workflows
-
-Extend mutation and contract pilots (13.1, 13.3), build on the JUnit XML runner (13.16, delivered), test the external adapter interface (13.11), then bound MCP response sizes (13.15), add authorized MCP requests (13.9) and reviewed AI suggestions (13.4). Demonstrate that proposed mappings require approval and that verified results trace back to actual checks.
-
-### Phase 11 — Test Reliability and Release Readiness
-
-Use comparable attempts to identify unreliable tests (13.13) and consolidate the release assessment (13.14). Verify that maintainers can trace the decision to the candidate commit and inspect missing or conflicting evidence.
+| Release | Highlights |
+| --- | --- |
+| [v0.1.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.1.0) | MVP: configuration, SQLite storage, requirement import, test mappings, authorized verification profiles, evidence, status engine, Git change detection, explicit impact, regressions, Markdown and JSON reports, binaries for Windows, macOS and Linux. |
+| [v0.2.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.2.0) | Approved full verification batches, explicit importer selection, standalone HTML reports, GitHub Actions summaries. |
+| [v0.3.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.3.0) | Per-requirement verification history, evolution between revisions, pull request summaries, JavaScript CI pilot on GitHub Actions and GitLab. |
+| [v0.4.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.4.0) | Quality gates (13.10), verification badges (13.7), interactive HTML report, requirement retirement on reimport, MCP server improvements, importer hardening, Apache-2.0. |
+| [v0.5.0](https://github.com/ignaciosp82/VeriTrellis/milestone/1) (in progress) | JUnit XML results (13.16), dependency scanning with OSV-Scanner (13.2), evidence portability (13.12), verification trend (13.6), indirect impact (13.8). |
 
 ## 17. Out of Scope
 
@@ -1217,6 +1177,6 @@ Build a maintainable, tested, and documented verification engine for existing so
 14. Use clear interfaces and typed data models.
 15. Justify any scope expansion.
 
-The foundational documentation consists of [architecture](docs/architecture.md), the [data model](docs/data-model.md), the [implementation plan](docs/implementation-plan.md), and [security](docs/security.md). Use these documents before beginning Phase 1, then follow the development sequence in Section 16.
+The foundational documentation consists of [architecture](docs/architecture.md), the [data model](docs/data-model.md), the [implementation plan](docs/implementation-plan.md), and [security](docs/security.md). Use these documents before implementing a capability, and plan the work through the [roadmap](ROADMAP.md).
 
 **Success criterion**. A user can open a supported software project, initialize VeriTrellis, import requirements, link tests, run verifications, and produce a report grounded in evidence. The report shows which features satisfy their specifications, which fail, and which remain unproven.

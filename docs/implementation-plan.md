@@ -62,7 +62,7 @@ The [self-verification inventory](../specs/coverage-gaps.json) lists criteria
 still pending in the main job. Remove an entry when its test is linked and
 passes. Inspect the complete report as well as the selected checks.
 
-For generic Markdown, copy `ROADMAP.md` into the disposable Git project
+For generic Markdown, copy `DESIGN.md` into the disposable Git project
 and add it to `[paths].specifications`. Verify that `vt scan` lists its
 `CA-xxx` headings, and that `vt requirement CA-002` points to the original
 heading after import. Use the `import-markdown` profile for `IMP-002-02`

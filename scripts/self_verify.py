@@ -199,7 +199,7 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         directories = ("cmd", "docs", "examples", "internal", "openspec/specs", "openspec/changes", "scripts", "specs")
         files = ("go.mod", "go.sum", "README.md", "ROADMAP.md")
         # Older base revisions may lack these root files.
-        optional_files = ("LICENSE", "PRIVACY.md")
+        optional_files = ("LICENSE", "PRIVACY.md", "DESIGN.md")
         for name in directories:
             shutil.copytree(source / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
         for name in (*files, *optional_files):
