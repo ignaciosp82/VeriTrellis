@@ -249,12 +249,20 @@ appears as a diagnostic alongside status and evidence.
 ## Coding agents
 
 Put `vt` on the agent's PATH and install the project skill from the project
-root. Use `vt integrate --agent claude-code` for `.claude/skills`, or
-`vt integrate --agent codex` or `vt integrate --agent opencode` for the
-shared `.agents/skills` location. Repeat installations accept an identical
-skill and preserve locally edited files.
+root. `vt integrate` writes it to the shared `.agents/skills` location, which
+most agents read. Repeat `--agent` for agents with their own directory, such
+as `claude-code` or `thinkrail` (`.claude/skills`), `kiro`, `continue` and
+`trae`. See [vt integrate](cli/integrate.md) for the full list.
 
-The skill guides agents to add a test selector under the scenario's
+Each copy has a `.veritrellis-skill.json` manifest with the hash of every
+installed file. A later release updates files that still match the manifest,
+or a SKILL.md installed by v0.4.0 or earlier, and refuses to touch local
+edits unless `--force` is given. `vt integrate --check` reports missing,
+outdated or edited copies without writing.
+
+`SKILL.md` keeps the daily workflow short, and `references/` holds setup,
+runner, release and MCP details that the agent opens only when needed. The
+skill guides agents to add a test selector under the scenario's
 `criteria[].tests` in a configured YAML mapping and match it to a profile
 in `veritrellis.toml`. Agents can read the mapping with
 `vt requirement --format json <id>` and request JSON from either

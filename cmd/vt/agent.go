@@ -7,25 +7,70 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 
 	"veritrellis/internal/project"
 )
 
+type agentList []string
+
+func (a *agentList) String() string { return strings.Join(*a, ",") }
+
+func (a *agentList) Set(value string) error {
+	*a = append(*a, value)
+	return nil
+}
+
 func integrate(root string, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("vt integrate", flag.ContinueOnError)
 	flags.SetOutput(out)
-	agent := flags.String("agent", "", "coding agent: claude-code, codex or opencode")
+	var agents agentList
+	flags.Var(&agents, "agent", "coding agent, repeatable (default agents): "+strings.Join(project.AgentNames(), ", "))
+	force := flags.Bool("force", false, "replace skill files that have local edits")
+	check := flags.Bool("check", false, "report whether the installed skill is current without writing")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *agent == "" {
-		return errors.New("use vt integrate --agent claude-code|codex|opencode")
+	if flags.NArg() != 0 {
+		return errors.New("use vt integrate [--agent <name>]... [--force] [--check]")
 	}
-	path, err := project.InstallAgentSkill(root, *agent)
+	results, err := project.InstallAgentSkill(root, agents, project.SkillOptions{Force: *force, Check: *check})
+	for _, result := range results {
+		skill := result.Path + "/SKILL.md"
+		var line string
+		switch result.State {
+		case project.SkillInstalled, project.SkillCurrent:
+			line = "Skill available at: " + skill
+			if *check {
+				line = "Skill current: " + skill
+			}
+		case project.SkillUpdated:
+			line = "Skill updated at: " + skill
+		case project.SkillReplaced:
+			line = "Skill replaced local edits at: " + skill + " (" + strings.Join(result.Edited, ", ") + ")"
+		case project.SkillMissing:
+			line = "Skill missing: " + skill
+		case project.SkillOutdated:
+			line = "Skill outdated: " + skill
+		case project.SkillEdited:
+			line = "Skill edited locally: " + skill + " (" + strings.Join(result.Edited, ", ") + ")"
+		}
+		if _, writeErr := fmt.Fprintln(out, line); writeErr != nil {
+			return writeErr
+		}
+	}
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(out, "Skill available at:", path)
+	if *check {
+		for _, result := range results {
+			if result.State != project.SkillCurrent {
+				return errors.New("the skill is not current: run vt integrate to install or update it")
+			}
+		}
+		return nil
+	}
+	_, err = fmt.Fprintln(out, "Read-only MCP server for the agent: vt mcp serve --project <absolute project path>")
 	return err
 }
 

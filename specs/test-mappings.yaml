@@ -245,10 +245,18 @@ requirements:
     criteria:
       - id: AGT-001-01
         tests:
-          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+          - "veritrellis/cmd/vt::TestIntegrateAgentSkill"
       - id: AGT-001-02
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: AGT-001-03
+        tests:
+          - "veritrellis/cmd/vt::TestIntegrateAgentSkill"
+      - id: AGT-001-04
+        tests:
+          - "veritrellis/cmd/vt::TestIntegrateAgentSkill"
+      - id: AGT-001-05
+        tests: [cli-reference]
   - id: IMP-002
     criteria:
       - id: IMP-002-01

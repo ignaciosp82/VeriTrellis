@@ -97,7 +97,7 @@ timeout_seconds = 10
 	write("other.txt", "stable")
 	commit := func(message string) {
 		t.Helper()
-		git("add", claudeSkill, sharedSkill, "openspec", "mapping.yaml", "tasks.yaml", "work", "veritrellis.toml", "behavior.txt", "other.txt", "unknown.txt")
+		git("add", ".claude", ".agents", "openspec", "mapping.yaml", "tasks.yaml", "work", "veritrellis.toml", "behavior.txt", "other.txt", "unknown.txt")
 		git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", message)
 	}
 	write("unknown.txt", "first")

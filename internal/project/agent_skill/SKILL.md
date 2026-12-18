@@ -1,12 +1,25 @@
 ---
 name: veritrellis
-description: Use vt to inspect requirements, link tests to scenarios, preview verification and report evidence when implementing or checking a specification.
+description: Use vt (VeriTrellis) to trace requirements and acceptance criteria to tests, check what a change affects, run approved verification and report revision-bound evidence. Use it when implementing, testing or reviewing work against a specification, or when setting up vt, CI gates, badges or evidence bundles.
 ---
 
-# Verify a scenario with VeriTrellis
+# Verify requirements with VeriTrellis
 
-1. From the project root, run `vt requirement --format json <requirement-id>`. Identify the exact imported criterion ID and the behavior it specifies. If the source changed, preview `vt requirements import` and apply the relevant import with `vt requirements import --apply` before verifying.
-2. Identify or write a test that asserts the behavior of that criterion. In a YAML file listed under `[paths].mappings` in `veritrellis.toml`, add its selector to the criterion's `tests` list. Merge with existing entries and preserve other links. A requirement-level test is a reference. Scenario coverage requires a criterion-level link. If the criterion uses manual review, resolve that choice before adding an automated mapping.
+`vt` links imported requirements and their criteria to tests, runs approved checks and records evidence for the exact Git revision. Run every command from the project root. Prefer `--format json` when you parse output.
+
+## Rules
+
+- Never pass `--approve` until the person has seen the preview: the selected criteria, commands, execution mode and timeouts. Approve only the digest of the plan they accepted. If anything changes, preview again.
+- Verification needs a clean Git revision. Commit pending work following the project's workflow first, or report the blocker. Write generated files (reports, badges, bundles) outside the checkout.
+- A mapping, a preview, or a blocked, excluded or unavailable check is pending evidence. Report only recorded results as verified.
+- Never record a manual review on your own judgment. Prepare `vt evidence add-manual` for the person and run it only with their decision, observations and name.
+- Never read, print or commit a private signing key.
+- If the project has no `veritrellis.toml`, read [setup](references/setup.md) first.
+
+## Implement or test a criterion
+
+1. Inspect the requirement: `vt requirement --format json <requirement-id>`. Find the exact criterion ID and the behavior it specifies. If the specification changed, preview `vt requirements import`, check removals (`retire`, `retire-criteria`) and apply with `vt requirements import --apply`.
+2. Write or find a test that asserts that behavior. In a YAML file listed under `[paths].mappings`, add its selector to the criterion's `tests`. Keep existing links. A requirement-level test is only a reference: coverage needs a criterion-level link. Add implementation files under `files` so changed selection can find them.
 
    ```yaml
    requirements:
@@ -15,9 +28,10 @@ description: Use vt to inspect requirements, link tests to scenarios, preview ve
          - id: SC-042-01
            tests:
              - "example.com/app/internal/auth::TestExpiredTokenIsRejected"
+           files: [internal/auth/token.go]
    ```
 
-3. Reuse a profile in `veritrellis.toml` with that exact selector, or configure a profile using the project's runner and result format. Choose a command that selects the mapped test and preserve the project's execution policy.
+3. Reuse a profile in `veritrellis.toml` whose `selector` matches exactly, or add one for the project's runner. See [runners](references/runners.md) for each result format and per-tool commands.
 
    ```toml
    [profiles.expired-token]
@@ -27,7 +41,29 @@ description: Use vt to inspect requirements, link tests to scenarios, preview ve
    timeout_seconds = 60
    ```
 
-   For other frameworks that write JUnit XML (Jest, Vitest, Node, gotestsum, Maven, Gradle, pytest), use `result_format = "junit-xml"`, write the report to `{report_dir}` and use the report's `classname::name` as the selector. See the project's configuration documentation for per-tool commands.
+4. Commit, then preview: `vt verify --requirement <id> --criterion <id> --profile <name> --dry-run --format json`. Present the plan and, once approved, run the same selection with `--approve <digest>` in place of `--dry-run --format json`.
+5. Report with `vt status --format json` or `vt requirement --format json <id>`: evidence IDs, outcome and anything still pending.
 
-4. Reinspect the mapping, then use `vt verify --requirement <requirement-id> --criterion <criterion-id> --profile <name> --dry-run --format json`. For revision-wide verification use `vt verify --changed --base <revision> --dry-run --format json`. Verification requires a clean Git revision. If changes are pending, report the blocker and respect the project's commit workflow.
-5. Present the selected criteria, commands and execution mode for approval. Pass the approved digest with `--approve <digest>` in place of `--dry-run --format json`. If the plan changes, preview again. Use `vt report --format json` to report evidence IDs and outcome. Treat a mapping, a preview, and an unavailable or blocked check as pending evidence.
+A criterion that needs human judgment is mapped with `manual: true` and no tests. Ask the person to review it and record the result with `vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text>`.
+
+## Check what a change affects
+
+- `vt diff --base <revision> --format json` compares the head with an ancestor: affected checks, regressions, removed requirements and changed files with unknown impact.
+- `vt verify --changed --base <revision> --dry-run --format json` selects checks linked to changed files. With an `[impact].graph`, it also selects checks inferred through dependencies and shows the path. `--explicit-only` skips inferred checks.
+- Files with unknown impact (`not_in_graph`, `no_linked_dependents`) are not unaffected. Say so, and offer `vt verify --all` or new links.
+- `vt verify --all --dry-run --format json` previews every configured check. Review blocked and excluded entries before approving.
+
+## Investigate failures
+
+- `vt status --format json` lists the current state of every requirement. A failed JUnit case shows `failure_kind`: `failure` for an assertion, `error` for a crash or broken fixture.
+- `vt history --format json <requirement-id>` lists every attempt and review, including retries. Alternating outcomes on the same revision suggest a flaky test.
+- `vt history --trend --format json` shows verification across recent revisions and marks regressions, recoveries and gaps.
+
+## More
+
+- [Setup](references/setup.md): `vt init`, `vt scan`, importers, configuration, Docker isolation and the dependency graph.
+- [Runners](references/runners.md): profiles for Go, pytest, exit codes and JUnit XML tools.
+- [Release](references/release.md): `vt gate`, `vt badges`, `vt report`, signed evidence bundles and CI.
+- [MCP](references/mcp.md): read-only queries when the vt MCP server is connected.
+
+`vt integrate --check` reports whether this skill matches the installed vt. `vt integrate` updates an unedited copy.
