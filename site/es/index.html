@@ -132,7 +132,8 @@ Evidence: 1</code></pre>
             <h3>¿Qué ha roto este cambio?</h3>
             <p><code>vt diff</code> enumera los requisitos vinculados a los archivos modificados. Cuando la comprobación vuelve a ejecutarse,
               el historial y el informe marcan el criterio como regresión frente a la revisión base.
-              <code>vt history --trend</code> sigue los mismos requisitos a lo largo de los últimos commits.</p>
+              <code>vt history --trend</code> sigue los mismos requisitos a lo largo de los últimos commits.
+              Con un grafo de dependencias, un cambio en código compartido llega también a los requisitos que dependen de él, con el camino que lo explica.</p>
             <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/diff.md">Comparar revisiones</a> (en inglés)
           </div>
 <pre class="term"><code><span class="p">$</span> vt diff --base a8aaddc

@@ -1,0 +1,21 @@
+requirements:
+  - id: STO-001
+    criteria:
+      - id: STO-001-01
+        files: [src/discount.mjs]
+        tests: [discount-rounding]
+  - id: STO-002
+    criteria:
+      - id: STO-002-01
+        files: [src/cart.mjs]
+        tests: [cart-total]
+  - id: STO-003
+    criteria:
+      - id: STO-003-01
+        files: [src/checkout.mjs]
+        tests: [receipt-total]
+  - id: STO-004
+    criteria:
+      - id: STO-004-01
+        files: [src/catalog.mjs]
+        tests: [catalog-prices]

@@ -45,6 +45,7 @@ result_format = "exit-code"
 | `paths.mappings` | List of [YAML mapping files](test-mappings.md). |
 | `git.base_revision` | Default comparison ancestor. The first parent is used when unset. Regression gates require an explicit base. |
 | `security.execution_mode`, `security.allow_network` | Explicitly choose trusted local execution with true or Docker with false. |
+| `impact.graph` | Optional project-relative JSON [dependency graph](#dependency-graph), committed with the code. Changed selection also follows reverse dependencies. |
 | `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 
 ## Profiles
@@ -57,6 +58,33 @@ Each named profile has a selector matching a mapped test, an argument array and 
 | `go-test-json` | Use `package::TestName` and a matching `go test -json -count=1 -run ...` invocation. See [project profiles](../specs/verification.toml). |
 | `pytest` | Use an exact node such as `tests/test_views.py::test_restore[compact]`. Set `command = ["python"]`. The interpreter must have pytest installed. |
 | `junit-xml` | Use `classname::name` from the report. The command writes JUnit XML to `{report_dir}` or `VT_JUNIT_REPORT_DIR`. See [JUnit XML reports](#junit-xml-reports). |
+
+## Dependency graph
+
+Explicit links only cover the files you map. A shared helper that no criterion names has unknown impact. Supply a dependency graph so `vt diff`, `vt verify --changed`, `vt report` and MCP can follow it to the code that uses it. See the [impact graph example](../examples/impact-graph/).
+
+```toml
+[impact]
+graph = "dependencies.json"
+```
+
+```json
+{
+  "version": 1,
+  "modules": {
+    "money": { "paths": ["src/money.mjs"] },
+    "cart": { "paths": ["src/cart.mjs"], "depends_on": ["money", "checkout"] },
+    "checkout": { "paths": ["src/checkout.mjs"], "depends_on": ["cart"] }
+  }
+}
+```
+
+- A module groups paths and lists the modules it depends on. Use one module per file for a file-level graph. Paths follow the `paths.specifications` pattern rules, including `**`.
+- Generate the file with your own tools, such as `go list -deps -json`, madge `--json` or pydeps, and commit it. vt reads it from Git at the base and head revisions and merges both, so a dependency removed by the change still counts.
+- A criterion is inferred when a module that depends, directly or transitively, on the module of a changed file covers one of its linked files: criterion, requirement or task files, the specification source or a pytest test file. A file in the same module as a changed file is also reached. Each criterion appears once with the shortest path.
+- Inferred candidates never replace explicit links. `--explicit-only` limits `vt verify --changed` to explicit links.
+- A changed file outside every module stays unknown as `not_in_graph`. A file whose dependents have no links stays unknown as `no_linked_dependents`. Neither is reported as unaffected.
+- `vt diff`, `vt verify --changed` and MCP fail on an unknown version, a dependency on a missing module, paths outside the project, unknown fields, more than 20 000 modules, more than 10 MB, or a graph that is not committed at the head revision. `vt report`, `vt gate` and `vt badges` do not depend on the graph: they record the problem as "Dependency graph not used" and keep explicit impact.
 
 ## JUnit XML reports
 

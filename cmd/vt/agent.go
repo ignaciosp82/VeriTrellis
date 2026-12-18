@@ -60,6 +60,8 @@ type previewCheck struct {
 	ResultFormat   string   `json:"result_format"`
 	TimeoutSeconds int      `json:"timeout_seconds"`
 	Execution      string   `json:"execution"`
+	Impact         string   `json:"impact,omitempty"`
+	ImpactPath     []string `json:"impact_path,omitempty"`
 }
 
 func executionDescription(plan project.VerificationPlan) string {
@@ -77,6 +79,14 @@ func writeVerificationPreview(out io.Writer, plans []project.VerificationPlan, c
 		Blocked    string                `json:"blocked,omitempty"`
 	}{
 		Checks: previewChecks(plans), Comparison: comparison, Approval: approval, Blocked: blocked,
+	}
+	if comparison != nil && comparison.ImpactGraph != "" {
+		for i := range preview.Checks {
+			preview.Checks[i].Impact = "explicit"
+			if path := comparison.PlanImpact(i); path != nil {
+				preview.Checks[i].Impact, preview.Checks[i].ImpactPath = "inferred", path
+			}
+		}
 	}
 	return json.NewEncoder(out).Encode(preview)
 }

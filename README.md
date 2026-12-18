@@ -151,7 +151,9 @@ Criteria that need human judgment are marked `manual: true` and recorded with
 ## Use in CI
 
 - `vt verify --changed --base HEAD~1` selects only the checks linked to
-  changed files. Unlinked files can have unknown impact.
+  changed files. Unlinked files can have unknown impact. With a
+  [dependency graph](docs/configuration.md#dependency-graph) it also selects
+  checks reached through dependencies and explains each path.
 - `vt diff --base HEAD~1` lists affected checks, regressions and removed
   requirements between revisions.
 - `vt history --trend --limit 10` shows verified requirements over the total

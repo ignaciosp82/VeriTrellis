@@ -27,6 +27,8 @@ vt mcp serve --project /absolute/path/to/project
 ## Example output
 
 The server waits for a client handshake. A tools/list response includes get_project_status.
+With a [dependency graph](../configuration.md#dependency-graph), `get_affected_requirements`
+also returns `inferred` criteria with their dependency path and `unknown_reasons`, read from the graph at HEAD.
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 

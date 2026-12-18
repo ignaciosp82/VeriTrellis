@@ -41,6 +41,9 @@ type configuration struct {
 	Evidence struct {
 		Trust evidenceTrust `toml:"trust,omitempty"`
 	} `toml:"evidence,omitempty"`
+	Impact struct {
+		Graph string `toml:"graph,omitempty"`
+	} `toml:"impact,omitempty"`
 }
 
 type Initialization struct {
@@ -118,6 +121,9 @@ func loadConfiguration(path, defaultName string) (configuration, bool, error) {
 	}
 	if err == nil {
 		err = cfg.validateEvidence()
+	}
+	if err == nil {
+		err = validateImpactSetting(cfg.Impact.Graph)
 	}
 	return cfg, true, err
 }

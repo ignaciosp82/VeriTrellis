@@ -106,7 +106,7 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 	if status.Revision == "" {
 		report.ComparisonIssue = status.ContextIssue
 	} else {
-		comparison, err := compareRevisions(ctx, root, base, cfg, items)
+		comparison, err := compareRevisions(ctx, root, base, cfg, items, true)
 		switch {
 		case err != nil && base != "":
 			return VerificationReport{}, err

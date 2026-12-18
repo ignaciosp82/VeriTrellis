@@ -37,6 +37,8 @@ var htmlReportTemplate = template.Must(template.New("report").Funcs(template.Fun
 	"context":      evidenceContext,
 	"evidenceID":   reportEvidenceID,
 	"join":         strings.Join,
+	"impactChain":  impactChain,
+	"impactReason": func(reason string) string { return strings.ReplaceAll(reason, "_", " ") },
 }).Parse(reportHTML))
 
 func writeHTMLReport(out io.Writer, report project.VerificationReport, pilots []pilotResult) error {

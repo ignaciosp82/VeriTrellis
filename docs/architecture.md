@@ -222,6 +222,11 @@ can affect all of its criteria. A path linked at criterion level affects
 that criterion. Task links identify potential impact. Verification still
 requires evidence from tests or manual reviews.
 
+With `[impact].graph`, changed files are also traced through reverse
+dependencies of a project-supplied graph. A criterion whose linked files are
+reached becomes an inferred candidate with its dependency path, kept apart
+from explicit links. See [dependency graph](configuration.md#dependency-graph).
+
 Run `vt verify --changed --dry-run` to preview the selected checks. Replace
 `--dry-run` with `--approve <digest>` to execute the exact ordered batch.
 The comparison only confirms a regression when evidence for a comparable

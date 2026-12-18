@@ -45,10 +45,17 @@ func printDiff(out io.Writer, report project.RevisionDiff) error {
 		fmt.Fprintf(&text, "Changed file: %s %s\n", file.Change, file.Path)
 	}
 	for _, path := range report.Unknown {
-		fmt.Fprintln(&text, "Unknown impact:", path)
+		if reason := report.UnknownReasons[path]; reason != "" {
+			fmt.Fprintf(&text, "Unknown impact: %s (%s)\n", path, strings.ReplaceAll(reason, "_", " "))
+		} else {
+			fmt.Fprintln(&text, "Unknown impact:", path)
+		}
 	}
 	for _, id := range report.Affected {
 		fmt.Fprintln(&text, "Potentially affected:", id)
+	}
+	for _, inferred := range report.Inferred {
+		fmt.Fprintf(&text, "Inferred: %s / %s via %s\n", inferred.Requirement, inferred.Criterion, impactChain(inferred.Path))
 	}
 	for _, check := range report.Checks {
 		fmt.Fprintf(&text, "%s %s / %s %s", check.State, check.Requirement, check.Criterion, check.Selector)
@@ -57,6 +64,9 @@ func printDiff(out io.Writer, report project.RevisionDiff) error {
 		}
 		if check.BaseEvidence != 0 || check.HeadEvidence != 0 {
 			fmt.Fprintf(&text, " (base evidence %d, head evidence %d)", check.BaseEvidence, check.HeadEvidence)
+		}
+		if check.Impact == "inferred" {
+			fmt.Fprint(&text, " inferred")
 		}
 		if check.Reason != "" {
 			fmt.Fprintf(&text, ": %s", check.Reason)
@@ -67,14 +77,17 @@ func printDiff(out io.Writer, report project.RevisionDiff) error {
 	return err
 }
 
-func verifyChanged(ctx context.Context, root, base, approval string, dryRun bool, format string, out io.Writer) error {
+func verifyChanged(ctx context.Context, root, base, approval string, dryRun, explicitOnly bool, format string, out io.Writer) error {
 	report, err := project.CompareRevisions(ctx, root, base)
 	if err != nil {
 		return err
 	}
+	if explicitOnly {
+		report = report.ExplicitOnly()
+	}
 	const blocked = "BLOCKED: an affected verification profile cannot be prepared"
 	for _, check := range report.Checks {
-		if check.Affected && check.State == "BLOCKED" {
+		if (check.Affected || check.Impact == "inferred" && !explicitOnly) && check.State == "BLOCKED" {
 			if format == "json" {
 				if err := writeVerificationPreview(out, report.Plans, &report, "", blocked); err != nil {
 					return err
@@ -96,15 +109,26 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun bool
 		return err
 	}
 	if len(report.Plans) == 0 {
-		_, err := fmt.Fprintln(out, "No runnable checks selected from explicit links.")
+		message := "No runnable checks selected from explicit links."
+		if report.ImpactGraph != "" && !explicitOnly {
+			message = "No runnable checks selected from explicit links or the dependency graph."
+		}
+		_, err := fmt.Fprintln(out, message)
 		return err
 	}
 	if dryRun {
-		for _, plan := range report.Plans {
-			if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTimeout: %d seconds\n",
-				plan.Requirement, plan.Criterion, plan.Profile, plan.DisplayCommand(), plan.TimeoutSeconds); err != nil {
+		for i, plan := range report.Plans {
+			origin := ""
+			if path := report.PlanImpact(i); path != nil {
+				origin = " (inferred via " + impactChain(path) + ")"
+			}
+			if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]%s\nCommand: %q\nTimeout: %d seconds\n",
+				plan.Requirement, plan.Criterion, plan.Profile, origin, plan.DisplayCommand(), plan.TimeoutSeconds); err != nil {
 				return err
 			}
+		}
+		if _, err := fmt.Fprintln(out, selectionSummary(report)); err != nil {
+			return err
 		}
 		_, err := fmt.Fprintln(out, "Approval:", report.Approval())
 		return err
@@ -135,4 +159,26 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun bool
 		return errors.New("one or more changed checks did not pass")
 	}
 	return nil
+}
+
+// impactChain renders a dependency explanation from the changed file, through the modules that
+// depend on its module, to the linked file.
+func impactChain(path []string) string {
+	if len(path) < 3 {
+		return strings.Join(path, " -> ")
+	}
+	modules, last := path[1:len(path)-1], path[len(path)-1]
+	if len(modules) == 1 {
+		return fmt.Sprintf("%s (%s), same module as %s", path[0], modules[0], last)
+	}
+	return fmt.Sprintf("%s (%s) used by %s (%s)", path[0], modules[0], strings.Join(modules[1:], ", used by "), last)
+}
+
+func selectionSummary(report project.RevisionDiff) string {
+	explicit, inferred := report.SelectedCounts()
+	summary := fmt.Sprintf("Selected %d of %d runnable checks: %d explicit, %d inferred", explicit+inferred, report.Runnable, explicit, inferred)
+	if len(report.Unknown) == 1 {
+		return summary + "; 1 file with unknown impact."
+	}
+	return fmt.Sprintf("%s; %d files with unknown impact.", summary, len(report.Unknown))
 }

@@ -856,9 +856,9 @@ Publish verification results in project READMEs. `vt badges` renders SVG, Shield
 
 ### 13.8. Advanced Impact Analysis
 
-Identify indirect effects of a change. Current selection relies on explicit links.
+Identify indirect effects of a change. With [`impact.graph`](docs/configuration.md#dependency-graph), `vt diff`, `vt verify --changed`, `vt report` and the MCP tool `get_affected_requirements` also find criteria reached through dependencies, not only explicit links.
 
-**Proposed approach.** Read a project-supplied dependency graph. Traverse reverse dependencies and explain each candidate with a path and origin. Keep inferred candidates distinct from explicit links.
+**Implemented behavior.** vt reads a project-supplied JSON graph of modules, their paths and the modules they depend on, from Git at the base and head revisions, and merges both. Changed files are traced through reverse dependencies; cycles are visited once. Each criterion whose linked files are reached becomes an inferred candidate, listed once with the shortest path and the changed file it comes from, separately from explicit links. `vt verify --changed` selects explicit and inferred checks in one approved batch, reports the subset against all runnable checks, and `--explicit-only` skips inferred checks. Changed files outside the graph, or whose dependents have no links, stay in unknown impact with a reason. Without a graph nothing changes.
 
 **Example.** `impact.graph = "dependencies.json"`
 
@@ -866,7 +866,7 @@ Identify indirect effects of a change. Current selection relies on explicit link
 
 **Acceptance and verification.** Change a shared dependency in a fixture with a cycle. List each affected criterion once, explain the path and flag missing graph data as unknown. Compare the selection with a full run.
 
-**Outside this increment.** Claiming that unlinked requirements are unaffected or silently narrowing full verification.
+**Outside this increment.** Claiming that unlinked requirements are unaffected or silently narrowing full verification. Generating graphs inside vt, language-specific parsers, symbol-level impact and using the graph in gates or badges.
 
 ### 13.9. Advanced MCP Integration
 
@@ -1148,7 +1148,7 @@ Start with dependency scanning (13.2), then quality gates (13.10) and badges (13
 
 ### Phase 9 — Evidence and Change Analysis
 
-Move evidence between environments (13.12, delivered), build multi-revision history (13.6, delivered) and evaluate indirect impact (13.8). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
+Move evidence between environments (13.12, delivered), build multi-revision history (13.6, delivered) and evaluate indirect impact (13.8, delivered). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
 
 ### Phase 10 — External Tools and Agent Workflows
 

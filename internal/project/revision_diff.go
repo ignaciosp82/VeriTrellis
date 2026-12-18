@@ -17,15 +17,17 @@ type FileChange struct {
 }
 
 type ComparedCheck struct {
-	Requirement  string `json:"requirement"`
-	Criterion    string `json:"criterion"`
-	Selector     string `json:"selector"`
-	Profile      string `json:"profile,omitempty"`
-	State        string `json:"state"`
-	Affected     bool   `json:"potentially_affected"`
-	BaseEvidence int64  `json:"base_evidence,omitempty"`
-	HeadEvidence int64  `json:"head_evidence,omitempty"`
-	Reason       string `json:"reason,omitempty"`
+	Requirement  string   `json:"requirement"`
+	Criterion    string   `json:"criterion"`
+	Selector     string   `json:"selector"`
+	Profile      string   `json:"profile,omitempty"`
+	State        string   `json:"state"`
+	Affected     bool     `json:"potentially_affected"`
+	Impact       string   `json:"impact,omitempty"`
+	ImpactPath   []string `json:"impact_path,omitempty"`
+	BaseEvidence int64    `json:"base_evidence,omitempty"`
+	HeadEvidence int64    `json:"head_evidence,omitempty"`
+	Reason       string   `json:"reason,omitempty"`
 }
 
 type RevisionDiff struct {
@@ -37,6 +39,53 @@ type RevisionDiff struct {
 	Affected []string           `json:"potentially_affected"`
 	Checks   []ComparedCheck    `json:"checks"`
 	Plans    []VerificationPlan `json:"-"`
+	// Dependency graph results, present only when impact.graph is configured.
+	ImpactGraph    string            `json:"impact_graph,omitempty"`
+	ImpactIssue    string            `json:"impact_issue,omitempty"`
+	GraphRevisions []string          `json:"impact_graph_revisions,omitempty"`
+	UnknownReasons map[string]string `json:"unknown_reasons,omitempty"`
+	Inferred       []InferredImpact  `json:"inferred,omitempty"`
+	Runnable       int               `json:"runnable_checks"`
+	planInferred   []bool
+}
+
+// ExplicitOnly drops the plans selected only through the dependency graph.
+// Inferred candidates remain listed so the reviewer still sees them.
+func (diff RevisionDiff) ExplicitOnly() RevisionDiff {
+	plans := make([]VerificationPlan, 0, len(diff.Plans))
+	for i, plan := range diff.Plans {
+		if !diff.planInferred[i] {
+			plans = append(plans, plan)
+		}
+	}
+	diff.Plans, diff.planInferred = plans, make([]bool, len(plans))
+	return diff
+}
+
+// SelectedCounts returns how many selected plans come from explicit links and from the graph.
+func (diff RevisionDiff) SelectedCounts() (explicit, inferred int) {
+	for i := range diff.Plans {
+		if diff.planInferred[i] {
+			inferred++
+		} else {
+			explicit++
+		}
+	}
+	return explicit, inferred
+}
+
+// PlanImpact returns the dependency path that selected a plan, or nil for an explicit link.
+func (diff RevisionDiff) PlanImpact(i int) []string {
+	if !diff.planInferred[i] {
+		return nil
+	}
+	plan := diff.Plans[i]
+	for _, check := range diff.Checks {
+		if check.Requirement == plan.Requirement && check.Criterion == plan.Criterion && check.Profile == plan.Profile {
+			return check.ImpactPath
+		}
+	}
+	return nil
 }
 
 func (diff RevisionDiff) Approval() string {
@@ -60,10 +109,12 @@ func CompareRevisions(ctx context.Context, root, base string) (RevisionDiff, err
 	if err != nil {
 		return RevisionDiff{}, err
 	}
-	return compareRevisions(ctx, root, base, cfg, items)
+	return compareRevisions(ctx, root, base, cfg, items, false)
 }
 
-func compareRevisions(ctx context.Context, root, base string, cfg configuration, items []RequirementDetails) (RevisionDiff, error) {
+// compareRevisions fails on an invalid dependency graph unless lenientGraph is set, in which case
+// the graph problem is recorded in ImpactIssue and impact falls back to explicit links.
+func compareRevisions(ctx context.Context, root, base string, cfg configuration, items []RequirementDetails, lenientGraph bool) (RevisionDiff, error) {
 	if base == "" {
 		base = cfg.Git.BaseRevision
 		if base == "" {
@@ -94,9 +145,25 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 	}
 	impacts := make(map[string]bool, len(files))
 	deleted := make(map[string]bool)
+	changed := make([]string, 0, len(files))
 	for _, change := range files {
 		impacts[change.Path] = false
 		deleted[change.Path] = change.Change == "D"
+		changed = append(changed, change.Path)
+	}
+	var reach *impactReach
+	if cfg.Impact.Graph != "" {
+		graph, used, err := readImpactGraph(ctx, root, cfg.Impact.Graph, head, base)
+		switch {
+		case err != nil && !lenientGraph:
+			return RevisionDiff{}, err
+		case err != nil:
+			report.ImpactIssue = err.Error()
+		default:
+			report.ImpactGraph, report.GraphRevisions = cfg.Impact.Graph, used
+			report.UnknownReasons, report.Inferred = map[string]string{}, []InferredImpact{}
+			reach = newImpactReach(graph, changed)
+		}
 	}
 	names := slices.Sorted(maps.Keys(cfg.Profiles))
 	type profileResult struct {
@@ -111,18 +178,50 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 			return RevisionDiff{}, err
 		}
 		reqImpact := markRequirementImpact(impacts, item)
+		reqInferred := reach.best(requirementAnchors(item)...)
 		itemImpact := reqImpact
 		for _, criterion := range item.Criteria {
 			criterionImpact := markCriterionImpact(impacts, criterion) || reqImpact
+			criterionInferred := shorterPath(reqInferred, reach.best(criterionAnchors(criterion)...))
 			linked := make(map[string]bool)
+			linkedInferred := make(map[string][]string)
 			for _, link := range criterion.Tests {
 				linked[link.Selector] = markTestImpact(impacts, link) || linked[link.Selector]
+				linkedInferred[link.Selector] = shorterPath(linkedInferred[link.Selector], reach.best(testAnchors(link)...))
 				itemImpact = itemImpact || linked[link.Selector]
 			}
 			itemImpact = itemImpact || criterionImpact
+			explicitCriterion := criterionImpact
+			for _, value := range linked {
+				explicitCriterion = explicitCriterion || value
+			}
+			var inferredPath []string
+			for _, selector := range slices.Sorted(maps.Keys(linked)) {
+				if !criterionImpact && !linked[selector] {
+					inferredPath = shorterPath(inferredPath, linkedInferred[selector])
+				}
+			}
+			if !explicitCriterion {
+				inferredPath = shorterPath(inferredPath, criterionInferred)
+			}
+			if reach != nil && inferredPath != nil && !explicitCriterion {
+				report.Inferred = append(report.Inferred, InferredImpact{Requirement: item.ID, Criterion: criterion.ID,
+					Origin: inferredPath[0], Path: inferredPath})
+			}
 			for _, selector := range slices.Sorted(maps.Keys(linked)) {
 				affected := criterionImpact || linked[selector]
+				var impactPath []string
+				if !affected {
+					impactPath = shorterPath(criterionInferred, linkedInferred[selector])
+				}
 				check := ComparedCheck{Requirement: item.ID, Criterion: criterion.ID, Selector: selector, Affected: affected}
+				switch {
+				case reach == nil:
+				case affected:
+					check.Impact = "explicit"
+				case impactPath != nil:
+					check.Impact, check.ImpactPath = "inferred", impactPath
+				}
 				mapped := false
 				for _, name := range names {
 					if cfg.Profiles[name].Selector != selector {
@@ -153,8 +252,10 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 							return RevisionDiff{}, err
 						}
 						classifyCheck(&check, criterion.Evidence, basePlan, plan, cfg.Profiles[name], cfg.matchMode())
-						if affected {
+						report.Runnable++
+						if affected || impactPath != nil {
 							report.Plans = append(report.Plans, plan)
+							report.planInferred = append(report.planInferred, !affected)
 						}
 					}
 					report.Checks = append(report.Checks, check)
@@ -182,8 +283,14 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 		}
 	}
 	for _, change := range files {
-		if !impacts[change.Path] {
+		if impacts[change.Path] {
+			continue
+		}
+		if reach == nil {
 			report.Unknown = append(report.Unknown, change.Path)
+		} else if reason := reach.unknownReason(change.Path); reason != "" {
+			report.Unknown = append(report.Unknown, change.Path)
+			report.UnknownReasons[change.Path] = reason
 		}
 	}
 	if current, err := cleanRevision(ctx, root, cfg.Storage.Database); err != nil || current != head {

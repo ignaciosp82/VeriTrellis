@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Identify checks potentially affected by Git changes and compare evidence across
+Identify checks potentially affected by Git changes, directly or through a declared dependency graph, and compare evidence across
 revisions to distinguish regressions from preexisting failures and missing results.
 
 ## Requirements
@@ -26,3 +26,37 @@ VeriTrellis SHALL distinguish a regression from a preexisting failure or a missi
 - **GIVEN** a mapped changed file, a changed file with unknown impact, and an unrelated configured check
 - **WHEN** the operator previews the changed batch
 - **THEN** the plan selects the mapped check, lists the unknown file, and creates no evidence
+
+### Requirement: REG-003 Infer affected checks through a dependency graph
+
+When `impact.graph` is configured, VeriTrellis SHALL trace changed files through reverse dependencies of the versioned graph, report each reached criterion once as an inferred candidate with its dependency path and origin, keep inferred candidates distinct from explicit links, and never report a file outside the graph as unaffected.
+
+#### Scenario: REG-003-01 Infer a criterion through a shared dependency with a cycle
+
+- **GIVEN** a graph where two linked modules depend on a changed shared module and on each other
+- **WHEN** the operator runs `vt diff --format json`
+- **THEN** each reached criterion is listed once as inferred with its origin and shortest path, the traversal ends, and the explicit candidate stays in `potentially_affected`
+
+#### Scenario: REG-003-02 Flag missing graph data as unknown
+
+- **GIVEN** a changed file that no module covers and a changed file whose dependents have no links
+- **WHEN** the operator runs `vt diff --format json`
+- **THEN** both stay in unknown impact with the reasons `not_in_graph` and `no_linked_dependents`
+
+#### Scenario: REG-003-03 Select inferred checks for approval
+
+- **GIVEN** an explicit candidate, an inferred candidate and an unrelated check
+- **WHEN** the operator previews `vt verify --changed`
+- **THEN** the plan selects both candidates with their origin, reports the subset against all runnable checks, and `--explicit-only` drops the inferred one
+
+#### Scenario: REG-003-04 Reject an invalid graph
+
+- **GIVEN** a graph with a dependency on a missing module
+- **WHEN** the operator previews `vt verify --changed`
+- **THEN** the command fails with the graph error and selects no checks
+
+#### Scenario: REG-003-05 Keep behaviour without a graph
+
+- **GIVEN** a project without `impact.graph`
+- **WHEN** the operator runs `vt diff` and `vt verify --changed --dry-run`
+- **THEN** the selection is explicit only, the JSON has no graph fields, and `--explicit-only` keeps the same approval digest
