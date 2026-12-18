@@ -33,7 +33,9 @@ func TestImpactGraphTraversal(t *testing.T) {
 		"cart": {"paths": ["src/cart.go"], "depends_on": ["money", "checkout"]},
 		"checkout": {"paths": ["src/checkout.go"], "depends_on": ["cart"]},
 		"report": {"paths": ["src/report.go"], "depends_on": ["checkout", "money"]},
-		"log": {"paths": ["src/log.go"], "depends_on": ["money"]}
+		"log": {"paths": ["src/log.go"], "depends_on": ["money"]},
+		"shared": {"paths": ["**/shared/*.go", "lib/util.go"]},
+		"api": {"paths": ["api/*.go"], "depends_on": ["shared"]}
 	}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +49,14 @@ func TestImpactGraphTraversal(t *testing.T) {
 	}
 	head.merge(base)
 
-	reach := newImpactReach(head, []string{"src/money/round.go", "notes.txt", "src/log.go"})
+	reach := newImpactReach(head, []string{"src/money/round.go", "notes.txt", "src/log.go", "deep/x/shared/a.go", "lib/util.go"})
+	// Patterns starting with a wildcard, literal paths and directory patterns are all matched.
+	if got := reach.best("api/handler.go"); !slices.Equal(got, []string{"deep/x/shared/a.go", "shared", "api", "api/handler.go"}) {
+		t.Fatalf("unexpected path from a leading wildcard: %v", got)
+	}
+	if reach.unknownReason("lib/util.go") != "" {
+		t.Fatal("a literal module path was not matched")
+	}
 	// The cart/checkout cycle ends and the shortest path wins over the longer one through the cycle.
 	if got := reach.best("src/report.go"); !slices.Equal(got, []string{"src/money/round.go", "money", "report", "src/report.go"}) {
 		t.Fatalf("unexpected shortest path: %v", got)

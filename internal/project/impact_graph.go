@@ -130,20 +130,6 @@ func (graph *impactGraph) merge(other impactGraph) {
 	}
 }
 
-func (graph impactGraph) containing(file string) []string {
-	segments := strings.Split(file, "/")
-	var names []string
-	for _, name := range slices.Sorted(maps.Keys(graph.modules)) {
-		for _, glob := range graph.globs[name] {
-			if matchesSpecPath(glob, segments, false) {
-				names = append(names, name)
-				break
-			}
-		}
-	}
-	return names
-}
-
 // readImpactGraph loads the configured graph from the given revisions and merges them.
 // It fails when the graph is missing at the first revision and reports which revisions supplied it.
 func readImpactGraph(ctx context.Context, root, graphPath string, revisions ...string) (impactGraph, []string, error) {
@@ -225,46 +211,112 @@ func shortRevision(revision string) string {
 	return revision
 }
 
+// impactIndex numbers modules in name order so traversal state fits in flat arrays.
+type impactIndex struct {
+	names      []string
+	dependents [][]int32
+	exact      map[string][]int32 // literal path -> modules
+	// Patterns grouped by their literal first segment; "" holds those starting with a wildcard.
+	wildcards map[string][]moduleGlob
+}
+
+type moduleGlob struct {
+	module int32
+	glob   []string
+}
+
+func newImpactIndex(graph impactGraph) impactIndex {
+	index := impactIndex{names: slices.Sorted(maps.Keys(graph.modules)), exact: map[string][]int32{}, wildcards: map[string][]moduleGlob{}}
+	position := make(map[string]int32, len(index.names))
+	for i, name := range index.names {
+		position[name] = int32(i)
+	}
+	index.dependents = make([][]int32, len(index.names))
+	for i, name := range index.names {
+		module := graph.modules[name]
+		for _, dependency := range module.DependsOn {
+			at := position[dependency]
+			index.dependents[at] = append(index.dependents[at], int32(i))
+		}
+		for _, pattern := range module.Paths {
+			if strings.ContainsAny(pattern, "*?[") {
+				glob := strings.Split(pattern, "/")
+				key := glob[0]
+				if strings.ContainsAny(key, "*?[") {
+					key = ""
+				}
+				index.wildcards[key] = append(index.wildcards[key], moduleGlob{int32(i), glob})
+			} else if !slices.Contains(index.exact[pattern], int32(i)) {
+				index.exact[pattern] = append(index.exact[pattern], int32(i))
+			}
+		}
+	}
+	return index
+}
+
+// containing returns the modules whose paths match file, in name order.
+func (index impactIndex) containing(file string) []int32 {
+	modules := slices.Clone(index.exact[file])
+	if len(index.wildcards) != 0 {
+		segments := strings.Split(file, "/")
+		for _, key := range []string{segments[0], ""} {
+			for _, wildcard := range index.wildcards[key] {
+				if !slices.Contains(modules, wildcard.module) && matchesSpecPath(wildcard.glob, segments, false) {
+					modules = append(modules, wildcard.module)
+				}
+			}
+		}
+	}
+	slices.Sort(modules)
+	return modules
+}
+
 // impactReach records, for each changed file, the modules reached through reverse dependencies.
 type impactReach struct {
-	graph   impactGraph
+	index   impactIndex
 	files   []string
 	covered map[string]bool
-	reached map[string]map[string]string // file -> reached module -> predecessor ("" for a seed)
-	linked  map[string]bool              // file -> reaches an explicit anchor
+	reached map[string]*fileReach
+	linked  map[string]bool // file -> reaches an explicit anchor
 	anchors map[string][]string
 }
 
+// fileReach holds the breadth-first predecessor (-1 unreached, -2 seed) and distance of each module.
+type fileReach struct {
+	previous, distance []int32
+}
+
 func newImpactReach(graph impactGraph, files []string) *impactReach {
-	dependents := make(map[string][]string)
-	for _, name := range slices.Sorted(maps.Keys(graph.modules)) {
-		for _, dependency := range graph.modules[name].DependsOn {
-			dependents[dependency] = append(dependents[dependency], name)
-		}
-	}
-	reach := &impactReach{graph: graph, files: files, covered: map[string]bool{},
-		reached: map[string]map[string]string{}, linked: map[string]bool{}, anchors: map[string][]string{}}
+	index := newImpactIndex(graph)
+	reach := &impactReach{index: index, files: files, covered: map[string]bool{},
+		reached: map[string]*fileReach{}, linked: map[string]bool{}, anchors: map[string][]string{}}
 	for _, file := range files {
-		seeds := graph.containing(file)
+		seeds := index.containing(file)
 		reach.covered[file] = len(seeds) != 0
-		previous := make(map[string]string)
+		if len(seeds) == 0 || reach.reached[file] != nil {
+			continue
+		}
+		state := &fileReach{previous: make([]int32, len(index.names)), distance: make([]int32, len(index.names))}
+		for i := range state.previous {
+			state.previous[i] = -1
+		}
 		queue := slices.Clone(seeds)
 		for _, seed := range seeds {
-			previous[seed] = ""
+			state.previous[seed] = -2
 		}
-		// Breadth-first order gives each module its shortest chain; the visited map ends cycles.
+		// Breadth-first order gives each module its shortest chain; visited modules end cycles.
 		for len(queue) != 0 {
 			current := queue[0]
 			queue = queue[1:]
-			for _, next := range dependents[current] {
-				if _, seen := previous[next]; seen {
+			for _, next := range index.dependents[current] {
+				if state.previous[next] != -1 {
 					continue
 				}
-				previous[next] = current
+				state.previous[next], state.distance[next] = current, state.distance[current]+1
 				queue = append(queue, next)
 			}
 		}
-		reach.reached[file] = previous
+		reach.reached[file] = state
 	}
 	return reach
 }
@@ -291,20 +343,27 @@ func (reach *impactReach) best(anchors ...string) []string {
 
 func (reach *impactReach) resolve(anchor string) []string {
 	var result []string
-	modules := reach.graph.containing(anchor)
+	modules := reach.index.containing(anchor)
+	if len(modules) == 0 {
+		return nil
+	}
 	for _, file := range reach.files {
-		if file == anchor {
+		state := reach.reached[file]
+		if file == anchor || state == nil {
 			continue
 		}
-		previous := reach.reached[file]
 		for _, module := range modules {
-			if _, ok := previous[module]; !ok {
+			if state.previous[module] == -1 {
 				continue
 			}
 			reach.linked[file] = true
-			var chain []string
-			for current := module; current != ""; current = previous[current] {
-				chain = append(chain, current)
+			// The explanation holds the changed file, distance+1 modules and the anchor.
+			if result != nil && int(state.distance[module])+3 > len(result) {
+				continue
+			}
+			chain := make([]string, 0, state.distance[module]+1)
+			for current := module; current >= 0; current = state.previous[current] {
+				chain = append(chain, reach.index.names[current])
 			}
 			slices.Reverse(chain)
 			candidate := append(append([]string{file}, chain...), anchor)
