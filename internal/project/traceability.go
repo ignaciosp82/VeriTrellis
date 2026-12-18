@@ -161,6 +161,8 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly 
 	return result, rows.Err()
 }
 
+// readEvidence lists evidence newest first by recording time. Imported records keep the
+// exporter's time, so row IDs alone would let an older bundle override a newer local run.
 func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
 	columns := "'unclassified', 'unknown', '', '', '', '', ''"
 	if version >= 8 {
@@ -173,7 +175,7 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetai
 	for i := range criteria {
 		rows, err := conn.QueryContext(ctx, `
 			SELECT id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms, `+columns+` FROM verification_evidence
-			WHERE criterion_id = ? ORDER BY id DESC`, criteria[i].rowID)
+			WHERE criterion_id = ? ORDER BY recorded_at DESC, id DESC`, criteria[i].rowID)
 		if err != nil {
 			return err
 		}

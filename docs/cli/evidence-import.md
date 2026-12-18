@@ -37,7 +37,7 @@ Imported manual reviews: 1
 Already present: 0
 ```
 
-Import never runs commands. It checks the whole bundle first and then writes every record in one transaction, so a rejected bundle changes nothing. Records already present are counted and skipped.
+Import never runs commands. It checks the whole bundle first and then writes every record in one transaction, so a rejected bundle changes nothing. Records already present are counted and skipped. Imported records keep the time they were recorded, so a bundle imported after a newer local run does not override it: status, reports and history all let the most recently recorded outcome decide.
 
 [vt status](status.md), [vt report](report.md), [vt gate](gate.md) and [vt badges](badges.md) count imported automated evidence only when its context matches this workspace under `evidence.trust.match`. Imported manual reviews count when the criterion and its manual mapping are unchanged. Other imported evidence remains in [vt history](history.md), marked `imported from <signer>@<bundle>`.
 
