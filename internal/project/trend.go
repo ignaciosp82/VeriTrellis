@@ -311,7 +311,7 @@ func evaluateTrendRevision(commit trendCommit, source string, scope map[trendKey
 				if row.manual {
 					check = [2]string{"\x00manual"}
 				}
-				if seen[check] || row.result == "SKIPPED" {
+				if seen[check] {
 					continue
 				}
 				seen[check] = true
@@ -320,9 +320,13 @@ func evaluateTrendRevision(commit trendCommit, source string, scope map[trendKey
 				} else {
 					requirement.Automated = append(requirement.Automated, row.id)
 				}
+				// As in vt status, only FAILED fails and only PASSED verifies. A latest attempt that
+				// was skipped, timed out or errored is observed but leaves the criterion unverified.
 				switch {
-				case row.result != "PASSED":
+				case row.result == "FAILED":
 					state = stateFailed
+				case row.result != "PASSED" && state != stateFailed:
+					state = statePending
 				case state == trendNoEvidence:
 					state = stateVerified
 				}
@@ -333,6 +337,8 @@ func evaluateTrendRevision(commit trendCommit, source string, scope map[trendKey
 				observed++
 			case stateFailed:
 				failed = true
+				observed++
+			case statePending:
 				observed++
 			}
 		}
