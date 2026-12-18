@@ -357,6 +357,7 @@ requirements:
         tests:
           - "veritrellis/cmd/vt::TestIndirectImpact"
           - "veritrellis/internal/project::TestImpactGraphTraversal"
+          - "veritrellis/internal/project::TestReadGitBlobLimit"
       - id: REG-003-05
         tests:
           - "veritrellis/cmd/vt::TestIndirectImpactWithoutGraph"

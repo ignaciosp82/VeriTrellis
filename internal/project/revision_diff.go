@@ -41,6 +41,7 @@ type RevisionDiff struct {
 	Plans    []VerificationPlan `json:"-"`
 	// Dependency graph results, present only when impact.graph is configured.
 	ImpactGraph    string            `json:"impact_graph,omitempty"`
+	ImpactIssue    string            `json:"impact_issue,omitempty"`
 	GraphRevisions []string          `json:"impact_graph_revisions,omitempty"`
 	UnknownReasons map[string]string `json:"unknown_reasons,omitempty"`
 	Inferred       []InferredImpact  `json:"inferred,omitempty"`
@@ -108,10 +109,12 @@ func CompareRevisions(ctx context.Context, root, base string) (RevisionDiff, err
 	if err != nil {
 		return RevisionDiff{}, err
 	}
-	return compareRevisions(ctx, root, base, cfg, items)
+	return compareRevisions(ctx, root, base, cfg, items, false)
 }
 
-func compareRevisions(ctx context.Context, root, base string, cfg configuration, items []RequirementDetails) (RevisionDiff, error) {
+// compareRevisions fails on an invalid dependency graph unless lenientGraph is set, in which case
+// the graph problem is recorded in ImpactIssue and impact falls back to explicit links.
+func compareRevisions(ctx context.Context, root, base string, cfg configuration, items []RequirementDetails, lenientGraph bool) (RevisionDiff, error) {
 	if base == "" {
 		base = cfg.Git.BaseRevision
 		if base == "" {
@@ -151,13 +154,16 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 	var reach *impactReach
 	if cfg.Impact.Graph != "" {
 		graph, used, err := readImpactGraph(ctx, root, cfg.Impact.Graph, head, base)
-		if err != nil {
+		switch {
+		case err != nil && !lenientGraph:
 			return RevisionDiff{}, err
+		case err != nil:
+			report.ImpactIssue = err.Error()
+		default:
+			report.ImpactGraph, report.GraphRevisions = cfg.Impact.Graph, used
+			report.UnknownReasons, report.Inferred = map[string]string{}, []InferredImpact{}
+			reach = newImpactReach(graph, changed)
 		}
-		report.ImpactGraph, report.GraphRevisions = cfg.Impact.Graph, used
-		report.UnknownReasons, report.Inferred = map[string]string{}, []InferredImpact{}
-		reach = newImpactReach(graph, changed)
-		reach.resolveAll(items)
 	}
 	names := slices.Sorted(maps.Keys(cfg.Profiles))
 	type profileResult struct {

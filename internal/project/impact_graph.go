@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -148,11 +150,10 @@ func readImpactGraph(ctx context.Context, root, graphPath string, revisions ...s
 	var merged impactGraph
 	var used []string
 	for i, revision := range revisions {
-		cmd := exec.CommandContext(ctx, "git", "cat-file", "blob", revision+":"+graphPath)
-		cmd.Dir, cmd.Env = root, gitReadEnvironment()
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		data, err := cmd.Output()
+		data, err := readGitBlob(ctx, root, revision+":"+graphPath, maxGraphBytes)
+		if errors.Is(err, errBlobTooLarge) {
+			return impactGraph{}, nil, fmt.Errorf("impact.graph %q at %s exceeds %d bytes", graphPath, shortRevision(revision), maxGraphBytes)
+		}
 		if err != nil {
 			if i == 0 {
 				return impactGraph{}, nil, fmt.Errorf("impact.graph %q is not committed at %s", graphPath, shortRevision(revision))
@@ -173,6 +174,50 @@ func readImpactGraph(ctx context.Context, root, graphPath string, revisions ...s
 	return merged, used, nil
 }
 
+var errBlobTooLarge = errors.New("blob too large")
+
+// readGitBlob reads a committed regular file without loading more than limit bytes.
+func readGitBlob(ctx context.Context, root, object string, limit int64) ([]byte, error) {
+	git := func(args ...string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir, cmd.Env = root, gitReadEnvironment()
+		return cmd
+	}
+	kind, err := git("cat-file", "-t", object).Output()
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(string(kind)) != "blob" {
+		return nil, fmt.Errorf("%s is not a file", object)
+	}
+	size, err := git("cat-file", "-s", object).Output()
+	if err != nil {
+		return nil, err
+	}
+	if n, err := strconv.ParseInt(strings.TrimSpace(string(size)), 10, 64); err != nil || n > limit {
+		return nil, errBlobTooLarge
+	}
+	cmd := git("cat-file", "blob", object)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	data, readErr := io.ReadAll(io.LimitReader(stdout, limit+1))
+	if err := cmd.Wait(); err != nil {
+		return nil, err
+	}
+	if readErr != nil {
+		return nil, readErr
+	}
+	if int64(len(data)) > limit {
+		return nil, errBlobTooLarge
+	}
+	return data, nil
+}
+
 func shortRevision(revision string) string {
 	if len(revision) > 12 {
 		return revision[:12]
@@ -185,8 +230,8 @@ type impactReach struct {
 	graph   impactGraph
 	files   []string
 	covered map[string]bool
-	reached map[string]map[string][]string // file -> module -> module chain from the seed
-	linked  map[string]bool                // file -> reaches an explicit anchor
+	reached map[string]map[string]string // file -> reached module -> predecessor ("" for a seed)
+	linked  map[string]bool              // file -> reaches an explicit anchor
 	anchors map[string][]string
 }
 
@@ -198,27 +243,28 @@ func newImpactReach(graph impactGraph, files []string) *impactReach {
 		}
 	}
 	reach := &impactReach{graph: graph, files: files, covered: map[string]bool{},
-		reached: map[string]map[string][]string{}, linked: map[string]bool{}, anchors: map[string][]string{}}
+		reached: map[string]map[string]string{}, linked: map[string]bool{}, anchors: map[string][]string{}}
 	for _, file := range files {
 		seeds := graph.containing(file)
 		reach.covered[file] = len(seeds) != 0
-		chains := make(map[string][]string)
+		previous := make(map[string]string)
 		queue := slices.Clone(seeds)
 		for _, seed := range seeds {
-			chains[seed] = []string{seed}
+			previous[seed] = ""
 		}
+		// Breadth-first order gives each module its shortest chain; the visited map ends cycles.
 		for len(queue) != 0 {
 			current := queue[0]
 			queue = queue[1:]
 			for _, next := range dependents[current] {
-				if _, seen := chains[next]; seen {
+				if _, seen := previous[next]; seen {
 					continue
 				}
-				chains[next] = append(slices.Clone(chains[current]), next)
+				previous[next] = current
 				queue = append(queue, next)
 			}
 		}
-		reach.reached[file] = chains
+		reach.reached[file] = previous
 	}
 	return reach
 }
@@ -250,12 +296,17 @@ func (reach *impactReach) resolve(anchor string) []string {
 		if file == anchor {
 			continue
 		}
+		previous := reach.reached[file]
 		for _, module := range modules {
-			chain, ok := reach.reached[file][module]
-			if !ok {
+			if _, ok := previous[module]; !ok {
 				continue
 			}
 			reach.linked[file] = true
+			var chain []string
+			for current := module; current != ""; current = previous[current] {
+				chain = append(chain, current)
+			}
+			slices.Reverse(chain)
 			candidate := append(append([]string{file}, chain...), anchor)
 			result = shorterPath(result, candidate)
 		}
@@ -274,19 +325,6 @@ func shorterPath(current, candidate []string) []string {
 		return candidate
 	}
 	return current
-}
-
-// resolveAll visits every anchor so each changed file knows whether it reaches linked code.
-func (reach *impactReach) resolveAll(items []RequirementDetails) {
-	for _, item := range items {
-		reach.best(requirementAnchors(item)...)
-		for _, criterion := range item.Criteria {
-			reach.best(criterionAnchors(criterion)...)
-			for _, link := range criterion.Tests {
-				reach.best(testAnchors(link)...)
-			}
-		}
-	}
 }
 
 func (reach *impactReach) unknownReason(file string) string {

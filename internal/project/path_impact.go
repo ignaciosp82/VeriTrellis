@@ -53,7 +53,6 @@ func AffectedRequirements(ctx context.Context, root string, paths []string) (Pat
 		if err := attachTestLinks(mappings, &item); err != nil {
 			return result, err
 		}
-		reach.resolveAll([]RequirementDetails{item})
 		reqImpact := markRequirementImpact(impacts, item)
 		affected := reqImpact
 		reqInferred := reach.best(requirementAnchors(item)...)

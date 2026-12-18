@@ -121,6 +121,9 @@ func writeMarkdownReport(out io.Writer, report project.VerificationReport) error
 		for _, file := range comparison.Files {
 			fmt.Fprintf(&doc, "- Changed file: %s %s\n", markdownText.Replace(file.Change), markdownText.Replace(file.Path))
 		}
+		if comparison.ImpactIssue != "" {
+			fmt.Fprintf(&doc, "- Dependency graph not used: %s\n", markdownText.Replace(comparison.ImpactIssue))
+		}
 		for _, path := range comparison.Unknown {
 			fmt.Fprintf(&doc, "- Unknown impact: %s", markdownText.Replace(path))
 			if reason := comparison.UnknownReasons[path]; reason != "" {

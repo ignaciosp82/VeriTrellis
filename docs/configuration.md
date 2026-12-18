@@ -84,7 +84,7 @@ graph = "dependencies.json"
 - A criterion is inferred when a module that depends, directly or transitively, on the module of a changed file covers one of its linked files: criterion, requirement or task files, the specification source or a pytest test file. A file in the same module as a changed file is also reached. Each criterion appears once with the shortest path.
 - Inferred candidates never replace explicit links. `--explicit-only` limits `vt verify --changed` to explicit links.
 - A changed file outside every module stays unknown as `not_in_graph`. A file whose dependents have no links stays unknown as `no_linked_dependents`. Neither is reported as unaffected.
-- The command fails on an unknown version, a dependency on a missing module, paths outside the project, unknown fields, more than 20 000 modules, more than 10 MB, or a graph that is not committed at the head revision.
+- `vt diff`, `vt verify --changed` and MCP fail on an unknown version, a dependency on a missing module, paths outside the project, unknown fields, more than 20 000 modules, more than 10 MB, or a graph that is not committed at the head revision. `vt report`, `vt gate` and `vt badges` do not depend on the graph: they record the problem as "Dependency graph not used" and keep explicit impact.
 
 ## JUnit XML reports
 

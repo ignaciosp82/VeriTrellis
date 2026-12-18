@@ -110,7 +110,7 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 	}
 	if len(report.Plans) == 0 {
 		message := "No runnable checks selected from explicit links."
-		if report.ImpactGraph != "" {
+		if report.ImpactGraph != "" && !explicitOnly {
 			message = "No runnable checks selected from explicit links or the dependency graph."
 		}
 		_, err := fmt.Fprintln(out, message)

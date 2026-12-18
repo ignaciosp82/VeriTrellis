@@ -254,6 +254,12 @@ func TestIndirectImpact(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `depends on missing module "pricing"`) || strings.Contains(output, "Selected") {
 		t.Fatalf("invalid graph accepted: %v\n%s", err, output)
 	}
+	// Reports, gates and badges do not use the graph, so a broken graph is recorded, not fatal.
+	markdown = fixture.ok("report", "--format", "markdown", "--base", "HEAD~1")
+	if !strings.Contains(markdown, `- Dependency graph not used: impact.graph "dependencies.json" at`) ||
+		!strings.Contains(markdown, "- Unknown impact: dependencies.json\n") {
+		t.Fatalf("report should record the graph problem and keep explicit impact:\n%s", markdown)
+	}
 }
 
 func checkImpactMCP(t *testing.T, root string) {

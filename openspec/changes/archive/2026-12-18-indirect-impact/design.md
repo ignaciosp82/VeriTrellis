@@ -28,7 +28,7 @@ The file is project-relative, a regular file (no symlink) and tracked by Git. Fo
 
 - A module groups paths and declares the modules it depends on. A file-level graph uses one module per file. Grouping keeps generated graphs small and matches what `go list`, madge or pydeps emit.
 - Paths use the same pattern rules as `paths.specifications` (project-relative, one `path.Match` per segment, `**` for any depth).
-- Validation fails the command (no silent fallback): unknown version, a `depends_on` naming a missing module, absolute or `..` paths, invalid patterns, more than 20 000 modules or a file over 10 MB.
+- Validation fails `vt diff`, `vt verify --changed` and MCP (no silent fallback): unknown version, a `depends_on` naming a missing module, absolute or `..` paths, invalid patterns, more than 20 000 modules or a file over 10 MB (checked with `git cat-file -s` before reading). `vt report`, and so gates and badges, record the problem in `impact_issue` and keep explicit impact, because they do not use inferred candidates.
 - Docs show short generators for Go (`go list -deps -json`) and JavaScript (madge `--json`); generators are not part of vt.
 
 ### Versioning

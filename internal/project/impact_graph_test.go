@@ -1,6 +1,11 @@
 package project
 
 import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -79,5 +84,39 @@ func TestImpactGraphTraversal(t *testing.T) {
 		if err := validateImpactSetting(invalid); err == nil {
 			t.Fatalf("%q accepted", invalid)
 		}
+	}
+}
+
+func TestReadGitBlobLimit(t *testing.T) {
+	root := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if data, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, data)
+		}
+	}
+	git("init", "--quiet")
+	if err := os.MkdirAll(filepath.Join(root, "dir"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "dir", "graph.json"), []byte("0123456789"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "dir")
+	git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "graph")
+	ctx := context.Background()
+	if data, err := readGitBlob(ctx, root, "HEAD:dir/graph.json", 10); err != nil || string(data) != "0123456789" {
+		t.Fatalf("read within the limit: %q %v", data, err)
+	}
+	if _, err := readGitBlob(ctx, root, "HEAD:dir/graph.json", 9); !errors.Is(err, errBlobTooLarge) {
+		t.Fatalf("oversized blob accepted: %v", err)
+	}
+	if _, err := readGitBlob(ctx, root, "HEAD:dir", 100); err == nil {
+		t.Fatal("a directory was read as a graph")
+	}
+	if _, err := readGitBlob(ctx, root, "HEAD:missing.json", 100); err == nil {
+		t.Fatal("a missing graph was read")
 	}
 }

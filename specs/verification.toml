@@ -86,6 +86,12 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestImpactGraphTraversal
 result_format = "go-test-json"
 timeout_seconds = 60
 
+[profiles.read-git-blob-limit]
+selector = "veritrellis/internal/project::TestReadGitBlobLimit"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestReadGitBlobLimit$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 60
+
 [profiles.verification-trend]
 selector = "veritrellis/cmd/vt::TestVerificationTrend"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationTrend$", "./cmd/vt"]
