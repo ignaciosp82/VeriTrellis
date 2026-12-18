@@ -126,7 +126,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	var nonce [16]byte
 	rand.Read(nonce[:])
 	name := fmt.Sprintf("vt-check-%x", nonce)
-	cmd := plan.Docker.command(runCtx, plan.Docker.runArgs(name, plan.Command)...)
+	cmd := plan.Docker.command(runCtx, plan.Docker.runArgs(name, dockerCommand(plan))...)
 	cmd.Stdin = snapshot
 	var output goTestOutput
 	if plan.ResultFormat == "junit-xml" {
@@ -186,6 +186,15 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 		}
 	}
 	return result, nil
+}
+
+// dockerCommand resolves {report_dir} to the report directory that the JUnit
+// bootstrap creates inside the container.
+func dockerCommand(plan VerificationPlan) []string {
+	if plan.ResultFormat == "junit-xml" {
+		return junitCommand(plan.Command, junitDockerReportDir)
+	}
+	return plan.Command
 }
 
 func (plan *DockerPlan) removeContainer(name string) error {

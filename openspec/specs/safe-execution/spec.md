@@ -136,9 +136,9 @@ VeriTrellis SHALL use JUnit XML reports written during an approved execution to 
 
 #### Scenario: EXE-008-04 Return reports from an isolated container
 
-- **GIVEN** the Docker bootstrap for a `junit-xml` profile and a command that prints output and writes a report
-- **WHEN** the command exits
-- **THEN** only the report directory reaches standard output, as an archive, and the command's exit status is preserved
+- **GIVEN** a `junit-xml` profile in Docker mode whose command prints output and writes a report to `{report_dir}`
+- **WHEN** the command runs in the constrained container and exits
+- **THEN** `{report_dir}` resolves to a report directory outside the container worktree, only that directory reaches standard output, as an archive, the command's exit status is preserved and no report reaches the host worktree
 
 #### Scenario: EXE-008-05 Record the JUnit element behind a failure
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ import unittest
 
 DOCKER_IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
 DOCKER_CHECK = ("EXE-006", "EXE-006-01", "docker-boundary")
+DOCKER_JUNIT_CHECK = ("EXE-008", "EXE-008-04", "docker-junit")
 
 
 def docker_configuration():
@@ -31,7 +33,7 @@ def docker_configuration():
 name = "VeriTrellis"
 
 [paths]
-mappings = ["specs/test-mappings.yaml"]
+mappings = ["specs/test-mappings.yaml", "examples/isolation/test-mappings.yaml"]
 
 [security]
 execution_mode = "docker"
@@ -42,7 +44,19 @@ selector = "examples/isolation/check.py"
 image = "{image}"
 command = ["python", "examples/isolation/check.py"]
 timeout_seconds = 45
+
+[profiles.docker-junit]
+selector = "examples.isolation.junit_check::report_leaves_through_report_dir"
+image = "{image}"
+command = ["python", "examples/isolation/junit_check.py", "{{report_dir}}"]
+result_format = "junit-xml"
+timeout_seconds = 45
 """
+
+
+def worktree_reports(root):
+    return sorted(path.relative_to(root) for path in root.rglob("*.xml")
+                  if not {".git", ".veritrellis"} & set(path.relative_to(root).parts))
 
 
 def approved_checks(preview):
@@ -112,6 +126,26 @@ def summarize(preview, results, passed, counts=None):
 
 
 class SelectionTest(unittest.TestCase):
+    def test_container_junit_check_rejects_reports_in_the_worktree(self):
+        script = Path(__file__).resolve().parents[1] / "examples/isolation/junit_check.py"
+        with tempfile.TemporaryDirectory() as work, tempfile.TemporaryDirectory() as outside:
+            def run(report_dir):
+                return subprocess.run(
+                    [sys.executable, "-B", str(script), str(report_dir)],
+                    cwd=work, capture_output=True, text=True,
+                    env=dict(os.environ, VT_JUNIT_REPORT_DIR=str(report_dir)))
+            inside = Path(work) / "reports"
+            inside.mkdir()
+            for report_dir, code, failed in ((Path(outside), 0, False), (inside, 1, True)):
+                self.assertEqual(run(report_dir).returncode, code)
+                report = (report_dir / "isolation.xml").read_text(encoding="utf-8")
+                self.assertIn('name="report_leaves_through_report_dir"', report)
+                self.assertEqual("<failure" in report, failed)
+            self.assertNotEqual(run(Path(outside)).returncode, 0, "a report directory holding a report passed")
+            missing = Path(outside) / "missing"
+            self.assertNotEqual(run(missing).returncode, 0)
+            self.assertFalse(missing.exists())
+
     def test_selected_checks_require_current_passing_results(self):
         key = ("T-001", "T-001-01", "smoke")
         for result in (None, "FAILED", "SKIPPED", "TIMEOUT", "ERROR"):
@@ -288,9 +322,10 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         if preview_result.returncode:
             raise RuntimeError(f"vt batch preview failed:\n{preview_result.stdout}{preview_result.stderr}")
         checks = approved_checks(preview)
-        if docker and checks != [DOCKER_CHECK]:
+        if docker and sorted(checks) != [DOCKER_CHECK, DOCKER_JUNIT_CHECK]:
             raise RuntimeError(f"unexpected Docker verification plan: {checks}")
 
+        reports_before = worktree_reports(root)
         execution_error = None
         try:
             print(vt("verify", "--all", "--approve", preview["approval"]), end="", flush=True)
@@ -341,6 +376,8 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             )
             if criterion["state"] != "VERIFIED" or (root / "container-only.txt").exists():
                 raise RuntimeError("Docker criterion was not verified or container output reached the host")
+            if worktree_reports(root) != reports_before:
+                raise RuntimeError("a JUnit XML report from the container reached the worktree")
         print(f"Verified {len(checks)} configured checks with current passing evidence.")
 
 
