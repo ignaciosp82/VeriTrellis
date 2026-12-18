@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate --agent claude-code|codex|opencode | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] [--explicit-only] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -197,7 +197,8 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	dryRun := flags.Bool("dry-run", false, "show the execution plan without running it")
 	format := flags.String("format", "text", "preview format: text or json")
 	approval := flags.String("approve", "", "approve the plan with the digest shown by --dry-run")
-	changed := flags.Bool("changed", false, "select checks from explicitly linked changed files")
+	changed := flags.Bool("changed", false, "select checks affected by changed files")
+	explicitOnly := flags.Bool("explicit-only", false, "with --changed, skip checks inferred through impact.graph")
 	all := flags.Bool("all", false, "select all configured automated checks")
 	base := flags.String("base", "", "base revision for --changed")
 	if err := flags.Parse(args); err != nil {
@@ -210,8 +211,8 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 		return errors.New("use --dry-run --format text|json for a verification preview")
 	}
 	if *all {
-		if *changed || *base != "" || *requirement != "" || *criterion != "" || *profile != "" {
-			return errors.New("--all cannot be combined with --changed, --base, --requirement, --criterion or --profile")
+		if *changed || *explicitOnly || *base != "" || *requirement != "" || *criterion != "" || *profile != "" {
+			return errors.New("--all cannot be combined with --changed, --explicit-only, --base, --requirement, --criterion or --profile")
 		}
 		return verifyAll(ctx, root, *approval, *dryRun, *format, out)
 	}
@@ -219,9 +220,9 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 		if *requirement != "" || *criterion != "" || *profile != "" {
 			return errors.New("--changed selects checks without --requirement, --criterion or --profile")
 		}
-		return verifyChanged(ctx, root, *base, *approval, *dryRun, *format, out)
+		return verifyChanged(ctx, root, *base, *approval, *dryRun, *explicitOnly, *format, out)
 	}
-	if *requirement == "" || *criterion == "" || *profile == "" || *base != "" {
+	if *requirement == "" || *criterion == "" || *profile == "" || *base != "" || *explicitOnly {
 		return errors.New("select a requirement, criterion and profile, then use --dry-run or --approve <digest>")
 	}
 	plan, err := project.PrepareVerification(ctx, root, *requirement, *criterion, *profile)

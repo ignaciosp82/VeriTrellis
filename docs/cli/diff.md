@@ -23,6 +23,15 @@ Use a clean checkout with an accessible ancestor. Record both revisions in one d
 
 Import the base and head from clean Git checkouts into the same database. The comparison lists removed requirements and criteria separately from failed checks in the `removed` array. Without a recorded base import, removals cannot be inferred. For databases created before schema 6, reimport the base first to capture its membership.
 
+## Dependency graph
+
+With [`impact.graph`](../configuration.md#dependency-graph) configured, the comparison also lists criteria reached through reverse dependencies as `Inferred`, each once with the changed file and the shortest path. Checks carry `impact` (`explicit` or `inferred`) and `impact_path` in JSON. `potentially_affected` keeps only explicit links. Unknown files show a reason: `not in graph` or `no linked dependents`.
+
+```text
+Unknown impact: notes.txt (not in graph)
+Inferred: STO-002 / STO-002-01 via src/money.mjs (money) used by cart (src/cart.mjs)
+```
+
 ## Examples
 
 ```sh
@@ -42,7 +51,7 @@ Changed file: M discount.mjs
 
 ## Common errors
 
-Fetch missing history for a shallow checkout. Unknown impact indicates missing explicit links. Review those files before using changed selection.
+Fetch missing history for a shallow checkout. Unknown impact indicates missing explicit links or graph data. Review those files before using changed selection. An invalid or uncommitted graph stops the command.
 
 ## Related commands
 

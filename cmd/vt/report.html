@@ -129,10 +129,11 @@
     <div><dt>Confirmed regressions</dt><dd>{{$.Summary.ConfirmedRegressions}}</dd></div>
     <div><dt>Blocked checks</dt><dd>{{$.Summary.BlockedChecks}}</dd></div>
   </dl>
-  {{if or .Files .Unknown .Affected}}<ul>
+  {{$reasons := .UnknownReasons}}{{if or .Files .Unknown .Affected .Inferred}}<ul>
     {{range .Files}}<li>Changed file: {{.Change}} <code>{{.Path}}</code></li>{{end}}
-    {{range .Unknown}}<li>Unknown impact: <code>{{.}}</code></li>{{end}}
+    {{range .Unknown}}<li>Unknown impact: <code>{{.}}</code>{{with index $reasons .}} ({{impactReason .}}){{end}}</li>{{end}}
     {{range .Affected}}<li>Potentially affected: {{.}}</li>{{end}}
+    {{range .Inferred}}<li>Inferred: {{.Requirement}} / {{.Criterion}} via <code>{{impactChain .Path}}</code></li>{{end}}
   </ul>{{end}}
   {{if .Checks}}<div class="table"><table>
     <caption>Compared checks</caption>

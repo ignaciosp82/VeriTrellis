@@ -68,6 +68,24 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidencePortability$
 result_format = "go-test-json"
 timeout_seconds = 180
 
+[profiles.indirect-impact]
+selector = "veritrellis/cmd/vt::TestIndirectImpact"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestIndirectImpact$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.indirect-impact-without-graph]
+selector = "veritrellis/cmd/vt::TestIndirectImpactWithoutGraph"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestIndirectImpactWithoutGraph$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.impact-graph-traversal]
+selector = "veritrellis/internal/project::TestImpactGraphTraversal"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestImpactGraphTraversal$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 60
+
 [profiles.verification-trend]
 selector = "veritrellis/cmd/vt::TestVerificationTrend"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationTrend$", "./cmd/vt"]

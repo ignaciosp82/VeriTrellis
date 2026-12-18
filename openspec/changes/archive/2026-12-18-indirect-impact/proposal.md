@@ -20,4 +20,4 @@
 
 ## Impact
 
-`internal/project` (new `impact_graph.go`, `revision_diff.go`, `path_impact.go`, configuration), `cmd/vt` (diff, verify, report), MCP output, docs (CLI pages, configuration, README, ROADMAP 13.8, site EN/ES), a new `examples/impact-graph` fixture and self-verification mappings. No database schema change.
+`internal/project` (new `impact_graph.go`, `revision_diff.go`, `path_impact.go`, configuration), `cmd/vt` (diff, verify, Markdown and HTML report), MCP output, docs (CLI pages, configuration, README, ROADMAP 13.8, site EN/ES), a new `examples/impact-graph` fixture and self-verification mappings. No database schema change.

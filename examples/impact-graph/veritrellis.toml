@@ -1,0 +1,29 @@
+[paths]
+mappings = ["test-mappings.yaml"]
+
+[impact]
+graph = "dependencies.json"
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[profiles.discount-rounding]
+selector = "discount-rounding"
+command = ["node", "--test", "--test-name-pattern=^discount rounds to cents$", "store.test.mjs"]
+timeout_seconds = 30
+
+[profiles.cart-total]
+selector = "cart-total"
+command = ["node", "--test", "--test-name-pattern=^cart total rounds to cents$", "store.test.mjs"]
+timeout_seconds = 30
+
+[profiles.receipt-total]
+selector = "receipt-total"
+command = ["node", "--test", "--test-name-pattern=^receipt shows the total$", "store.test.mjs"]
+timeout_seconds = 30
+
+[profiles.catalog-prices]
+selector = "catalog-prices"
+command = ["node", "--test", "--test-name-pattern=^catalog lists prices$", "store.test.mjs"]
+timeout_seconds = 30

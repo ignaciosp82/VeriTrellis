@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "modules": {
+    "money": { "paths": ["src/money.mjs"] },
+    "discount": { "paths": ["src/discount.mjs"], "depends_on": ["money"] },
+    "cart": { "paths": ["src/cart.mjs"], "depends_on": ["money", "checkout"] },
+    "checkout": { "paths": ["src/checkout.mjs"], "depends_on": ["cart"] },
+    "catalog": { "paths": ["src/catalog.mjs"] },
+    "log": { "paths": ["src/log.mjs"], "depends_on": ["money"] }
+  }
+}

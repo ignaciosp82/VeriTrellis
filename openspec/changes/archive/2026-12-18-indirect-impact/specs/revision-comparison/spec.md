@@ -8,7 +8,7 @@ When `impact.graph` is configured, VeriTrellis SHALL trace changed files through
 
 - **GIVEN** a graph where two linked modules depend on a changed shared module and on each other
 - **WHEN** the operator runs `vt diff --format json`
-- **THEN** each reached criterion is listed once as inferred with its origin and shortest path, and the traversal ends
+- **THEN** each reached criterion is listed once as inferred with its origin and shortest path, the traversal ends, and the explicit candidate stays in `potentially_affected`
 
 #### Scenario: REG-003-02 Flag missing graph data as unknown
 
@@ -32,4 +32,4 @@ When `impact.graph` is configured, VeriTrellis SHALL trace changed files through
 
 - **GIVEN** a project without `impact.graph`
 - **WHEN** the operator runs `vt diff` and `vt verify --changed --dry-run`
-- **THEN** the output and approval digest match explicit-link selection
+- **THEN** the selection is explicit only, the JSON has no graph fields, and `--explicit-only` keeps the same approval digest

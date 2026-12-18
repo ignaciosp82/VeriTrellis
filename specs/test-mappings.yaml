@@ -234,6 +234,11 @@ requirements:
       - id: MCP-001-03
         tests:
           - "veritrellis/cmd/vt::TestMCPServerWithoutProject"
+  - id: MCP-002
+    criteria:
+      - id: MCP-002-01
+        tests:
+          - "veritrellis/cmd/vt::TestIndirectImpact"
   - id: AGT-001
     criteria:
       - id: AGT-001-01
@@ -335,6 +340,26 @@ requirements:
       - id: REG-002-01
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+  - id: REG-003
+    criteria:
+      - id: REG-003-01
+        tests:
+          - "veritrellis/cmd/vt::TestIndirectImpact"
+          - "veritrellis/internal/project::TestImpactGraphTraversal"
+      - id: REG-003-02
+        tests:
+          - "veritrellis/cmd/vt::TestIndirectImpact"
+          - "veritrellis/internal/project::TestImpactGraphTraversal"
+      - id: REG-003-03
+        tests:
+          - "veritrellis/cmd/vt::TestIndirectImpact"
+      - id: REG-003-04
+        tests:
+          - "veritrellis/cmd/vt::TestIndirectImpact"
+          - "veritrellis/internal/project::TestImpactGraphTraversal"
+      - id: REG-003-05
+        tests:
+          - "veritrellis/cmd/vt::TestIndirectImpactWithoutGraph"
   - id: RPT-001
     criteria:
       - id: RPT-001-01

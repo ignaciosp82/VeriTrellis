@@ -9,6 +9,9 @@ import (
 type PathImpact struct {
 	Requirements []string `json:"potentially_affected"`
 	Unknown      []string `json:"unknown_impact"`
+	// Dependency graph results, present only when impact.graph is configured.
+	UnknownReasons map[string]string `json:"unknown_reasons,omitempty"`
+	Inferred       []InferredImpact  `json:"inferred,omitempty"`
 }
 
 // AffectedRequirements reads explicit links for supplied paths without resolving test profiles.
@@ -37,15 +40,34 @@ func AffectedRequirements(ctx context.Context, root string, paths []string) (Pat
 	for _, file := range files {
 		impacts[file] = false
 	}
+	var reach *impactReach
+	if cfg.Impact.Graph != "" {
+		graph, _, err := readImpactGraph(ctx, root, cfg.Impact.Graph, "HEAD")
+		if err != nil {
+			return result, err
+		}
+		result.UnknownReasons, result.Inferred = map[string]string{}, []InferredImpact{}
+		reach = newImpactReach(graph, files)
+	}
 	for _, item := range items {
 		if err := attachTestLinks(mappings, &item); err != nil {
 			return result, err
 		}
-		affected := markRequirementImpact(impacts, item)
+		reach.resolveAll([]RequirementDetails{item})
+		reqImpact := markRequirementImpact(impacts, item)
+		affected := reqImpact
+		reqInferred := reach.best(requirementAnchors(item)...)
 		for _, criterion := range item.Criteria {
-			affected = markCriterionImpact(impacts, criterion) || affected
+			explicit := markCriterionImpact(impacts, criterion) || reqImpact
+			inferred := shorterPath(reqInferred, reach.best(criterionAnchors(criterion)...))
 			for _, link := range criterion.Tests {
-				affected = markTestImpact(impacts, link) || affected
+				explicit = markTestImpact(impacts, link) || explicit
+				inferred = shorterPath(inferred, reach.best(testAnchors(link)...))
+			}
+			affected = affected || explicit
+			if !explicit && inferred != nil {
+				result.Inferred = append(result.Inferred, InferredImpact{Requirement: item.ID, Criterion: criterion.ID,
+					Origin: inferred[0], Path: inferred})
 			}
 		}
 		if affected {
@@ -53,8 +75,14 @@ func AffectedRequirements(ctx context.Context, root string, paths []string) (Pat
 		}
 	}
 	for _, file := range files {
-		if !impacts[file] {
+		if impacts[file] {
+			continue
+		}
+		if reach == nil {
 			result.Unknown = append(result.Unknown, file)
+		} else if reason := reach.unknownReason(file); reason != "" {
+			result.Unknown = append(result.Unknown, file)
+			result.UnknownReasons[file] = reason
 		}
 	}
 	slices.Sort(result.Requirements)

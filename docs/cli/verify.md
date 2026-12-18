@@ -7,7 +7,7 @@ Preview and approve automated checks.
 ```text
 vt verify --requirement <id> --criterion <id> --profile <name> MODE
 vt verify --all MODE
-vt verify --changed [--base <revision>] MODE
+vt verify --changed [--base <revision>] [--explicit-only] MODE
 MODE = --dry-run [--format text|json] | --approve <digest>
 ```
 
@@ -19,7 +19,8 @@ MODE = --dry-run [--format text|json] | --approve <digest>
 | `--criterion` | Criterion ID for a single check. |
 | `--profile` | Matching profile name for a single check. |
 | `--all` | Select all configured automated checks. Review blocked and excluded entries. |
-| `--changed` | Select checks affected by explicit links to changed files. Unlinked files can have unknown impact. |
+| `--changed` | Select checks affected by explicit links to changed files and, with a [dependency graph](../configuration.md#dependency-graph), checks inferred through dependencies. Unlinked files can have unknown impact. |
+| `--explicit-only` | Only with changed selection. Skip inferred checks; they stay listed in the comparison. |
 | `--base` | Optional ancestor revision. Defaults to git.base_revision or the first parent. Only with changed selection. |
 | `--dry-run` | Preview commands and obtain the approval digest. |
 | `--format` | Preview only. Use text (default) or json. |
@@ -35,6 +36,7 @@ Use a clean commit, [mapped tests](../test-mappings.md) and an authorized [runne
 vt verify --all --dry-run --format json
 vt verify --all --approve DIGEST_FROM_PREVIEW
 vt verify --changed --base HEAD~1 --dry-run
+vt verify --changed --explicit-only --dry-run
 vt verify --requirement DIS-001 --criterion DIS-001-01 --profile negative-discount --dry-run
 ```
 
@@ -42,6 +44,13 @@ vt verify --requirement DIS-001 --criterion DIS-001-01 --profile negative-discou
 
 ```text
 Result: PASSED DIS-001 / DIS-001-01 [negative-discount], evidence 1
+```
+
+A changed preview with a dependency graph marks inferred checks and compares the subset with all runnable checks:
+
+```text
+Selected: STO-003 / STO-003-01 [receipt-total] (inferred via src/money.mjs (money) used by cart, used by checkout (src/checkout.mjs))
+Selected 3 of 4 runnable checks: 1 explicit, 2 inferred; 2 files with unknown impact.
 ```
 
 ## Exit codes

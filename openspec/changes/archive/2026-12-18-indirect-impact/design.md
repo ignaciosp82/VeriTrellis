@@ -42,7 +42,7 @@ The graph is read from Git at both revisions (`git show <rev>:<graph>`), not fro
 3. Reached files: the explicit anchors already used today (spec source, requirement and criterion files, task files, pytest test files) that match a reached module's paths.
 4. A criterion with a reached anchor and no explicit impact becomes inferred. Each criterion appears once, with the shortest path among all seeds (ties: changed path, then module order).
 
-Example explanation: `src/money.mjs → money ← pricing ← checkout → test/checkout.test.mjs (DIS-002-01)`.
+Example explanation, as printed: `src/money.mjs (money) used by cart, used by checkout (src/checkout.mjs)`. JSON keeps the list `[changed file, modules…, linked file]`. A linked file in the same module as the changed file is reached too (`same module as`).
 
 ### Unknown impact
 
@@ -52,7 +52,7 @@ A changed file stays in `unknown_impact` unless it is explicitly linked or leads
 
 - `RevisionDiff` and `PathImpact` gain `inferred: [{requirement, criterion, origin, path: [...]}]`. `potentially_affected` keeps only explicit requirements so existing consumers keep their meaning.
 - `ComparedCheck` gains `impact: "explicit" | "inferred"` and `impact_path` when inferred.
-- `vt verify --changed` preview prints `Selected: … (inferred via money ← pricing ← checkout)` and a summary `Selected 3 of 7 runnable checks: 1 explicit, 2 inferred; 1 file with unknown impact.` The approval digest covers the inferred plans, so a graph change invalidates an earlier digest.
+- `vt verify --changed` preview prints `Selected: … (inferred via …)` and a summary `Selected 3 of 7 runnable checks: 1 explicit, 2 inferred; 1 file with unknown impact.` The approval digest covers the selected plans and both revisions; the graph is read from Git at those revisions, so it is bound too. `ComparedCheck.impact` and the preview `impact` fields are only written when a graph is configured.
 - `--explicit-only` (only with `--changed`) skips inferred plans but still lists them.
 
 ### Why inferred checks are selected by default

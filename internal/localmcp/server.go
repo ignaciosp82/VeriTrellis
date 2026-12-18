@@ -161,7 +161,7 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		}
 		return coverage{}, fmt.Errorf("unknown requirement %q", in.ID)
 	})
-	addQuery(server, unavailable, "get_affected_requirements", "Requirements affected by changed paths", "Find requirements explicitly linked to changed project-relative paths.", func(ctx context.Context, in impactInput) (project.PathImpact, error) {
+	addQuery(server, unavailable, "get_affected_requirements", "Requirements affected by changed paths", "Find requirements explicitly linked to changed project-relative paths and, with impact.graph, criteria inferred through reverse dependencies with their path.", func(ctx context.Context, in impactInput) (project.PathImpact, error) {
 		return project.AffectedRequirements(ctx, root, in.Paths)
 	})
 	addQuery(server, unavailable, "get_latest_evidence", "Latest evidence", "Return the most recent stored automated and manual evidence for a requirement, including historical records.", func(ctx context.Context, in latestInput) (evidenceList, error) {

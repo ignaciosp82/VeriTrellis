@@ -27,3 +27,13 @@ VeriTrellis SHALL provide a project-scoped MCP server over stdio with typed quer
 - **GIVEN** a server started without an available initialized project
 - **WHEN** an MCP client lists tools and calls one
 - **THEN** it receives all tools with titles and complete read-only hints, and each call returns an error that explains how to configure the project
+
+### Requirement: MCP-002 Explain inferred impact
+
+`get_affected_requirements` SHALL return inferred candidates with their dependency path and origin separately from explicitly linked requirements when a dependency graph is configured.
+
+#### Scenario: MCP-002-01 Return inferred candidates with paths
+
+- **GIVEN** a project with `impact.graph` and a changed shared dependency
+- **WHEN** an MCP client calls `get_affected_requirements` with that path
+- **THEN** the result lists the inferred criteria with paths, keeps `potentially_affected` explicit, and changes nothing

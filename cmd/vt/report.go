@@ -122,10 +122,18 @@ func writeMarkdownReport(out io.Writer, report project.VerificationReport) error
 			fmt.Fprintf(&doc, "- Changed file: %s %s\n", markdownText.Replace(file.Change), markdownText.Replace(file.Path))
 		}
 		for _, path := range comparison.Unknown {
-			fmt.Fprintf(&doc, "- Unknown impact: %s\n", markdownText.Replace(path))
+			fmt.Fprintf(&doc, "- Unknown impact: %s", markdownText.Replace(path))
+			if reason := comparison.UnknownReasons[path]; reason != "" {
+				fmt.Fprintf(&doc, " (%s)", strings.ReplaceAll(reason, "_", " "))
+			}
+			doc.WriteString("\n")
 		}
 		for _, id := range comparison.Affected {
 			fmt.Fprintf(&doc, "- Potentially affected: %s\n", markdownText.Replace(id))
+		}
+		for _, inferred := range comparison.Inferred {
+			fmt.Fprintf(&doc, "- Inferred: %s / %s via %s\n", markdownText.Replace(inferred.Requirement),
+				markdownText.Replace(inferred.Criterion), markdownText.Replace(impactChain(inferred.Path)))
 		}
 		for _, removal := range comparison.Removed {
 			fmt.Fprintf(&doc, "- %s\n", markdownText.Replace(removal.String()))
