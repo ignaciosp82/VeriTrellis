@@ -205,6 +205,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EXE-007-02
         tests: ["veritrellis/cmd/vt::TestChangedVerificationReportsRegression"]
+      - id: EXE-007-03
+        tests: ["veritrellis/cmd/vt::TestSharedBatchRuns"]
   - id: CI-003
     criteria:
       - id: CI-003-01

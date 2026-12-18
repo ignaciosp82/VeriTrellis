@@ -216,17 +216,153 @@ timeout_seconds = 10
 	}
 }
 
+func TestSharedBatchRuns(t *testing.T) {
+	root := t.TempDir()
+	markers := t.TempDir()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+	}
+	vt := func(args ...string) (string, error) {
+		t.Helper()
+		var output bytes.Buffer
+		err := run(context.Background(), args, func() (string, error) { return root, nil }, &output)
+		return output.String(), err
+	}
+	ok := func(args ...string) string {
+		t.Helper()
+		output, err := vt(args...)
+		if err != nil {
+			t.Fatalf("vt %v: %v\n%s", args, err, output)
+		}
+		return output
+	}
+	runs := func(name string) int {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(markers, name))
+		if os.IsNotExist(err) {
+			return 0
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Count(string(data), "run\n")
+	}
+	write("openspec/specs/example/spec.md", "## Requirements\n\n### Requirement: REQ-001 Example\n\n"+
+		"#### Scenario: SC-001 First\n\n#### Scenario: SC-002 Second\n\n#### Scenario: SC-003 Third\n")
+	write("mapping.yaml", "requirements:\n  - id: REQ-001\n    criteria:\n"+
+		"      - id: SC-001\n        tests: [smoke]\n"+
+		"      - id: SC-002\n        tests: [smoke, broken]\n"+
+		"      - id: SC-003\n        tests: [broken]\n")
+	write("veritrellis.toml", fmt.Sprintf(`
+[paths]
+mappings = ["mapping.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[profiles.smoke]
+selector = "smoke"
+command = [%[1]q, "-test.run=^TestVerificationSubprocess$", "--", "count", %[2]q]
+timeout_seconds = 10
+
+[profiles.broken]
+selector = "broken"
+command = [%[1]q, "-test.run=^TestVerificationSubprocess$", "--", "count-fail", %[3]q]
+timeout_seconds = 10
+`, filepath.ToSlash(executable), filepath.ToSlash(filepath.Join(markers, "smoke")), filepath.ToSlash(filepath.Join(markers, "broken"))))
+	git("init", "--quiet")
+	git("config", "--local", "core.autocrlf", "false")
+	git("add", "openspec", "mapping.yaml", "veritrellis.toml")
+	git("-c", "user.name=VeriTrellis", "-c", "user.email=vt@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "Fixture")
+	ok("init")
+	ok("requirements", "import", "--apply")
+	var batch struct {
+		Checks   []previewCheck `json:"checks"`
+		Approval string         `json:"approval"`
+	}
+	if err := json.Unmarshal([]byte(ok("verify", "--all", "--dry-run", "--format", "json")), &batch); err != nil || len(batch.Checks) != 4 {
+		t.Fatalf("expected four planned checks: %v %+v", err, batch)
+	}
+	output, err := vt("verify", "--all", "--approve", batch.Approval)
+	if err == nil || !strings.Contains(err.Error(), "2 of 4 configured checks did not pass") {
+		t.Fatalf("expected the shared failure on both criteria, got %v\n%s", err, output)
+	}
+	if smoke, broken := runs("smoke"), runs("broken"); smoke != 1 || broken != 1 {
+		t.Fatalf("each distinct command should run once, got smoke=%d broken=%d\n%s", smoke, broken, output)
+	}
+	if !strings.Contains(output, "Ran 2 distinct check commands for 4 checks.") {
+		t.Fatalf("missing shared-run summary:\n%s", output)
+	}
+	ids := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+		if _, id, found := strings.Cut(line, ", evidence "); found {
+			ids[id] = true
+		}
+	}
+	if len(ids) != 4 {
+		t.Fatalf("each check needs its own evidence record:\n%s", output)
+	}
+	var got project.Status
+	if err := json.Unmarshal([]byte(ok("status", "--format", "json")), &got); err != nil {
+		t.Fatal(err)
+	}
+	states := map[string]string{}
+	for _, criterion := range got.Requirements[0].Criteria {
+		states[criterion.ID] = criterion.State
+	}
+	if states["SC-001"] != "VERIFIED" || states["SC-002"] != "FAILED" || states["SC-003"] != "FAILED" {
+		t.Fatalf("shared outcomes were not recorded per criterion: %v", states)
+	}
+	if _, err := vt("verify", "--all", "--approve", batch.Approval); err == nil {
+		t.Fatal("a second approved batch should run and fail again")
+	}
+	if smoke, broken := runs("smoke"), runs("broken"); smoke != 2 || broken != 2 {
+		t.Fatalf("a new batch must not reuse earlier runs, got smoke=%d broken=%d", smoke, broken)
+	}
+}
+
 func TestVerificationSubprocess(t *testing.T) {
 	at := slices.Index(os.Args, "--")
 	if at == -1 || at+1 >= len(os.Args) {
 		return
 	}
 	if at+2 < len(os.Args) {
-		if err := os.WriteFile(os.Args[at+2], []byte("started"), 0600); err != nil {
+		if strings.HasPrefix(os.Args[at+1], "count") {
+			file, err := os.OpenFile(os.Args[at+2], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := file.WriteString("run\n"); err != nil {
+				t.Fatal(err)
+			}
+			if err := file.Close(); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.WriteFile(os.Args[at+2], []byte("started"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if os.Args[at+1] == "fail" {
+	if os.Args[at+1] == "fail" || os.Args[at+1] == "count-fail" {
 		os.Exit(1)
 	}
 	if os.Args[at+1] == "from-file" {

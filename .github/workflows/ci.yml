@@ -43,10 +43,18 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pytest -r examples/http-contract/requirements.txt
       - name: Install OSV-Scanner for the dependency scan pilot
+        env:
+          # Prebuilt release binary, pinned by the SHA-256 from the release's
+          # osv-scanner_SHA256SUMS. Compiling with go install took about 80 s.
+          OSV_SCANNER_VERSION: v2.8.0
+          OSV_SCANNER_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
         run: |
-          # OSV-Scanner 2.8.0 needs a newer Go patch release than go.mod pins.
-          GOTOOLCHAIN=auto go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/osv-scanner"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/osv-scanner/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_linux_amd64"
+          echo "$OSV_SCANNER_SHA256  $RUNNER_TEMP/osv-scanner/osv-scanner" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/osv-scanner/osv-scanner"
+          echo "$RUNNER_TEMP/osv-scanner" >> "$GITHUB_PATH"
       - name: Verify dependency scan evidence
         run: |
           go build -o "$RUNNER_TEMP/vt" ./cmd/vt
