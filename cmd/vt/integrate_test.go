@@ -117,8 +117,10 @@ func TestIntegrateAgentSkill(t *testing.T) {
 		t.Fatal("outdated skill was not updated")
 	}
 
-	// Line endings converted by Git do not count as edits.
-	write(shared+"SKILL.md", strings.ReplaceAll(string(bundled["SKILL.md"]), "\n", "\r\n"))
+	// Line endings converted by Git do not count as edits. The bundle itself
+	// has CRLF endings when built from a Windows checkout.
+	lf := strings.ReplaceAll(string(bundled["SKILL.md"]), "\r\n", "\n")
+	write(shared+"SKILL.md", strings.ReplaceAll(lf, "\n", "\r\n"))
 	ok("Skill current: ", "--check")
 
 	// Local edits block every write until --force replaces them.
