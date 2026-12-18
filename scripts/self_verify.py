@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -130,7 +131,7 @@ class SelectionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work, tempfile.TemporaryDirectory() as outside:
             def run(report_dir):
                 return subprocess.run(
-                    ["python3" if shutil.which("python3") else "python", "-B", str(script), str(report_dir)],
+                    [sys.executable, "-B", str(script), str(report_dir)],
                     cwd=work, capture_output=True, text=True,
                     env=dict(os.environ, VT_JUNIT_REPORT_DIR=str(report_dir)))
             inside = Path(work) / "reports"
