@@ -14,7 +14,7 @@ Run commands from the project root. Use `vt --version` to identify the installed
 | [`vt evidence export`](evidence-export.md) | Write a signed bundle with the evidence of one commit. |
 | [`vt evidence import`](evidence-import.md) | Validate and record a trusted evidence bundle. |
 | [`vt evidence keygen`](evidence-keygen.md) | Create a key pair for signing evidence bundles. |
-| [`vt history`](history.md) | Read chronological attempts and reviews, including retries. |
+| [`vt history`](history.md) | Read attempts per requirement or a verification trend across revisions. |
 | [`vt diff`](diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](report.md) | Export states, evidence and revision comparisons. |
 | [`vt badges`](badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |

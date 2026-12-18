@@ -138,7 +138,8 @@ Evidence: 1</code></pre>
           <div class="panel-text">
             <h3>What did this change break?</h3>
             <p><code>vt diff</code> lists the requirements linked to the changed files. After the check runs again,
-              the history and the report mark the criterion as a regression against the base revision.</p>
+              the history and the report mark the criterion as a regression against the base revision.
+              <code>vt history --trend</code> follows the same requirements across the last commits.</p>
             <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/diff.md">Comparing revisions</a>
           </div>
 <pre class="term"><code><span class="p">$</span> vt diff --base a8aaddc
@@ -151,7 +152,12 @@ HTTP-001-01  automated #1  a8aaddc  <span class="ok">PASSED</span>
 HTTP-001-01  automated #2  fd30fa0  <span class="bad">FAILED</span> (previous: PASSED)
 
 <span class="p">$</span> vt report --base a8aaddc
-| HTTP-001-01 | health-response-contract | <span class="bad">REGRESSION</span> |</code></pre>
+| HTTP-001-01 | health-response-contract | <span class="bad">REGRESSION</span> |
+
+<span class="p">$</span> vt history --trend --limit 2
+REVISION  VERIFIED  FAILED  PARTIAL  NO EVIDENCE  CHANGES
+a8aaddc   1/1       0       0        0
+fd30fa0   0/1       <span class="bad">1</span>       0        0            <span class="bad">regression HTTP-001</span></code></pre>
         </div>
       </div>
     </section>

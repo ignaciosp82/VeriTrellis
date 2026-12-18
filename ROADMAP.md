@@ -826,9 +826,9 @@ Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js
 
 ### 13.6. Verification History
 
-Track changes over several revisions. Current history covers individual requirements and reports compare two revisions.
+Track changes over several revisions. [`vt history --trend`](docs/cli/history.md#trend-across-revisions) summarizes verification along recent commits, alongside the per-requirement history and the two-revision comparison of `vt diff`.
 
-**Proposed approach.** Order observations along a selected ancestry path. Show verified requirements over the total in scope at each revision. Track additions and removals separately and expose links to attempts.
+**Implemented behavior.** The trend walks the first-parent ancestry of HEAD, oldest first. Each revision shows verified requirements over the total in scope, failed, partially verified and without evidence. Scope comes from the import snapshot of the revision or the previous one on the path. Additions and removals are listed separately. The latest attempt of each check decides, and JSON output links each state to its evidence IDs. Revisions without evidence are gaps, and regressions and recoveries are reported only between adjacent revisions with evidence. The trend uses the outcome recorded at each revision, including imported evidence from Section 13.12.
 
 **Example.** `vt history --trend --limit 10`
 
@@ -836,7 +836,7 @@ Track changes over several revisions. Current history covers individual requirem
 
 **Acceptance and verification.** Replay pass, failure and recovery across three revisions. Expect one regression and one recovery. Repeat with missing evidence in the middle and show a gap. Repeated attempts must not inflate revision counts.
 
-**Outside this increment.** Inferring outcomes across gaps or deleting historical runs automatically.
+**Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically, non-first-parent paths, trend charts in the HTML report and an MCP tool.
 
 ### 13.7. Verification Badges
 
@@ -1148,7 +1148,7 @@ Start with dependency scanning (13.2), then quality gates (13.10) and badges (13
 
 ### Phase 9 — Evidence and Change Analysis
 
-Move evidence between environments (13.12, delivered), build multi-revision history (13.6) and evaluate indirect impact (13.8). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
+Move evidence between environments (13.12, delivered), build multi-revision history (13.6, delivered) and evaluate indirect impact (13.8). Reproduce a regression and recovery from imported evidence and compare affected checks with a full run.
 
 ### Phase 10 — External Tools and Agent Workflows
 
