@@ -330,6 +330,7 @@ requirements:
       - id: EXE-008-04
         tests:
           - "veritrellis/internal/project::TestJUnitDockerBootstrap"
+          - "veritrellis/internal/project::TestDockerJUnitReportPlaceholder"
   - id: REG-001
     criteria:
       - id: REG-001-01
