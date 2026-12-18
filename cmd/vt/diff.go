@@ -38,6 +38,12 @@ func showDiff(ctx context.Context, root string, args []string, out io.Writer) er
 func printDiff(out io.Writer, report project.RevisionDiff) error {
 	var text strings.Builder
 	fmt.Fprintf(&text, "Base: %s\nHead: %s\n", report.Base, report.Head)
+	if report.ImpactIssue != "" {
+		fmt.Fprintf(&text, "Dependency graph not used: %s\n", report.ImpactIssue)
+	}
+	for _, warning := range report.ImpactWarnings {
+		fmt.Fprintf(&text, "Dependency graph warning: %s\n", warning)
+	}
 	for _, removal := range report.Removed {
 		fmt.Fprintln(&text, removal)
 	}
@@ -78,12 +84,14 @@ func printDiff(out io.Writer, report project.RevisionDiff) error {
 }
 
 func verifyChanged(ctx context.Context, root, base, approval string, dryRun, explicitOnly bool, format string, out io.Writer) error {
-	report, err := project.CompareRevisions(ctx, root, base)
+	compare := project.CompareRevisions
+	if explicitOnly {
+		// Explicit selection does not depend on the graph, so a broken graph must not block it.
+		compare = project.CompareExplicitRevisions
+	}
+	report, err := compare(ctx, root, base)
 	if err != nil {
 		return err
-	}
-	if explicitOnly {
-		report = report.ExplicitOnly()
 	}
 	const blocked = "BLOCKED: an affected verification profile cannot be prepared"
 	for _, check := range report.Checks {
@@ -152,7 +160,7 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 	if _, err := fmt.Fprintln(out, sharedRunSummary(shared, len(report.Plans))); err != nil {
 		return err
 	}
-	updated, err := project.CompareRevisions(ctx, root, report.Base)
+	updated, err := compare(ctx, root, report.Base)
 	if err != nil {
 		return err
 	}

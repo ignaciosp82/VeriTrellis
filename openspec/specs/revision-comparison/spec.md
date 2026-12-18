@@ -60,3 +60,15 @@ When `impact.graph` is configured, VeriTrellis SHALL trace changed files through
 - **GIVEN** a project without `impact.graph`
 - **WHEN** the operator runs `vt diff` and `vt verify --changed --dry-run`
 - **THEN** the selection is explicit only, the JSON has no graph fields, and `--explicit-only` keeps the same approval digest
+
+#### Scenario: REG-003-06 Keep explicit selection with a broken graph
+
+- **GIVEN** a committed graph that is invalid
+- **WHEN** the operator previews `vt verify --changed --explicit-only`
+- **THEN** the explicit selection is shown and the output says the dependency graph was not used
+
+#### Scenario: REG-003-07 Compare the commit that repairs the graph
+
+- **GIVEN** a graph that is invalid at the base revision and valid at the head revision
+- **WHEN** the operator runs `vt diff` or previews `vt verify --changed`
+- **THEN** the head graph is used, the base graph is ignored with a warning, and the command succeeds
