@@ -81,6 +81,7 @@ type bundleAutomated struct {
 	Selector        string `json:"selector"`
 	Profile         string `json:"profile"`
 	Result          string `json:"result"`
+	FailureKind     string `json:"failure_kind,omitempty"`
 	ExitCode        *int   `json:"exit_code,omitempty"`
 	DurationMS      int64  `json:"duration_ms"`
 	RecordedAt      string `json:"recorded_at"`
@@ -219,7 +220,7 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 				records.Automated = append(records.Automated, bundleAutomated{
 					UID: evidence.uid, Requirement: item.ID, Criterion: criterion.ID, Revision: revision,
 					Selector: evidence.Selector, Profile: evidence.profile, Result: evidence.Result,
-					ExitCode: evidence.exitCode, DurationMS: evidence.durationMS, RecordedAt: evidence.Recorded,
+					FailureKind: evidence.FailureKind, ExitCode: evidence.exitCode, DurationMS: evidence.durationMS, RecordedAt: evidence.Recorded,
 					EvidenceType: evidence.evidenceType, EvidenceOrigin: evidence.origin,
 					ContextPortable: portable, ContextStrict: strict,
 				})
@@ -408,12 +409,13 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 				revision        string
 				selector        string
 				profile, result string
+				failureKind     string
 			}
-			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, selector, profile, result FROM verification_evidence WHERE evidence_uid = ?`, record.UID).
-				Scan(&existing.criterion, &existing.revision, &existing.selector, &existing.profile, &existing.result)
+			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, selector, profile, result, failure_kind FROM verification_evidence WHERE evidence_uid = ?`, record.UID).
+				Scan(&existing.criterion, &existing.revision, &existing.selector, &existing.profile, &existing.result, &existing.failureKind)
 			if err == nil {
 				if existing.criterion != criterion || existing.revision != record.Revision || existing.selector != record.Selector ||
-					existing.profile != record.Profile || existing.result != record.Result {
+					existing.profile != record.Profile || existing.result != record.Result || existing.failureKind != record.FailureKind {
 					return fmt.Errorf("REJECTED: evidence %s conflicts with a different local record", record.UID)
 				}
 				result.Duplicates++
@@ -425,10 +427,10 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			if _, err := conn.ExecContext(ctx, `
 				INSERT INTO verification_evidence
 				  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, recorded_at,
-				   evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from)
-				VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				   evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind)
+				VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				criterion, record.Revision, record.Selector, record.Profile, record.Result, record.ExitCode, record.DurationMS, record.RecordedAt,
-				record.EvidenceType, record.EvidenceOrigin, record.UID, record.ContextPortable, record.ContextStrict, origin); err != nil {
+				record.EvidenceType, record.EvidenceOrigin, record.UID, record.ContextPortable, record.ContextStrict, origin, record.FailureKind); err != nil {
 				return err
 			}
 			result.Automated++
@@ -563,6 +565,7 @@ func validateRecords(records bundleRecords, revision string) error {
 			return err
 		}
 		if !slices.Contains([]string{"PASSED", "FAILED", "SKIPPED", "TIMEOUT", "ERROR"}, record.Result) ||
+			!validFailureKind(record.Result, record.FailureKind) ||
 			record.Selector == "" || record.Profile == "" || record.DurationMS < 0 ||
 			!contextHashHex.MatchString(record.ContextPortable) || !contextHashHex.MatchString(record.ContextStrict) {
 			return fmt.Errorf("evidence %s is malformed", record.UID)

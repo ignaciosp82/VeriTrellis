@@ -22,6 +22,7 @@ func TestLegacyEvidenceClassification(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = conn.ExecContext(ctx, `
+	ALTER TABLE verification_evidence DROP COLUMN failure_kind;
 	DROP INDEX verification_evidence_uid;
 	DROP INDEX manual_evidence_uid;
 	ALTER TABLE verification_evidence DROP COLUMN evidence_uid;

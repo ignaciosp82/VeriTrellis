@@ -103,7 +103,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 7
+const schemaVersion = 8
 
 func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
 	var version, owner int
@@ -259,6 +259,16 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
         CREATE UNIQUE INDEX verification_evidence_uid ON verification_evidence(evidence_uid);
         CREATE UNIQUE INDEX manual_evidence_uid ON manual_evidence(evidence_uid);
         PRAGMA user_version = 7`)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 8 {
+		// Older evidence keeps an empty failure kind: the element was not recorded.
+		_, err := conn.ExecContext(ctx, `
+        ALTER TABLE verification_evidence ADD COLUMN failure_kind TEXT NOT NULL DEFAULT ''
+            CHECK (failure_kind IN ('', 'failure', 'error'));
+        PRAGMA user_version = 8`)
 		return err
 	}
 	return nil

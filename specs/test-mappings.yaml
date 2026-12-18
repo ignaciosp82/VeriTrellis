@@ -331,6 +331,11 @@ requirements:
         tests:
           - "veritrellis/internal/project::TestJUnitDockerBootstrap"
           - "veritrellis/internal/project::TestDockerJUnitReportPlaceholder"
+      - id: EXE-008-05
+        tests:
+          - "veritrellis/internal/project::TestJUnitOutcomes"
+          - "veritrellis/internal/project::TestFailureKindMigration"
+          - "veritrellis/cmd/vt::TestJUnitFailureKind"
   - id: REG-001
     criteria:
       - id: REG-001-01

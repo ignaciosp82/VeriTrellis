@@ -54,6 +54,7 @@ type CurrentEvidence struct {
 	ID           int64  `json:"id"`
 	Profile      string `json:"profile"`
 	Result       string `json:"result"`
+	FailureKind  string `json:"failure_kind,omitempty"`
 	ImportedFrom string `json:"imported_from,omitempty"`
 }
 
@@ -202,7 +203,7 @@ func evaluateCriterion(criterion CriterionDetails, current func(CriterionDetails
 				!current(criterion, evidence) {
 				continue
 			}
-			check.Evidence = append(check.Evidence, CurrentEvidence{evidence.ID, evidence.profile, evidence.Result, evidence.ImportedFrom})
+			check.Evidence = append(check.Evidence, CurrentEvidence{evidence.ID, evidence.profile, evidence.Result, evidence.FailureKind, evidence.ImportedFrom})
 			if evidence.Result == "FAILED" {
 				check.State = stateFailed
 			}

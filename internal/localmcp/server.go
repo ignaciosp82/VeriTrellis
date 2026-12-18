@@ -50,6 +50,7 @@ type failedCheck struct {
 	Selector    string `json:"selector,omitempty"`
 	Profile     string `json:"profile,omitempty"`
 	EvidenceID  int64  `json:"evidence_id"`
+	FailureKind string `json:"failure_kind,omitempty"`
 }
 
 type failureList struct {
@@ -213,7 +214,7 @@ func failedChecks(data project.Status) failureList {
 			for _, check := range criterion.Checks {
 				for _, evidence := range check.Evidence {
 					if evidence.Result == "FAILED" {
-						result.Failures = append(result.Failures, failedCheck{item.ID, criterion.ID, check.Selector, evidence.Profile, evidence.ID})
+						result.Failures = append(result.Failures, failedCheck{item.ID, criterion.ID, check.Selector, evidence.Profile, evidence.ID, evidence.FailureKind})
 					}
 				}
 			}

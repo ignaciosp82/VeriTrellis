@@ -49,10 +49,12 @@ type VerificationPlan struct {
 }
 
 type VerificationResult struct {
-	ID       int64
-	Outcome  string
-	ExitCode *int
-	Duration time.Duration
+	ID      int64
+	Outcome string
+	// FailureKind is the JUnit element behind a FAILED case: failure or error.
+	FailureKind string
+	ExitCode    *int
+	Duration    time.Duration
 }
 
 type resolvedProfile struct {
@@ -345,11 +347,11 @@ func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval st
 		return conn.QueryRowContext(ctx, `
 			INSERT INTO verification_evidence
 			  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin,
-			   evidence_uid, context_portable, context_strict)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?)
+			   evidence_uid, context_portable, context_strict, failure_kind)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?, ?)
 			RETURNING id`, plan.criterionID, plan.Revision, plan.Selector, plan.Profile, plan.Approval,
 			plan.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin,
-			portable, strict).Scan(&result.ID)
+			portable, strict, result.FailureKind).Scan(&result.ID)
 	})
 	return result, err
 }
@@ -418,7 +420,7 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 		if err != nil {
 			result.Outcome = "ERROR"
 		} else {
-			result.Outcome = junitOutcome(reports, plan.Selector, *result.ExitCode)
+			result.Outcome, result.FailureKind = junitOutcome(reports, plan.Selector, *result.ExitCode)
 		}
 	}
 	return result

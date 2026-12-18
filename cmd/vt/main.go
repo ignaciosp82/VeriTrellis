@@ -177,7 +177,7 @@ func printDetails(out io.Writer, item project.RequirementDetails) error {
 		writeTaskLinks(&report, criterion.Tasks, "", false)
 		for _, evidence := range criterion.Evidence {
 			fmt.Fprintf(&report, "Historical evidence %d: %s %s at commit %s (%s)\n",
-				evidence.ID, evidence.Result, evidence.Selector, evidence.Revision, evidence.Recorded)
+				evidence.ID, project.ResultLabel(evidence.Result, evidence.FailureKind), evidence.Selector, evidence.Revision, evidence.Recorded)
 		}
 		for _, evidence := range criterion.ManualEvidence {
 			fmt.Fprintf(&report, "Historical manual review %d: %s by %s at commit %s (%s)\n%s\n",
@@ -241,7 +241,7 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "Result: %s\nCommit: %s\nEvidence: %d\n", result.Outcome, plan.Revision, result.ID); err != nil {
+	if _, err := fmt.Fprintf(out, "Result: %s\nCommit: %s\nEvidence: %d\n", project.ResultLabel(result.Outcome, result.FailureKind), plan.Revision, result.ID); err != nil {
 		return err
 	}
 	if result.Outcome != "PASSED" {

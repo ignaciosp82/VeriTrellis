@@ -130,6 +130,8 @@ Report formats change between tool versions, so always read the selector from a 
 
 jest-junit writes cases excluded by `-t` as if they passed. Select Jest cases by test file, not by name, so every reported case really ran. Prefer the native `pytest` format for pytest when fixture errors should stay `ERROR`: JUnit XML reports them as `error`, which vt counts as `FAILED`. On Windows, local commands must be native `.exe` files, so call `node`, `java` or `python` directly rather than `npx`, `mvn.cmd` or `gradle.bat` wrappers.
 
+A failed case keeps the outcome `FAILED` whether the report used a `<failure>` element (usually a failed assertion) or an `<error>` element (usually an unexpected exception or a broken fixture). vt records which one as the failure kind and shows it as `FAILED (failure)` or `FAILED (error)` in `vt verify`, `vt status`, `vt history` and reports, and as `failure_kind` in JSON output. Node, Vitest, Jest and gotestsum write only `failure`.
+
 In Docker, `{report_dir}` and `VT_JUNIT_REPORT_DIR` point to `/tmp/vt-junit` inside the container. The command's standard output goes to standard error and vt receives the report directory as an archive.
 
 ## Docker isolation

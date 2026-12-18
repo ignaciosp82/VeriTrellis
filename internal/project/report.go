@@ -59,16 +59,18 @@ type ReportCriterion struct {
 
 type ReportEvidence struct {
 	EvidenceClassification
-	ID         int64  `json:"id"`
-	Anchor     string `json:"anchor"`
-	Result     string `json:"result"`
-	Revision   string `json:"revision"`
-	Selector   string `json:"selector"`
-	Profile    string `json:"profile"`
-	RecordedAt string `json:"recorded_at"`
-	DurationMS int64  `json:"duration_ms"`
-	ExitCode   *int   `json:"exit_code,omitempty"`
-	Current    bool   `json:"current"`
+	ID     int64  `json:"id"`
+	Anchor string `json:"anchor"`
+	Result string `json:"result"`
+	// FailureKind is the JUnit element behind a FAILED case: failure or error.
+	FailureKind string `json:"failure_kind,omitempty"`
+	Revision    string `json:"revision"`
+	Selector    string `json:"selector"`
+	Profile     string `json:"profile"`
+	RecordedAt  string `json:"recorded_at"`
+	DurationMS  int64  `json:"duration_ms"`
+	ExitCode    *int   `json:"exit_code,omitempty"`
+	Current     bool   `json:"current"`
 	// ImportedFrom names the trusted signer and bundle of imported evidence.
 	ImportedFrom string `json:"imported_from,omitempty"`
 }
@@ -191,7 +193,7 @@ func reportCriterion(summary *ReportSummary, status CriterionStatus, details Cri
 	for _, evidence := range details.Evidence {
 		row.Evidence = append(row.Evidence, ReportEvidence{
 			EvidenceClassification: classifyEvidence(evidence.evidenceType, evidence.origin, current[evidence.ID], evidence.Revision, head, summary),
-			ID:                     evidence.ID, Anchor: evidenceAnchor("automated", evidence.ID), Result: evidence.Result, Revision: evidence.Revision, Selector: evidence.Selector,
+			ID:                     evidence.ID, Anchor: evidenceAnchor("automated", evidence.ID), Result: evidence.Result, FailureKind: evidence.FailureKind, Revision: evidence.Revision, Selector: evidence.Selector,
 			Profile: evidence.profile, RecordedAt: evidence.Recorded, DurationMS: evidence.durationMS,
 			ExitCode: evidence.exitCode, Current: current[evidence.ID], ImportedFrom: evidence.ImportedFrom,
 		})

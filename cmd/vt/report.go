@@ -206,7 +206,7 @@ func writeCriterionEvidence(doc *strings.Builder, criterion project.ReportCriter
 				code = strconv.Itoa(*evidence.ExitCode)
 			}
 			fmt.Fprintf(doc, "| <a id=\"%s\"></a>%d | %s | %s | %s | %s | %s | %s | %d | %s |\n", evidence.Anchor, evidence.ID,
-				evidenceContext(evidence.Current), evidence.Result, evidence.Revision, markdownText.Replace(evidence.Selector),
+				evidenceContext(evidence.Current), project.ResultLabel(evidence.Result, evidence.FailureKind), evidence.Revision, markdownText.Replace(evidence.Selector),
 				markdownText.Replace(evidence.Profile), evidence.RecordedAt, evidence.DurationMS, code)
 		}
 	}

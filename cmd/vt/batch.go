@@ -34,7 +34,7 @@ func verifyAll(ctx context.Context, root, approval string, dryRun bool, format s
 			return fmt.Errorf("%s / %s [%s]: %w", plan.Requirement, plan.Criterion, plan.Profile, err)
 		}
 		if _, err := fmt.Fprintf(out, "Result: %s %s / %s [%s], evidence %d\n",
-			result.Outcome, plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
+			project.ResultLabel(result.Outcome, result.FailureKind), plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
 			return err
 		}
 		if result.Outcome != "PASSED" {

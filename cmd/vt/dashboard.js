@@ -210,7 +210,7 @@
         (item) =>
           html`<h3>
               <a href="#${item.anchor}">Evidencia #${item.id}</a> ·
-              ${badge(item.result)} · ${facets.map((key) => labels[item[key]] || item[key]).join(" · ")}
+              ${badge(item.result)}${item.failure_kind ? " (" + item.failure_kind + ")" : ""} · ${facets.map((key) => labels[item[key]] || item[key]).join(" · ")}
             </h3>
             <p>
               ${item.author ? item.author + " · " + item.description : item.profile + " · " + item.duration_ms + " ms · Salida " + (item.exit_code ?? "—")}

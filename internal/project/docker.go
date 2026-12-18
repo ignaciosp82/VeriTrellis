@@ -182,7 +182,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 		if output.truncated || err != nil {
 			result.Outcome = "ERROR"
 		} else {
-			result.Outcome = junitOutcome(reports, plan.Selector, code)
+			result.Outcome, result.FailureKind = junitOutcome(reports, plan.Selector, code)
 		}
 	}
 	return result, nil

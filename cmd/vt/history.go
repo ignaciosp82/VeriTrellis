@@ -56,7 +56,7 @@ func showHistory(ctx context.Context, root string, args []string, out io.Writer)
 		} else {
 			fmt.Fprintf(&text, "  profile=%q  selector=%q", entry.Profile, entry.Selector)
 		}
-		fmt.Fprintf(&text, "  %s", entry.Result)
+		fmt.Fprintf(&text, "  %s", project.ResultLabel(entry.Result, entry.FailureKind))
 		if entry.PreviousResult != "" {
 			fmt.Fprintf(&text, " (previous: %s)", entry.PreviousResult)
 		}

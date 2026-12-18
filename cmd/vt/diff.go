@@ -143,7 +143,7 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 			return err
 		}
 		if _, err := fmt.Fprintf(out, "Result: %s %s / %s [%s], evidence %d\n",
-			result.Outcome, plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
+			project.ResultLabel(result.Outcome, result.FailureKind), plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
 			return err
 		}
 		incomplete = incomplete || result.Outcome != "PASSED"
