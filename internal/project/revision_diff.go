@@ -40,9 +40,11 @@ type RevisionDiff struct {
 	Checks   []ComparedCheck    `json:"checks"`
 	Plans    []VerificationPlan `json:"-"`
 	// Dependency graph results, present only when impact.graph is configured.
-	ImpactGraph    string            `json:"impact_graph,omitempty"`
-	ImpactIssue    string            `json:"impact_issue,omitempty"`
-	GraphRevisions []string          `json:"impact_graph_revisions,omitempty"`
+	ImpactGraph    string   `json:"impact_graph,omitempty"`
+	ImpactIssue    string   `json:"impact_issue,omitempty"`
+	GraphRevisions []string `json:"impact_graph_revisions,omitempty"`
+	// ImpactWarnings names base-revision graphs that were ignored because they are invalid.
+	ImpactWarnings []string          `json:"impact_warnings,omitempty"`
 	UnknownReasons map[string]string `json:"unknown_reasons,omitempty"`
 	Inferred       []InferredImpact  `json:"inferred,omitempty"`
 	Runnable       int               `json:"runnable_checks"`
@@ -112,6 +114,25 @@ func CompareRevisions(ctx context.Context, root, base string) (RevisionDiff, err
 	return compareRevisions(ctx, root, base, cfg, items, false)
 }
 
+// CompareExplicitRevisions compares revisions for explicit-link selection only. It reads
+// the dependency graph to list inferred candidates when the graph is valid, but a graph
+// problem is recorded in ImpactIssue instead of failing, and inferred plans are dropped.
+func CompareExplicitRevisions(ctx context.Context, root, base string) (RevisionDiff, error) {
+	root, cfg, err := verificationConfiguration(root)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	items, err := readProjectRequirements(ctx, root, cfg.Storage.Database)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	report, err := compareRevisions(ctx, root, base, cfg, items, true)
+	if err != nil {
+		return RevisionDiff{}, err
+	}
+	return report.ExplicitOnly(), nil
+}
+
 // compareRevisions fails on an invalid dependency graph unless lenientGraph is set, in which case
 // the graph problem is recorded in ImpactIssue and impact falls back to explicit links.
 func compareRevisions(ctx context.Context, root, base string, cfg configuration, items []RequirementDetails, lenientGraph bool) (RevisionDiff, error) {
@@ -153,14 +174,14 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 	}
 	var reach *impactReach
 	if cfg.Impact.Graph != "" {
-		graph, used, err := readImpactGraph(ctx, root, cfg.Impact.Graph, head, base)
+		graph, used, warnings, err := readImpactGraph(ctx, root, cfg.Impact.Graph, head, base)
 		switch {
 		case err != nil && !lenientGraph:
 			return RevisionDiff{}, err
 		case err != nil:
 			report.ImpactIssue = err.Error()
 		default:
-			report.ImpactGraph, report.GraphRevisions = cfg.Impact.Graph, used
+			report.ImpactGraph, report.GraphRevisions, report.ImpactWarnings = cfg.Impact.Graph, used, warnings
 			report.UnknownReasons, report.Inferred = map[string]string{}, []InferredImpact{}
 			reach = newImpactReach(graph, changed)
 		}

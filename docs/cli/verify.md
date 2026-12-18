@@ -20,7 +20,7 @@ MODE = --dry-run [--format text|json] | --approve <digest>
 | `--profile` | Matching profile name for a single check. |
 | `--all` | Select all configured automated checks. Review blocked and excluded entries. |
 | `--changed` | Select checks affected by explicit links to changed files and, with a [dependency graph](../configuration.md#dependency-graph), checks inferred through dependencies. Unlinked files can have unknown impact. |
-| `--explicit-only` | Only with changed selection. Skip inferred checks; they stay listed in the comparison. |
+| `--explicit-only` | Only with changed selection. Skip inferred checks; they stay listed in the comparison. An invalid dependency graph does not block this selection. |
 | `--base` | Optional ancestor revision. Defaults to git.base_revision or the first parent. Only with changed selection. |
 | `--dry-run` | Preview commands and obtain the approval digest. |
 | `--format` | Preview only. Use text (default) or json. |

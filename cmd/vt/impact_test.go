@@ -260,6 +260,20 @@ func TestIndirectImpact(t *testing.T) {
 		!strings.Contains(markdown, "- Unknown impact: dependencies.json\n") {
 		t.Fatalf("report should record the graph problem and keep explicit impact:\n%s", markdown)
 	}
+	// REG-003-06: explicit-only selection does not need the graph, so a broken graph does not block it.
+	output = fixture.ok("verify", "--changed", "--explicit-only", "--dry-run")
+	if !strings.Contains(output, "Dependency graph not used: impact.graph") {
+		t.Fatalf("explicit-only selection should note the unused graph:\n%s", output)
+	}
+
+	// REG-003-07: the commit that repairs the graph compares with a parent whose graph is invalid.
+	fixture.write("dependencies.json", fixture.git("show", "HEAD~1:dependencies.json")+"\n")
+	fixture.commit("Repair the graph")
+	output = fixture.ok("diff")
+	if !strings.Contains(output, `Dependency graph warning: impact.graph "dependencies.json" at`) || !strings.Contains(output, "; ignored") {
+		t.Fatalf("diff should warn about the ignored base graph:\n%s", output)
+	}
+	fixture.ok("verify", "--changed", "--dry-run")
 }
 
 func checkImpactMCP(t *testing.T, root string) {

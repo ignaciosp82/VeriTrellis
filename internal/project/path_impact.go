@@ -42,7 +42,7 @@ func AffectedRequirements(ctx context.Context, root string, paths []string) (Pat
 	}
 	var reach *impactReach
 	if cfg.Impact.Graph != "" {
-		graph, _, err := readImpactGraph(ctx, root, cfg.Impact.Graph, "HEAD")
+		graph, _, _, err := readImpactGraph(ctx, root, cfg.Impact.Graph, "HEAD")
 		if err != nil {
 			return result, err
 		}

@@ -124,6 +124,9 @@ func writeMarkdownReport(out io.Writer, report project.VerificationReport) error
 		if comparison.ImpactIssue != "" {
 			fmt.Fprintf(&doc, "- Dependency graph not used: %s\n", markdownText.Replace(comparison.ImpactIssue))
 		}
+		for _, warning := range comparison.ImpactWarnings {
+			fmt.Fprintf(&doc, "- Dependency graph warning: %s\n", markdownText.Replace(warning))
+		}
 		for _, path := range comparison.Unknown {
 			fmt.Fprintf(&doc, "- Unknown impact: %s", markdownText.Replace(path))
 			if reason := comparison.UnknownReasons[path]; reason != "" {

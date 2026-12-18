@@ -51,7 +51,7 @@ Changed file: M discount.mjs
 
 ## Common errors
 
-Fetch missing history for a shallow checkout. Unknown impact indicates missing explicit links or graph data. Review those files before using changed selection. An invalid or uncommitted graph stops the command.
+Fetch missing history for a shallow checkout. Unknown impact indicates missing explicit links or graph data. Review those files before using changed selection. An invalid or uncommitted graph at the head revision stops the command. A graph that is invalid only at the base is ignored with a `Dependency graph warning` line.
 
 ## Related commands
 
