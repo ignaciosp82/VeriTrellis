@@ -140,6 +140,36 @@ func TestIntegrateAgentSkill(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, shared, "references/old.md")); !os.IsNotExist(err) {
 		t.Fatalf("retired file was kept: %v", err)
 	}
+
+	// The manifest is project content: names outside the skill are refused.
+	write("outside.txt", "keep\n")
+	write(shared+".veritrellis-skill.json", strings.Replace(manifest, "\"files\": {", "\"files\": {\n    \"../../../outside.txt\": \""+hash("keep\n")+"\",", 1))
+	fails("invalid file name", "--agent", "agents")
+	fails("invalid file name", "--check")
+	if read("outside.txt") != "keep\n" {
+		t.Fatal("a manifest entry removed a file outside the skill")
+	}
+	write(shared+".veritrellis-skill.json", "not json")
+	fails("rerun with --force", "--agent", "agents")
+	ok("Skill available at: "+shared+"SKILL.md", "--agent", "agents", "--force")
+	if read("outside.txt") != "keep\n" || read(shared+".veritrellis-skill.json") != manifest {
+		t.Fatal("--force did not rewrite the manifest")
+	}
+
+	// Links inside the skill path are refused.
+	elsewhere := t.TempDir()
+	if err := os.RemoveAll(filepath.Join(root, ".trae/skills/veritrellis")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(root, ".trae/skills/veritrellis")); err != nil {
+		t.Logf("symbolic links unavailable: %v", err)
+		return
+	}
+	fails("unexpected file type", "--agent", "trae")
+	fails("unexpected file type", "--agent", "trae", "--force")
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+		t.Fatalf("installation wrote through a link: %v", entries)
+	}
 }
 
 // hash matches the line-ending independent hash stored in skill manifests.

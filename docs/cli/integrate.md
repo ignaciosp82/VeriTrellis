@@ -66,6 +66,8 @@ An update prints `Skill updated at:`. With `--check`, each copy prints `Skill cu
 
 If the installer reports local edits, it writes nothing. Compare the edited files with the [bundled skill](https://github.com/ignaciosp82/VeriTrellis/tree/main/internal/project/agent_skill), keep what you need elsewhere, and rerun with `--force`.
 
+A manifest that is not valid JSON, or that names a file outside the skill directory, stops the installation. vt never follows links in the skill path. Rerun with `--force` to rewrite the manifest and every file.
+
 ## Related commands
 
 [vt mcp serve](mcp.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)

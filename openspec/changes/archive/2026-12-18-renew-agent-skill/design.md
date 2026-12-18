@@ -21,6 +21,10 @@ ThinkRail also read. Kiro, Continue and Trae use their own directories.
   not an edit. A file equal to the bundle is current; equal to the manifest is
   outdated and replaced; anything else is a local edit. Files dropped from the
   bundle are removed when unedited.
+- **Untrusted manifest.** The manifest is project content. Names must be
+  plain relative paths inside the skill directory, links anywhere in the skill
+  path are refused, and an invalid manifest stops the installation unless
+  `--force` rewrites it.
 - **Legacy copies.** Releases up to v0.4.0 installed one SKILL.md without a
   manifest. Its hashes (two versions) are frozen in the code, so an unedited
   copy updates; any other SKILL.md without a manifest is a local edit.

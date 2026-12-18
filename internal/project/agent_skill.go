@@ -190,14 +190,27 @@ func planSkill(root, dir string, bundled map[string][]byte, force bool) (skillPl
 	plan := skillPlan{dir: relative, result: SkillResult{Path: relative}}
 	base := filepath.Join(root, filepath.FromSlash(relative))
 	manifest := skillManifest{}
+	if err := checkSkillParents(root, path.Join(relative, agentSkillManifest)); err != nil {
+		return plan, err
+	}
 	data, err := os.ReadFile(filepath.Join(base, agentSkillManifest))
 	switch {
 	case err == nil:
 		if err := checkLocation(filepath.Join(base, agentSkillManifest), false); err != nil {
 			return plan, err
 		}
-		if err := json.Unmarshal(data, &manifest); err != nil {
-			return plan, fmt.Errorf("read %s: %w", path.Join(relative, agentSkillManifest), err)
+		err = json.Unmarshal(data, &manifest)
+		for name := range manifest.Files {
+			if err == nil && !validSkillName(name) {
+				err = fmt.Errorf("invalid file name %q", name)
+			}
+		}
+		if err != nil && !force {
+			return plan, fmt.Errorf("read %s: %w; rerun with --force to rewrite it", path.Join(relative, agentSkillManifest), err)
+		}
+		if err != nil {
+			// A forced installation replaces every file and rewrites the manifest.
+			manifest = skillManifest{Files: map[string]string{}}
 		}
 	case !errors.Is(err, os.ErrNotExist):
 		return plan, err
@@ -210,6 +223,9 @@ func planSkill(root, dir string, bundled map[string][]byte, force bool) (skillPl
 	}
 	sort.Strings(names)
 	for _, name := range names {
+		if err := checkSkillParents(root, path.Join(relative, name)); err != nil {
+			return plan, err
+		}
 		target := filepath.Join(base, filepath.FromSlash(name))
 		content, err := os.ReadFile(target)
 		if errors.Is(err, os.ErrNotExist) {
@@ -237,6 +253,9 @@ func planSkill(root, dir string, bundled map[string][]byte, force bool) (skillPl
 	for name, hash := range manifest.Files {
 		if _, ok := bundled[name]; ok {
 			continue
+		}
+		if err := checkSkillParents(root, path.Join(relative, name)); err != nil {
+			return plan, err
 		}
 		target := filepath.Join(base, filepath.FromSlash(name))
 		content, err := os.ReadFile(target)
@@ -269,6 +288,41 @@ func planSkill(root, dir string, bundled map[string][]byte, force bool) (skillPl
 		plan.result.State = SkillCurrent
 	}
 	return plan, nil
+}
+
+// validSkillName accepts only plain relative paths inside the skill
+// directory, because the manifest is project content that anyone can edit.
+func validSkillName(name string) bool {
+	if name == "" || name == agentSkillManifest || strings.ContainsAny(name, "\\:") || path.IsAbs(name) || path.Clean(name) != name {
+		return false
+	}
+	for _, part := range strings.Split(name, "/") {
+		if part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// checkSkillParents refuses a project-relative file path whose existing
+// parent directories include a link or a non-directory.
+func checkSkillParents(root, relative string) error {
+	parent := root
+	parts := strings.Split(relative, "/")
+	for _, name := range parts[:len(parts)-1] {
+		parent = filepath.Join(parent, name)
+		info, err := os.Lstat(parent)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if isLink(info) || !info.IsDir() {
+			return fmt.Errorf("unexpected file type at %s", parent)
+		}
+	}
+	return nil
 }
 
 func sameManifest(manifest skillManifest, bundled map[string][]byte) bool {
