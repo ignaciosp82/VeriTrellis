@@ -12,9 +12,9 @@ a broken test setup without rerunning the test ([#39](https://github.com/ignacio
   `error`) on the evidence. The outcome stays `FAILED`.
 - Database schema version 8 adds the `failure_kind` column. Evidence recorded
   before it keeps an empty kind and reads as before.
-- Show the kind as `FAILED (error)` in `vt verify`, `vt status`, `vt history`
-  and Markdown and HTML reports, and as `failure_kind` in their JSON output,
-  `vt requirement --format json` and the MCP status.
+- Show the kind as `FAILED (error)` in `vt verify`, `vt status`, `vt history`,
+  `vt requirement` and Markdown and HTML reports, and as `failure_kind` in JSON
+  output and in the MCP status and failure list.
 - Evidence bundles carry the kind, and import rejects a kind on a result other
   than `FAILED`.
 

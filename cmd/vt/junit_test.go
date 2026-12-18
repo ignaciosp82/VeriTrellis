@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,7 +11,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"veritrellis/internal/project"
 )
 
@@ -169,7 +172,7 @@ timeout_seconds = 30
 	for _, args := range [][]string{
 		{"status"}, {"status", "--format", "json"}, {"report", "--format", "json"}, {"report", "--format", "markdown"},
 		{"report", "--format", "html"}, {"history", "--format", "json", "CART-001"}, {"history", "CART-001"},
-		{"requirement", "--format", "json", "CART-001"},
+		{"requirement", "--format", "json", "CART-001"}, {"requirement", "CART-001"},
 	} {
 		// JSON output may be indented or compact.
 		output := strings.ReplaceAll(vt(args...), `": "`, `":"`)
@@ -181,6 +184,27 @@ timeout_seconds = 30
 			if !strings.Contains(output, want) {
 				t.Errorf("vt %v lacks %q:\n%s", args, want, output)
 			}
+		}
+	}
+	// The MCP failure list names the element too.
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	server := exec.Command(executable, "-test.run=^TestMCPServerSubprocess$", "--", root)
+	server.Dir = filepath.Dir(root)
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "vt-test", Version: "1"}, nil).
+		Connect(ctx, &mcp.CommandTransport{Command: server}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failures, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_failed_verifications"})
+	session.Close()
+	if err != nil || failures.IsError {
+		t.Fatalf("list_failed_verifications: %v %+v", err, failures)
+	}
+	listed, _ := json.Marshal(failures.StructuredContent)
+	for _, kind := range []string{"failure", "error"} {
+		if !strings.Contains(string(listed), `"failure_kind":"`+kind+`"`) {
+			t.Errorf("MCP failures lack the %s kind: %s", kind, listed)
 		}
 	}
 	// Signed bundles carry the failure kind to another clone.
