@@ -310,7 +310,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 - [Self-verification](docs/self-verification.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Style guide](docs/style-guide.md)
-- [Specifications](openspec/specs/) and [roadmap](ROADMAP.md)
+- [Specifications](openspec/specs/), [design](DESIGN.md) and [roadmap](ROADMAP.md)
 
 ## Development
 
