@@ -241,7 +241,7 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "Result: %s\nCommit: %s\nEvidence: %d\n", result.Outcome, plan.Revision, result.ID); err != nil {
+	if _, err := fmt.Fprintf(out, "Result: %s\nCommit: %s\nEvidence: %d\n", project.ResultLabel(result.Outcome, result.FailureKind), plan.Revision, result.ID); err != nil {
 		return err
 	}
 	if result.Outcome != "PASSED" {

@@ -61,7 +61,7 @@ func showStatus(ctx context.Context, root string, args []string, out io.Writer) 
 					if evidence.ImportedFrom != "" {
 						imported = ", imported from " + evidence.ImportedFrom
 					}
-					fmt.Fprintf(&report, " [%s: evidence %d, %s%s]", evidence.Profile, evidence.ID, evidence.Result, imported)
+					fmt.Fprintf(&report, " [%s: evidence %d, %s%s]", evidence.Profile, evidence.ID, project.ResultLabel(evidence.Result, evidence.FailureKind), imported)
 				}
 				fmt.Fprintln(&report)
 			}

@@ -994,7 +994,7 @@ Keep MCP results small enough for agent context windows. On this repository, `ge
 
 Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, Node, gotestsum, Maven, Gradle, .NET, PHPUnit and pytest can all produce it, so one adapter gives case-level evidence across most languages.
 
-**Implemented behavior.** The `junit-xml` result format gives each run an empty report directory through the `{report_dir}` argument placeholder and the `VT_JUNIT_REPORT_DIR` variable, locally and in Docker. The selector is the report's `classname::name`. Exactly one matching case is required, and its `failure`, `error` and `skipped` elements must agree with the exit status. Missing, duplicated, flaky and inconsistent cases give `ERROR`. Reports are bounded and parsed without DTDs. See [JUnit XML reports](docs/configuration.md#junit-xml-reports).
+**Implemented behavior.** The `junit-xml` result format gives each run an empty report directory through the `{report_dir}` argument placeholder and the `VT_JUNIT_REPORT_DIR` variable, locally and in Docker. The selector is the report's `classname::name`. Exactly one matching case is required, and its `failure`, `error` and `skipped` elements must agree with the exit status. Missing, duplicated, flaky and inconsistent cases give `ERROR`. A failed case records whether the report used a `failure` or an `error` element (schema version 8), shown as `FAILED (error)` in text and `failure_kind` in JSON. Reports are bounded and parsed without DTDs. See [JUnit XML reports](docs/configuration.md#junit-xml-reports).
 
 **Example.** `result_format = "junit-xml"` with `command = ["python", "-m", "pytest", "--junitxml={report_dir}/r.xml", "tests/test_cart.py::test_total"]`
 

@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"database/sql"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +24,9 @@ func readJUnitFixture(t *testing.T, name string) []junitReport {
 
 // TestJUnitOutcomes normalizes reports captured from pytest, Node, Vitest,
 // Jest, gotestsum, Maven Surefire, Gradle, PHPUnit and .NET (xUnit with
-// JunitXml.TestLogger), plus the documented Surefire rerun shape.
+// JunitXml.TestLogger), plus the documented Surefire rerun shape. FAILED cases
+// also name the element that failed them; pytest, Surefire and PHPUnit report
+// both failure and error elements.
 func TestJUnitOutcomes(t *testing.T) {
 	for _, tt := range []struct {
 		fixture, selector string
@@ -33,8 +36,8 @@ func TestJUnitOutcomes(t *testing.T) {
 		{"pytest.xml", "test_a::test_ok", 0, "PASSED"},
 		{"pytest.xml", "test_a::test_p[b]", 0, "PASSED"},
 		{"pytest.xml", "test_a.TestK::test_m", 0, "PASSED"},
-		{"pytest.xml", "test_a::test_fail", 1, "FAILED"},
-		{"pytest.xml", "test_a::test_err", 1, "FAILED"},
+		{"pytest.xml", "test_a::test_fail", 1, "FAILED (failure)"},
+		{"pytest.xml", "test_a::test_err", 1, "FAILED (error)"},
 		{"pytest.xml", "test_a::test_skip", 0, "SKIPPED"},
 		{"pytest.xml", "test_a::test_missing", 0, "ERROR"},
 		{"pytest.xml", "test_a::test_ok", 1, "ERROR"},
@@ -42,40 +45,40 @@ func TestJUnitOutcomes(t *testing.T) {
 		{"pytest.xml", "test_a::test_skip", 1, "ERROR"},
 		{"node.xml", "test::ok", 0, "PASSED"},
 		{"node.xml", "test::nested ok", 0, "PASSED"},
-		{"node.xml", "test::fail", 1, "FAILED"},
+		{"node.xml", "test::fail", 1, "FAILED (failure)"},
 		{"node.xml", "test::skip", 0, "SKIPPED"},
 		{"node24.xml", "test::ok", 0, "PASSED"},
 		{"node24.xml", "suite::nested ok", 0, "PASSED"},
-		{"node24.xml", "test::fail", 1, "FAILED"},
+		{"node24.xml", "test::fail", 1, "FAILED (failure)"},
 		{"vitest.xml", "v.test.mjs::suite > ok", 0, "PASSED"},
-		{"vitest.xml", "v.test.mjs::suite > fail", 1, "FAILED"},
+		{"vitest.xml", "v.test.mjs::suite > fail", 1, "FAILED (failure)"},
 		{"vitest.xml", "v.test.mjs::suite > skip", 0, "SKIPPED"},
 		{"jest.xml", "suite ok::suite ok", 0, "PASSED"},
 		{"jest.xml", "top::top", 0, "PASSED"},
-		{"jest.xml", "suite fail::suite fail", 1, "FAILED"},
+		{"jest.xml", "suite fail::suite fail", 1, "FAILED (failure)"},
 		{"gotestsum.xml", "example.com/demo::TestOK", 0, "PASSED"},
 		{"gotestsum.xml", "example.com/demo::TestSub/case_one", 0, "PASSED"},
-		{"gotestsum.xml", "example.com/demo::TestFail", 1, "FAILED"},
+		{"gotestsum.xml", "example.com/demo::TestFail", 1, "FAILED (failure)"},
 		{"gotestsum.xml", "example.com/demo::TestSkip", 0, "SKIPPED"},
 		{"surefire.xml", "demo.DemoTest::ok", 0, "PASSED"},
-		{"surefire.xml", "demo.DemoTest::fail", 1, "FAILED"},
-		{"surefire.xml", "demo.DemoTest::boom", 1, "FAILED"},
+		{"surefire.xml", "demo.DemoTest::fail", 1, "FAILED (failure)"},
+		{"surefire.xml", "demo.DemoTest::boom", 1, "FAILED (error)"},
 		{"surefire.xml", "demo.DemoTest::skip", 0, "SKIPPED"},
 		{"gradle.xml", "demo.DemoTest::ok()", 0, "PASSED"},
 		{"surefire-rerun.xml", "demo.RetryTest::flaky", 0, "ERROR"},
-		{"surefire-rerun.xml", "demo.RetryTest::broken", 1, "FAILED"},
+		{"surefire-rerun.xml", "demo.RetryTest::broken", 1, "FAILED (failure)"},
 		{"phpunit.xml", "App.Tests.CartTest::testTotal", 0, "PASSED"},
 		{"phpunit.xml", "App.Tests.CartTest::testRate with data set #1", 0, "PASSED"},
-		{"phpunit.xml", "App.Tests.CartTest::testFail", 1, "FAILED"},
-		{"phpunit.xml", "App.Tests.CartTest::testBoom", 2, "FAILED"},
+		{"phpunit.xml", "App.Tests.CartTest::testFail", 1, "FAILED (failure)"},
+		{"phpunit.xml", "App.Tests.CartTest::testBoom", 2, "FAILED (error)"},
 		{"phpunit.xml", "App.Tests.CartTest::testSkip", 0, "SKIPPED"},
 		{"dotnet.xml", "App.Tests.CartTests::Total", 0, "PASSED"},
 		{"dotnet.xml", "App.Tests.CartTests::Rate(r: 20)", 0, "PASSED"},
-		{"dotnet.xml", "App.Tests.CartTests::Fail", 1, "FAILED"},
-		{"dotnet.xml", "App.Tests.CartTests::Boom", 1, "FAILED"},
+		{"dotnet.xml", "App.Tests.CartTests::Fail", 1, "FAILED (failure)"},
+		{"dotnet.xml", "App.Tests.CartTests::Boom", 1, "FAILED (failure)"},
 		{"dotnet.xml", "App.Tests.CartTests::Skip", 0, "SKIPPED"},
 	} {
-		if got := junitOutcome(readJUnitFixture(t, tt.fixture), tt.selector, tt.exit); got != tt.want {
+		if got := ResultLabel(junitOutcome(readJUnitFixture(t, tt.fixture), tt.selector, tt.exit)); got != tt.want {
 			t.Errorf("%s %s exit %d: got %s, want %s", tt.fixture, tt.selector, tt.exit, got, tt.want)
 		}
 	}
@@ -99,16 +102,16 @@ func TestJUnitRejectsAmbiguousAndUnsafeReports(t *testing.T) {
 		if name == "ambiguous split" {
 			selector = "a::b::c"
 		}
-		if got := junitOutcome(reports, selector, 1); name == "conflicting" && got != "ERROR" {
+		if got, _ := junitOutcome(reports, selector, 1); name == "conflicting" && got != "ERROR" {
 			t.Errorf("%s: got %s, want ERROR", name, got)
 		}
-		if got := junitOutcome(reports, selector, 0); got != "ERROR" {
+		if got, kind := junitOutcome(reports, selector, 0); got != "ERROR" || kind != "" {
 			t.Errorf("%s: got %s, want ERROR", name, got)
 		}
 	}
 	// A nested element with the same name is not a case outcome.
 	nested := []junitReport{{"r.xml", []byte(`<testsuite><testcase classname="a" name="b"><system-out><failure/></system-out></testcase></testsuite>`)}}
-	if got := junitOutcome(nested, "a::b", 0); got != "PASSED" {
+	if got, _ := junitOutcome(nested, "a::b", 0); got != "PASSED" {
 		t.Errorf("nested element: got %s, want PASSED", got)
 	}
 }
@@ -123,7 +126,7 @@ func TestJUnitReportDirectory(t *testing.T) {
 	write("a.xml", `<testsuite><testcase classname="a" name="b"/></testsuite>`)
 	write("notes.txt", "ignored")
 	reports, err := readJUnitDirectory(dir)
-	if err != nil || len(reports) != 1 || junitOutcome(reports, "a::b", 0) != "PASSED" {
+	if err != nil || len(reports) != 1 || ResultLabel(junitOutcome(reports, "a::b", 0)) != "PASSED" {
 		t.Fatalf("reports %v, err %v", reports, err)
 	}
 	write("big.xml", strings.Repeat(" ", junitReportLimit))
@@ -158,7 +161,7 @@ func TestJUnitReportArchive(t *testing.T) {
 	add(&tar.Header{Name: "./sub/other.xml", Typeflag: tar.TypeReg, Mode: 0o644}, `<testsuite><testcase classname="a" name="b"/></testsuite>`)
 	writer.Close()
 	reports, err := readJUnitArchive(buffer.Bytes())
-	if err != nil || len(reports) != 1 || junitOutcome(reports, "a::b", 0) != "PASSED" {
+	if err != nil || len(reports) != 1 || ResultLabel(junitOutcome(reports, "a::b", 0)) != "PASSED" {
 		t.Fatalf("reports %v, err %v", reports, err)
 	}
 	buffer.Reset()
@@ -264,7 +267,75 @@ func TestJUnitDockerBootstrap(t *testing.T) {
 		t.Fatalf("exit status: %v", err)
 	}
 	parsed, err := readJUnitArchive(stdout.Bytes())
-	if err != nil || junitOutcome(parsed, "a::b", 3) != "FAILED" {
+	if err != nil || ResultLabel(junitOutcome(parsed, "a::b", 3)) != "FAILED (failure)" {
 		t.Fatalf("reports %v, err %v", parsed, err)
+	}
+}
+
+// TestFailureKindMigration upgrades evidence recorded before schema 8: it
+// keeps its result and reads without a failure kind, while new evidence
+// stores only the JUnit element names.
+func TestFailureKindMigration(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err = migrate(ctx, conn, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.ExecContext(ctx, `
+	ALTER TABLE verification_evidence DROP COLUMN failure_kind;
+	PRAGMA user_version=7;
+	INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms,evidence_uid)
+	VALUES(1,'old','a::b','junit','plan','env','[]','FAILED',1,'old')`); err != nil {
+		t.Fatal(err)
+	}
+	read := func(version int) []HistoricalEvidence {
+		t.Helper()
+		rows := []CriterionDetails{{rowID: 1}}
+		if err := readEvidence(ctx, conn, rows, version); err != nil {
+			t.Fatal(err)
+		}
+		return rows[0].Evidence
+	}
+	if e := read(7); len(e) != 1 || e[0].Result != "FAILED" || e[0].FailureKind != "" {
+		t.Fatalf("schema 7: %+v", e)
+	}
+	if err = migrate(ctx, conn, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	if version, err := databaseVersion(ctx, conn, false); err != nil || version != 8 {
+		t.Fatalf("version %d, err %v", version, err)
+	}
+	insert := func(kind string) error {
+		_, err := conn.ExecContext(ctx, `
+		INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms,failure_kind,evidence_uid)
+		VALUES(1,'new','a::b','junit','plan','env','[]','FAILED',1,?,lower(hex(randomblob(16))))`, kind)
+		return err
+	}
+	if err := insert("error"); err != nil {
+		t.Fatal(err)
+	}
+	if insert("crash") == nil {
+		t.Fatal("an unknown failure kind was stored")
+	}
+	e := read(schemaVersion)
+	if len(e) != 2 || ResultLabel(e[0].Result, e[0].FailureKind) != "FAILED (error)" || ResultLabel(e[1].Result, e[1].FailureKind) != "FAILED" {
+		t.Fatalf("schema 8: %+v", e)
+	}
+	for _, tt := range []struct {
+		result, kind string
+		valid        bool
+	}{{"FAILED", "failure", true}, {"FAILED", "error", true}, {"PASSED", "", true}, {"PASSED", "error", false}, {"FAILED", "crash", false}} {
+		if validFailureKind(tt.result, tt.kind) != tt.valid {
+			t.Errorf("%s %q: want valid=%v", tt.result, tt.kind, tt.valid)
+		}
 	}
 }

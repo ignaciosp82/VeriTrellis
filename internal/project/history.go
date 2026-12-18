@@ -19,6 +19,7 @@ type HistoryEntry struct {
 	Revision       string `json:"revision"`
 	Recorded       string `json:"recorded_at"`
 	Result         string `json:"result"`
+	FailureKind    string `json:"failure_kind,omitempty"`
 	PreviousResult string `json:"previous_result,omitempty"`
 	Profile        string `json:"profile,omitempty"`
 	Selector       string `json:"selector,omitempty"`
@@ -41,7 +42,7 @@ func ReadVerificationHistory(ctx context.Context, root, id string) (RequirementH
 		for _, evidence := range criterion.Evidence {
 			history.Entries = append(history.Entries, HistoryEntry{
 				ID: evidence.ID, Kind: "automated", Criterion: criterion.ID, Revision: evidence.Revision,
-				Recorded: evidence.Recorded, Result: evidence.Result, Profile: evidence.profile, Selector: evidence.Selector,
+				Recorded: evidence.Recorded, Result: evidence.Result, FailureKind: evidence.FailureKind, Profile: evidence.profile, Selector: evidence.Selector,
 				ImportedFrom: evidence.ImportedFrom,
 			})
 		}

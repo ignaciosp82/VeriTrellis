@@ -24,3 +24,6 @@ contained. Version 7 gives every automated and manual record a stable
 automated evidence, and records `imported_from` (trusted signer and bundle
 digest) for evidence received through `vt evidence import`. Upgrading assigns
 identifiers to existing records.
+Version 8 adds `failure_kind` to automated evidence: the JUnit XML element,
+`failure` or `error`, behind a `FAILED` case. It is empty for other results,
+other result formats and evidence recorded before the upgrade.

@@ -139,3 +139,9 @@ VeriTrellis SHALL use JUnit XML reports written during an approved execution to 
 - **GIVEN** the Docker bootstrap for a `junit-xml` profile and a command that prints output and writes a report
 - **WHEN** the command exits
 - **THEN** only the report directory reaches standard output, as an archive, and the command's exit status is preserved
+
+#### Scenario: EXE-008-05 Record the JUnit element behind a failure
+
+- **GIVEN** JUnit XML reports from pytest, Maven Surefire and PHPUnit where one case fails with a `failure` element and another with an `error` element
+- **WHEN** VeriTrellis records the failed cases and the operator reads status, history and reports
+- **THEN** both outcomes stay `FAILED`, each records its element as the failure kind, text output shows it as `FAILED (failure)` or `FAILED (error)` and JSON output as `failure_kind`, and evidence recorded before the kind existed still reads without one

@@ -44,6 +44,7 @@ type HistoricalEvidence struct {
 	Selector             string `json:"selector"`
 	Recorded             string `json:"recorded_at"`
 	ImportedFrom         string `json:"imported_from,omitempty"`
+	FailureKind          string `json:"failure_kind,omitempty"`
 	profile, planHash    string
 	exitCode             *int
 	durationMS           int64
@@ -161,11 +162,13 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly 
 }
 
 func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
-	columns := "'unclassified', 'unknown', '', '', '', ''"
-	if version >= 7 {
-		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from"
+	columns := "'unclassified', 'unknown', '', '', '', '', ''"
+	if version >= 8 {
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind"
+	} else if version >= 7 {
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, ''"
 	} else if version >= 5 {
-		columns = "evidence_type, evidence_origin, '', '', '', ''"
+		columns = "evidence_type, evidence_origin, '', '', '', '', ''"
 	}
 	for i := range criteria {
 		rows, err := conn.QueryContext(ctx, `
@@ -178,7 +181,7 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetai
 			var evidence HistoricalEvidence
 			if err := rows.Scan(&evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
 				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS, &evidence.evidenceType, &evidence.origin,
-				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom); err != nil {
+				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom, &evidence.FailureKind); err != nil {
 				rows.Close()
 				return err
 			}

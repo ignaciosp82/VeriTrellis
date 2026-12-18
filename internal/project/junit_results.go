@@ -128,38 +128,64 @@ type junitCase struct {
 	failed, errored, skipped, flaky bool
 }
 
+// Failure kinds name the report element behind a FAILED JUnit case.
+const (
+	failureKindFailure = "failure"
+	failureKindError   = "error"
+)
+
+// validFailureKind accepts an empty kind for any result and a JUnit element
+// name only for a FAILED result.
+func validFailureKind(result, kind string) bool {
+	return kind == "" || result == "FAILED" && (kind == failureKindFailure || kind == failureKindError)
+}
+
+// ResultLabel shows a result with the JUnit element that failed it, such as
+// "FAILED (error)". Results without a recorded element are shown unchanged.
+func ResultLabel(result, failureKind string) string {
+	if failureKind == "" {
+		return result
+	}
+	return result + " (" + failureKind + ")"
+}
+
 // junitOutcome normalizes the selected test case from every report file.
 // The selector must equal classname + "::" + name for exactly one case.
-func junitOutcome(reports []junitReport, selector string, exitCode int) string {
+// For a FAILED case it also returns the element that failed it: "failure"
+// when the report has a failure element, otherwise "error".
+func junitOutcome(reports []junitReport, selector string, exitCode int) (string, string) {
 	var matches []junitCase
 	for _, report := range reports {
 		cases, err := parseJUnitReport(report.data, selector)
 		if err != nil {
-			return "ERROR"
+			return "ERROR", ""
 		}
 		matches = append(matches, cases...)
 	}
 	if len(matches) != 1 {
-		return "ERROR"
+		return "ERROR", ""
 	}
 	match := matches[0]
 	switch {
 	case match.failed || match.errored:
 		if match.skipped || exitCode == 0 {
-			return "ERROR"
+			return "ERROR", ""
 		}
-		return "FAILED"
+		if match.failed {
+			return "FAILED", failureKindFailure
+		}
+		return "FAILED", failureKindError
 	case match.flaky:
-		return "ERROR"
+		return "ERROR", ""
 	case match.skipped:
 		if exitCode != 0 {
-			return "ERROR"
+			return "ERROR", ""
 		}
-		return "SKIPPED"
+		return "SKIPPED", ""
 	case exitCode == 0:
-		return "PASSED"
+		return "PASSED", ""
 	default:
-		return "ERROR"
+		return "ERROR", ""
 	}
 }
 
