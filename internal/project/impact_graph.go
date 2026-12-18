@@ -131,24 +131,37 @@ func (graph *impactGraph) merge(other impactGraph) {
 }
 
 // readImpactGraph loads the configured graph from the given revisions and merges them.
-// It fails when the graph is missing at the first revision and reports which revisions supplied it.
-func readImpactGraph(ctx context.Context, root, graphPath string, revisions ...string) (impactGraph, []string, error) {
+// It fails when the graph is missing or invalid at the first revision and reports which
+// revisions supplied it. A later revision only adds edges, so a graph that is missing there
+// is skipped and an invalid one is skipped with a warning: otherwise the commit that fixes a
+// broken graph could not be compared with its parent.
+func readImpactGraph(ctx context.Context, root, graphPath string, revisions ...string) (impactGraph, []string, []string, error) {
 	var merged impactGraph
-	var used []string
+	var used, warnings []string
 	for i, revision := range revisions {
 		data, err := readGitBlob(ctx, root, revision+":"+graphPath, maxGraphBytes)
 		if errors.Is(err, errBlobTooLarge) {
-			return impactGraph{}, nil, fmt.Errorf("impact.graph %q at %s exceeds %d bytes", graphPath, shortRevision(revision), maxGraphBytes)
+			err = fmt.Errorf("impact.graph %q at %s exceeds %d bytes", graphPath, shortRevision(revision), maxGraphBytes)
+			if i == 0 {
+				return impactGraph{}, nil, nil, err
+			}
+			warnings = append(warnings, err.Error()+"; ignored")
+			continue
 		}
 		if err != nil {
 			if i == 0 {
-				return impactGraph{}, nil, fmt.Errorf("impact.graph %q is not committed at %s", graphPath, shortRevision(revision))
+				return impactGraph{}, nil, nil, fmt.Errorf("impact.graph %q is not committed at %s", graphPath, shortRevision(revision))
 			}
 			continue
 		}
 		graph, err := parseImpactGraph(data)
 		if err != nil {
-			return impactGraph{}, nil, fmt.Errorf("impact.graph %q at %s: %w", graphPath, shortRevision(revision), err)
+			err = fmt.Errorf("impact.graph %q at %s: %w", graphPath, shortRevision(revision), err)
+			if i == 0 {
+				return impactGraph{}, nil, nil, err
+			}
+			warnings = append(warnings, err.Error()+"; ignored")
+			continue
 		}
 		if merged.modules == nil {
 			merged = graph
@@ -157,7 +170,7 @@ func readImpactGraph(ctx context.Context, root, graphPath string, revisions ...s
 		}
 		used = append(used, revision)
 	}
-	return merged, used, nil
+	return merged, used, warnings, nil
 }
 
 var errBlobTooLarge = errors.New("blob too large")
