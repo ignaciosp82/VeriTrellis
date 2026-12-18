@@ -48,8 +48,9 @@ output in `fixtures/`, so project self-verification does not need the scanner.
 
 ## Updating the scanner or advisories
 
-1. Change `SCANNER_VERSION` in scan.py and the `go install` version in
-   `.github/workflows/ci.yml` and this README together.
+1. Change `SCANNER_VERSION` in scan.py, the `go install` version in this
+   README, and `OSV_SCANNER_VERSION` with its `OSV_SCANNER_SHA256` (from the
+   release's `osv-scanner_SHA256SUMS`) in `.github/workflows/ci.yml` together.
 2. Check where the new version reads its offline database and adjust
    `build_database` if the layout changed.
 3. Rerun the scanner on both lockfiles, replace the recorded output in

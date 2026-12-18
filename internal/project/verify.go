@@ -293,6 +293,58 @@ func fingerprint(data any) string {
 }
 
 func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval string) (VerificationResult, error) {
+	return executeVerification(ctx, plan, approval, nil)
+}
+
+// SharedRuns lets an approved batch run each distinct check command once.
+// Plans of the same profile on the same snapshot with the same command,
+// environment, selector, result format and timeout reuse the outcome of the
+// first run; each criterion still receives its own evidence record.
+type SharedRuns struct {
+	results map[string]VerificationResult
+	runs    int
+}
+
+func NewSharedRuns() *SharedRuns {
+	return &SharedRuns{results: make(map[string]VerificationResult)}
+}
+
+// Execute verifies one plan of a batch, reusing an earlier identical run.
+func (shared *SharedRuns) Execute(ctx context.Context, plan VerificationPlan, approval string) (VerificationResult, error) {
+	return executeVerification(ctx, plan, approval, shared)
+}
+
+// Runs reports how many check commands were actually started.
+func (shared *SharedRuns) Runs() int {
+	return shared.runs
+}
+
+func (plan VerificationPlan) runKey() string {
+	return fingerprint(struct {
+		Root, Revision, Profile, Selector, ExecutableHash, EnvironmentHash, Platform, ResultFormat string
+		Command, Environment                                                                       []string
+		TimeoutSeconds                                                                             int
+		Docker                                                                                     *DockerPlan
+	}{plan.Root, plan.Revision, plan.Profile, plan.Selector, plan.ExecutableHash, plan.EnvironmentHash, plan.Platform, plan.ResultFormat,
+		plan.Command, plan.environment, plan.TimeoutSeconds, plan.Docker})
+}
+
+func (shared *SharedRuns) lookup(key string) (VerificationResult, bool) {
+	if shared == nil {
+		return VerificationResult{}, false
+	}
+	result, ok := shared.results[key]
+	return result, ok
+}
+
+func (shared *SharedRuns) store(key string, result VerificationResult) {
+	if shared != nil {
+		shared.results[key] = result
+		shared.runs++
+	}
+}
+
+func executeVerification(ctx context.Context, plan VerificationPlan, approval string, shared *SharedRuns) (VerificationResult, error) {
 	if approval == "" || approval != plan.Approval {
 		return VerificationResult{}, errors.New("BLOCKED: approval does not match the execution plan; run with --dry-run first")
 	}
@@ -310,13 +362,19 @@ func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval st
 		if current.Approval != approval || current.criterionID != plan.criterionID || current.database != plan.database {
 			return errors.New("BLOCKED: execution plan changed after approval")
 		}
-		if current.Docker != nil {
-			result, err = runDocker(ctx, current)
-			if err != nil {
-				return err
-			}
+		key := current.runKey()
+		if previous, ok := shared.lookup(key); ok {
+			result = previous
 		} else {
-			result = runCommand(ctx, current)
+			if current.Docker != nil {
+				result, err = runDocker(ctx, current)
+				if err != nil {
+					return err
+				}
+			} else {
+				result = runCommand(ctx, current)
+			}
+			shared.store(key, result)
 		}
 		revision, err := cleanRevision(ctx, plan.Root, plan.database)
 		if err != nil {

@@ -28,8 +28,9 @@ func verifyAll(ctx context.Context, root, approval string, dryRun bool, format s
 		return errors.New("BLOCKED: approval does not match the full batch; run with --dry-run first")
 	}
 	failed := 0
+	shared := project.NewSharedRuns()
 	for _, plan := range batch.Plans {
-		result, err := project.ExecuteVerification(ctx, plan, plan.Approval)
+		result, err := shared.Execute(ctx, plan, plan.Approval)
 		if err != nil {
 			return fmt.Errorf("%s / %s [%s]: %w", plan.Requirement, plan.Criterion, plan.Profile, err)
 		}
@@ -40,6 +41,9 @@ func verifyAll(ctx context.Context, root, approval string, dryRun bool, format s
 		if result.Outcome != "PASSED" {
 			failed++
 		}
+	}
+	if _, err := fmt.Fprintln(out, sharedRunSummary(shared, len(batch.Plans))); err != nil {
+		return err
 	}
 	if failed != 0 {
 		return fmt.Errorf("%d of %d configured checks did not pass", failed, len(batch.Plans))
@@ -83,4 +87,8 @@ func printBatchPreview(out io.Writer, batch project.VerificationBatch, format st
 		return err
 	}
 	return nil
+}
+
+func sharedRunSummary(shared *project.SharedRuns, checks int) string {
+	return fmt.Sprintf("Ran %d distinct check commands for %d checks.", shared.Runs(), checks)
 }

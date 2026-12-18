@@ -2,7 +2,7 @@
 
 The main CI job runs `python scripts/self_verify.py --compare-parent --pilots --report ...` after the dependency and gate pilots. It needs a checkout with at least two commits. For a GitHub pull request the first parent is the target of the proposed merge. For a push it is the predecessor of the pushed commit.
 
-The [dependency pilot](../examples/dependency-scan/) needs OSV-Scanner 2.8.0, which the job installs with `go install`. Locally, install it on PATH before running the pilot. The `dependency-policy` check inside self-verification uses recorded scanner output and does not need the scanner.
+The [dependency pilot](../examples/dependency-scan/) needs OSV-Scanner 2.8.0, which the job downloads as the prebuilt release binary and checks against a pinned SHA-256. Locally, install it on PATH before running the pilot. The `dependency-policy` check inside self-verification uses recorded scanner output and does not need the scanner.
 
 The job builds vt from the proposed source, verifies the parent's plan, then imports and verifies the proposed specifications in the same disposable database. The reports use snapshot IDs because verification uses a selected set of project files and a dedicated configuration. See `self-verification-revisions.json` for their source commits. Checks introduced on the proposed revision can lack base evidence. A standalone single-snapshot run has no parent and cannot report evolution.
 
