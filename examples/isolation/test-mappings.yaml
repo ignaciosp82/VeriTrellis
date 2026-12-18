@@ -1,0 +1,8 @@
+# Mappings used only by the Docker self-verification
+# (scripts/self_verify.py --docker), next to specs/test-mappings.yaml.
+requirements:
+  - id: EXE-008
+    criteria:
+      - id: EXE-008-04
+        tests:
+          - "examples.isolation.junit_check::report_leaves_through_report_dir"

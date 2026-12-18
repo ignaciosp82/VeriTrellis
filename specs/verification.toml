@@ -230,6 +230,12 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitDockerBootstrap
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.junit-docker-placeholder]
+selector = "veritrellis/internal/project::TestDockerJUnitReportPlaceholder"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestDockerJUnitReportPlaceholder$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.docker-unavailable]
 selector = "veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerifyBlocksUnavailableDocker$", "./cmd/vt"]

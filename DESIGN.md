@@ -1000,7 +1000,7 @@ Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, 
 
 **Dependencies.** The approved-plan execution model and the Docker runner.
 
-**Acceptance and verification.** Normalize reports captured from pytest, Node, Vitest, Jest, gotestsum, Maven, Gradle, PHPUnit and .NET. Reject missing, duplicated, malformed, oversized and linked reports without passing credit. Verify an example before and after a regression through the CLI, and check that reports never land in the worktree.
+**Acceptance and verification.** Normalize reports captured from pytest, Node, Vitest, Jest, gotestsum, Maven, Gradle, PHPUnit and .NET. Reject missing, duplicated, malformed, oversized and linked reports without passing credit. Verify an example before and after a regression through the CLI, and check that reports never land in the worktree. The `docker-isolation` CI job runs a `junit-xml` profile in the real container.
 
 **Outside this increment.** Storing report content as evidence and test discovery without execution.
 
