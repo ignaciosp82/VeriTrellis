@@ -18,9 +18,9 @@ A detached merge request compares the GitLab diff base with the proposed source 
 
 With `v0.5.0-rc.1` and `v0.5.0` from the official releases, `vt` recorded a regression (`PASSED` → `FAILED`) and a recovery (`FAILED` → `PASSED`) in the [JavaScript pilot](https://github.com/ignaciosp82/VeriTrellis-js-pilot), which runs this template. Each run uploaded both plans and the HTML and JSON reports. The same template recorded the regression and recovery with `v0.5.0` in merge request pipelines on a disposable GitLab CE 19.6.3 instance with GitLab Runner 19.7.0.
 
-- [Candidate regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118442842)
-- [Candidate recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118443191)
-- [Stable regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118642405)
-- [Stable recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118643845)
-- [Stable push on Linux, Windows and macOS](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118430967)
-- [Stable push with the failing discount](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50118429681)
+- [Candidate regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50327494129)
+- [Candidate recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50327494089)
+- [Stable regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50367950794)
+- [Stable recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50367955030)
+- [Stable push on Linux, Windows and macOS](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50367943315)
+- [Stable push with the failing discount](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50367944386)
