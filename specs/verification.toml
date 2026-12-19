@@ -104,6 +104,12 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationTrend$",
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.trend-chart]
+selector = "veritrellis/cmd/vt::TestTrendChart"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestTrendChart$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.evidence-context]
 selector = "veritrellis/internal/project::TestEvidenceContextHashes"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceContextHashes$", "./internal/project"]

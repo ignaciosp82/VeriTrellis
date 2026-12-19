@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"html/template"
 	"io"
+	"strconv"
 	"strings"
 
 	"veritrellis/internal/project"
@@ -26,7 +27,8 @@ type pilotResult struct {
 
 type htmlData struct {
 	project.VerificationReport
-	Pilots []pilotResult `json:"pilots,omitempty"`
+	Pilots []pilotResult              `json:"pilots,omitempty"`
+	Trend  *project.VerificationTrend `json:"trend,omitempty"`
 }
 
 var htmlReportTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
@@ -39,8 +41,12 @@ var htmlReportTemplate = template.Must(template.New("report").Funcs(template.Fun
 	"join":         strings.Join,
 	"impactChain":  impactChain,
 	"impactReason": func(reason string) string { return strings.ReplaceAll(reason, "_", " ") },
+	"trend":        viewTrend,
+	"short":        shortRevision,
+	"subtract":     func(a, b float64) float64 { return a - b },
+	"num":          func(value float64) string { return strconv.FormatFloat(value, 'f', 1, 64) },
 }).Parse(reportHTML))
 
-func writeHTMLReport(out io.Writer, report project.VerificationReport, pilots []pilotResult) error {
-	return htmlReportTemplate.Execute(out, htmlData{report, pilots})
+func writeHTMLReport(out io.Writer, report project.VerificationReport, pilots []pilotResult, trend *project.VerificationTrend) error {
+	return htmlReportTemplate.Execute(out, htmlData{report, pilots, trend})
 }

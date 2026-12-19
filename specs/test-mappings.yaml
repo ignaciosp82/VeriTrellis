@@ -490,6 +490,14 @@ requirements:
         tests: ["veritrellis/internal/project::TestEvidenceSupport"]
       - id: RPT-007-02
         tests: ["veritrellis/cmd/vt::TestImportSpecKitty"]
+  - id: RPT-008
+    criteria:
+      - id: RPT-008-01
+        tests: ["veritrellis/cmd/vt::TestVerificationTrend", "veritrellis/cmd/vt::TestTrendChart"]
+      - id: RPT-008-02
+        tests: ["veritrellis/cmd/vt::TestVerificationTrend", "veritrellis/cmd/vt::TestTrendChart"]
+      - id: RPT-008-03
+        tests: ["veritrellis/cmd/vt::TestTrendChart"]
   - id: IMP-016
     criteria:
       - id: IMP-016-01
