@@ -38,6 +38,8 @@ vt history --format json DIS-001
 - Scope comes from the import made on that revision, or from the previous revision on the path. Revisions before any recorded import use the current import and say `scope: current import`.
 - No outcome is inferred across a gap, and revisions verified with `vt verify --changed` show unselected requirements without evidence.
 
+- MCP clients read the same JSON through the `get_verification_trend` tool of [vt mcp serve](mcp.md), limited to 100 revisions.
+
 ```sh
 vt history --trend --limit 5
 ```

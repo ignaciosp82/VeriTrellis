@@ -215,8 +215,8 @@ copy, and use `vt integrate --check` in CI. See
 `vt mcp serve --project <path>` exposes the project to MCP clients over stdio.
 Its tools are read-only: `get_project_status`, `list_requirements`,
 `get_requirement_details`, `get_requirement_coverage`,
-`list_failed_verifications`, `get_affected_requirements` and
-`get_latest_evidence`. Running checks and recording evidence stay in the CLI.
+`list_failed_verifications`, `get_affected_requirements`,
+`get_latest_evidence` and `get_verification_trend`. Running checks and recording evidence stay in the CLI.
 
 Most clients, including Claude Code and Claude Desktop, accept this entry.
 Keep `--project` with an absolute path, because clients often start servers

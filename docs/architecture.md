@@ -323,6 +323,7 @@ For OpenCode v2, add the following entry to the project's `opencode.json`.
 | `get_requirement_coverage` | Imported requirement `id` |
 | `get_affected_requirements` | Array of explicit project-relative `paths` |
 | `get_latest_evidence` | Requirement `id` and optional `limit` |
+| `get_verification_trend` | Optional `limit` of revisions, from 1 to 100 (default 10) |
 
 Every tool declares `readOnlyHint`, `idempotentHint`, `destructiveHint: false`
 and `openWorldHint: false`, and has a display title. The server reports the
