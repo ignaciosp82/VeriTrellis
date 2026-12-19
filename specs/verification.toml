@@ -472,6 +472,18 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestBadgeUncertainty$", 
 result_format = "go-test-json"
 timeout_seconds = 180
 
+[profiles.security-badge]
+selector = "veritrellis/cmd/vt::TestSecurityBadge"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestSecurityBadge$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.dependency-scan-summary]
+selector = "veritrellis/internal/project::TestDependencyScanSummary"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestDependencyScanSummary$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.badges-3]
 selector = "badge-pilot"
 command = ["python", "-B", "scripts/gate_pilot.py"]

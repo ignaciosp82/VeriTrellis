@@ -100,7 +100,7 @@ jobs:
           path: evidence
       - name: Assemble the site
         run: |
-          for name in verification requirements criteria direct-tests regressions gate; do
+          for name in verification requirements criteria direct-tests regressions gate security; do
             python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "evidence/badges/$name.json"
             test -s "evidence/badges/$name.svg"
           done

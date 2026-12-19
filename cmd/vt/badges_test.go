@@ -80,3 +80,27 @@ func TestBadgeUncertainty(t *testing.T) {
 		}
 	}
 }
+
+func TestSecurityBadge(t *testing.T) {
+	for _, c := range []struct {
+		scans          project.DependencyScanSummary
+		known          bool
+		message, color string
+	}{
+		{project.DependencyScanSummary{}, true, "unavailable", greyBadge},
+		{project.DependencyScanSummary{Lockfiles: 1, Violating: 1, Violations: 2}, false, "unavailable", greyBadge},
+		{project.DependencyScanSummary{Lockfiles: 2, Compliant: 1, Incomplete: 1}, true, "incomplete", greyBadge},
+		{project.DependencyScanSummary{Lockfiles: 2, Incomplete: 1, Violating: 1, Violations: 1}, true, "1 violation", redBadge},
+		{project.DependencyScanSummary{Lockfiles: 2, Violating: 2, Violations: 3}, true, "3 violations", redBadge},
+		{project.DependencyScanSummary{Lockfiles: 2, Compliant: 2}, true, "compliant", greenBadge},
+	} {
+		if b := securityBadge(c.scans, c.known); b.Name != "security" || b.Message != c.message || b.Color != c.color {
+			t.Fatal(c, b)
+		}
+	}
+	// Badges without scan evidence keep a grey security indicator.
+	badges := verificationBadges(project.VerificationReport{Revision: "head"}, nil, false)
+	if last := badges[len(badges)-1]; last.Name != "security" || last.Message != "unavailable" {
+		t.Fatal(badges)
+	}
+}

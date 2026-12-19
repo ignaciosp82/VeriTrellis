@@ -59,6 +59,7 @@ def pilot(binary, source, output):
                 "direct-tests": f"{summary['direct_test_criteria'] * 100:.1f}%",
                 "regressions": "unavailable" if name.startswith("missing") else str(summary["confirmed_regressions"]),
                 "gate": decision["result"].lower(),
+                "security": "unavailable",
             }
             if values != expected:
                 raise RuntimeError((name, values, expected))
