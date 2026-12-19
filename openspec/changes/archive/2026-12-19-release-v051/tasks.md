@@ -12,3 +12,5 @@
 - [Candidate CI and self-verification](https://github.com/ignaciosp82/VeriTrellis/actions/runs/50374988812)
 - [Candidate regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50380480404) and [recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50380485603)
 - [Stable packaging and publication](https://github.com/ignaciosp82/VeriTrellis/actions/runs/50474421657)
+- [Stable regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50474873147) and [recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50474877871)
+- [Stable push matrix](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50474861443) and [failing discount](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50474863685)
