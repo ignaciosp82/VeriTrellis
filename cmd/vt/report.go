@@ -22,11 +22,17 @@ func showReport(ctx context.Context, root string, args []string, out io.Writer) 
 	base := flags.String("base", "", "base revision")
 	pilotPath := flags.String("pilots", "", "optional JSON array of CI pilot outcomes for HTML")
 	format := flags.String("format", "markdown", "output format: markdown, json, or html")
+	trendLimit := flags.Int("trend", 0, "HTML only: chart the verification trend over this many first-parent revisions")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || (*pilotPath != "" && *format != "html") || (*format != "markdown" && *format != "json" && *format != "html") {
-		return errors.New("use vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>]")
+	trendSet := false
+	flags.Visit(func(f *flag.Flag) { trendSet = trendSet || f.Name == "trend" })
+	if flags.NArg() != 0 || ((*pilotPath != "" || trendSet) && *format != "html") || (*format != "markdown" && *format != "json" && *format != "html") {
+		return errors.New("use vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>]")
+	}
+	if trendSet && (*trendLimit < 1 || *trendLimit > project.MaxTrendLimit) {
+		return fmt.Errorf("--trend must be between 1 and %d", project.MaxTrendLimit)
 	}
 	report, err := project.GenerateReport(ctx, root, *base)
 	if err != nil {
@@ -56,7 +62,16 @@ func showReport(ctx context.Context, root string, args []string, out io.Writer) 
 				}
 			}
 		}
-		return writeHTMLReport(out, report, pilots)
+		var trend *project.VerificationTrend
+		if trendSet {
+			// The chart reads the same trend as vt history --trend, so both show the same values.
+			value, err := project.ReadVerificationTrend(ctx, root, *trendLimit)
+			if err != nil {
+				return fmt.Errorf("verification trend: %w", err)
+			}
+			trend = &value
+		}
+		return writeHTMLReport(out, report, pilots, trend)
 	}
 	return writeMarkdownReport(out, report)
 }

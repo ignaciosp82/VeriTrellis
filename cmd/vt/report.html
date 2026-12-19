@@ -29,6 +29,17 @@
   th, td { padding: .55rem; border-bottom: 1px solid #e2e1f2; vertical-align: top; }
   th { background: #f1f0fa; }
   .description { white-space: pre-wrap; }
+  .trend-chart { display: block; width: 100%; height: auto; max-height: 22rem; }
+  .trend-figure { margin: 0 0 .5rem; }
+  #trendBox { margin-bottom: 28px; }
+  #trendBox h3 { margin-bottom: 10px; }
+  .trend-note { font-size: 13px; color: #55587a; margin: .5rem 0 0; }
+  .trend-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .85rem; color: #55587a; margin-top: .4rem; }
+  .trend-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+  .trend-legend i { display: inline-block; width: 1.1rem; height: .25rem; border-radius: .2rem; }
+  .trend-legend i.gap { height: .8rem; width: .8rem; background: #6b728024; border: 1px solid #6b728066; }
+  .trend-legend .regression { color: #c53030; }
+  .trend-legend .recovery { color: #11a389; }
   @media print { :root { background: white; } main { max-width: none; padding: 0; } nav { display: none; } }
 </style>
 <style>{{dashboardCSS}}</style>
@@ -38,6 +49,7 @@
 <header><div class="wrap flex top"><div class="brand"><svg width="32" height="32" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#0b1437"/><g transform="translate(0 -6)"><path d="M80 76 128 168M176 76 128 168" stroke="#31f9be" stroke-width="18" stroke-linecap="round"/><g fill="#31f9be"><circle cx="80" cy="70" r="22"/><circle cx="176" cy="70" r="22"/><circle cx="128" cy="178" r="42"/></g><path d="M108 179l14 14 27-28" stroke="#0b1437" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></svg>VeriTrellis</div><nav id="nav"></nav><button class="right" id="fullButton">Informe completo ↗</button></div></header>
 <main class="wrap"><div class="head"><div><h1 id="heading"></h1><div class="meta flex">{{.Project}} <code>{{printf "%.12s" .Revision}}</code> {{.Summary.LastEvidence}}</div></div><div class="flex"><button id="json">JSON</button><button id="csv" class="primary"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Exportar CSV</button></div></div>
 <div id="dash"></div>
+{{with trend .Trend "es"}}<section class="box trend" id="trendBox" aria-labelledby="trendBoxTitle"><h3 id="trendBoxTitle">Tendencia de verificación · últimas {{len .Columns}} revisiones</h3>{{template "trendChart" .}}<p class="trend-note">Requisitos por estado en cada revisión del historial de primer padre, de la más antigua a la más reciente. Las franjas grises son revisiones sin evidencia: no se dibuja ningún valor ni se une la línea a través de ellas. Abre el informe completo para ver la tabla.</p></section>{{end}}
 <div id="sheet" class="sheet"><div class="section"><h2 id="caption"></h2><span class="pill" id="count" aria-live="polite"></span><button class="link right" id="expand">Desplegar todo</button></div>
 <div class="tools"><label><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="q" type="search" aria-label="Buscar" placeholder="Buscar ID, texto, archivo o prueba…"></label><select aria-label="Estado" id="state"></select><select id="source" aria-label="Especificación"></select><select id="kind" aria-label="Evidencia"></select><button id="clear" class="link">Limpiar</button></div><div class="tools facets"><select id="evidence_type" aria-label="Tipo"></select><select id="origin" aria-label="Origen"></select><select id="method" aria-label="Método"></select><select id="freshness" aria-label="Vigencia"></select></div><div id="rows"></div></div>
 <div class="foot">{{if .ContextIssue}}{{.ContextIssue}}{{else if .ComparisonIssue}}Comparación no disponible · {{.ComparisonIssue}}{{else if .Comparison}}Base · {{.Comparison.Base}}{{end}}</div></main>
@@ -52,6 +64,7 @@
   <nav aria-label="Report sections">
     <a href="#summary">Summary</a>
     {{if .Evolution}}<a href="#evolution">Verification evolution</a>{{end}}
+    {{if .Trend}}<a href="#trend">Verification trend</a>{{end}}
     <a href="#requirements">Requirements and evidence</a>
     <a href="#comparison">Regression comparison</a>
     {{if .Actions}}<a href="#actions">Actions</a>{{end}}
@@ -83,6 +96,18 @@
     </table></div>
   </article>
   {{else}}<p>No outcome changes or evidence gaps.</p>{{end}}
+</section>
+{{end}}
+{{with .Trend}}{{$view := trend . "en"}}
+<section id="trend">
+  <h2>Verification trend</h2>
+  <p>Requirements by state at each of the last {{len .Revisions}} first-parent revisions of <code>{{.Head}}</code>, oldest first. This is the same data as <code>vt history --trend --limit {{.Limit}} --format json</code>. Shaded columns are gaps with no recorded evidence: nothing is drawn or interpolated across them.</p>
+  {{template "trendChart" $view}}
+  <div class="table"><table>
+    <caption>Trend values</caption>
+    <thead><tr><th>Revision</th><th>Subject</th><th>Scope</th><th>Verified</th><th>Partially verified</th><th>Failed</th><th>Without evidence</th><th>Changes</th></tr></thead>
+    <tbody>{{range .Revisions}}<tr><td><code>{{short .Revision}}</code></td><td>{{.Subject}}</td><td>{{.Scope}}</td><td>{{index .Counts "VERIFIED"}} of {{.Total}}</td><td>{{index .Counts "PARTIALLY_VERIFIED"}}</td><td>{{index .Counts "FAILED"}}</td><td>{{index .Counts "NO_EVIDENCE"}}</td><td>{{if .Gap}}Gap. {{end}}{{range .Regressions}}Regression {{.}}. {{end}}{{range .Recoveries}}Recovery {{.}}. {{end}}{{range .Added}}Added {{.Requirement}}{{with .Criterion}}/{{.}}{{end}}. {{end}}{{range .Removed}}Removed {{.Requirement}}{{with .Criterion}}/{{.}}{{end}}. {{end}}</td></tr>{{end}}</tbody>
+  </table></div>
 </section>
 {{end}}
 <section id="requirements">
@@ -164,4 +189,17 @@
   </li>{{end}}
 </ul>
 {{end}}
+{{end}}
+{{define "trendChart"}}
+<figure class="trend-figure">
+<svg class="trend-chart" viewBox="0 0 {{num .Width}} {{num .Height}}" role="img" aria-label="{{if .Spanish}}Tendencia de verificación por revisión{{else}}Verification trend by revision{{end}}" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+{{$chart := .}}{{range .Ticks}}<line x1="{{num $chart.Left}}" x2="{{num $chart.Right}}" y1="{{num .Y}}" y2="{{num .Y}}" stroke="#e2e1f2"/><text x="{{num $chart.Left}}" dx="-6" y="{{num .Y}}" dy="4" text-anchor="end" fill="#55587a">{{.Value}}</text>
+{{end}}{{range .Columns}}{{$column := .}}<g class="trend-column">{{if .Gap}}<rect class="trend-gap" x="{{num .BandX}}" y="22" width="{{num .BandWidth}}" height="{{num (subtract $chart.Bottom 22)}}" fill="#6b7280" fill-opacity="0.14"><title>{{.Revision}} {{.Subject}} · {{if $chart.Spanish}}sin evidencia en {{.Total}} requisitos{{else}}gap: no evidence for {{.Total}} requirements{{end}}</title></rect>{{else}}<rect x="{{num .BandX}}" y="22" width="{{num .BandWidth}}" height="{{num (subtract $chart.Bottom 22)}}" fill="transparent"><title>{{.Revision}} {{.Subject}} · {{index .Counts "VERIFIED"}}/{{.Total}} {{if $chart.Spanish}}verificados, {{index .Counts "FAILED"}} fallidos, {{index .Counts "PARTIALLY_VERIFIED"}} parciales, {{index .Counts "NO_EVIDENCE"}} sin evidencia{{else}}verified, {{index .Counts "FAILED"}} failed, {{index .Counts "PARTIALLY_VERIFIED"}} partially verified, {{index .Counts "NO_EVIDENCE"}} without evidence{{end}}</title></rect>{{end}}
+{{with .Label}}<text x="{{num $column.X}}" y="{{num $chart.Bottom}}" dy="18" text-anchor="middle" fill="#55587a">{{.}}</text>{{end}}
+{{with .Regressions}}<path class="trend-regression" d="M{{num (subtract $column.X 5)}} 6h10l-5 8z" fill="#c53030"><title>{{if $chart.Spanish}}Regresión{{else}}Regression{{end}}: {{.}}</title></path>{{end}}
+{{with .Recoveries}}<path class="trend-recovery" d="M{{num (subtract $column.X 5)}} 22h10l-5 -8z" fill="#11a389"><title>{{if $chart.Spanish}}Recuperación{{else}}Recovery{{end}}: {{.}}</title></path>{{end}}</g>
+{{end}}{{range .Series}}{{$line := .}}<g class="trend-series" data-state="{{.State}}"><path d="{{.Path}}" fill="none" stroke="{{.Color}}" stroke-width="2.5" stroke-linejoin="round"{{with .Dash}} stroke-dasharray="{{.}}"{{end}}/>{{range .Points}}<circle cx="{{num .X}}" cy="{{num .Y}}" r="3.5" fill="{{$line.Color}}"><title>{{.Revision}} · {{if $chart.Spanish}}{{$line.Spanish}}{{else}}{{$line.English}}{{end}} {{.Value}}/{{.Total}}</title></circle>{{end}}</g>
+{{end}}</svg>
+<figcaption class="trend-legend">{{range .Series}}<span><i style="background:{{.Color}}"></i>{{if $chart.Spanish}}{{.Spanish}}{{else}}{{.English}}{{end}}</span>{{end}}<span><i class="gap"></i>{{if .Spanish}}Sin evidencia (hueco){{else}}Gap{{end}}</span><span><b class="regression">▼</b>{{if .Spanish}}Regresión{{else}}Regression{{end}}</span><span><b class="recovery">▲</b>{{if .Spanish}}Recuperación{{else}}Recovery{{end}}</span></figcaption>
+</figure>
 {{end}}

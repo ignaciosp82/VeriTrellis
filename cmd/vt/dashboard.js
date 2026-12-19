@@ -364,6 +364,8 @@
               </div>`
           : index === 2 ? distribution() : "";
     el("sheet").hidden = el("csv").hidden = index === 3;
+    // The server renders the trend chart, so it needs no data handling here.
+    if (el("trendBox")) el("trendBox").hidden = index !== 0;
     el("caption").textContent = [
       "Criterios",
       "Requisitos por especificación",
