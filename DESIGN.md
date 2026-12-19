@@ -638,7 +638,7 @@ Agent integration uses one shared skill in the open Agent Skills format. `vt int
 
 The client starts `vt mcp serve --project <path>` over MCP `stdio`. Standard output carries the protocol, and diagnostics go to standard error. See the [architecture guide](docs/architecture.md#local-mcp-server) for Codex and OpenCode setup. Compatible agents, including Claude Code and Codex, should be able to query verification without direct database access.
 
-The initial MCP release exposes the read-only queries in Sections 10.1 through 10.6 and 10.9. It exposes historical Docker evidence, while `vt status` checks whether that evidence is current. Execution, AI proposals, and writes are planned for later iterations.
+The initial MCP release exposes the read-only queries in Sections 10.1 through 10.6, 10.9 and 10.11. It exposes historical Docker evidence, while `vt status` checks whether that evidence is current. Execution, AI proposals, and writes are planned for later iterations.
 
 ### 10.1. get_project_status
 
@@ -679,6 +679,10 @@ Returns the most recent records for a requirement.
 ### 10.10. register_manual_evidence
 
 Planned tool for recording a manual verification with its description, author, date, and outcome.
+
+### 10.11. get_verification_trend
+
+Returns the verification trend of Section 13.6 along recent first-parent revisions, the same JSON as `vt history --trend`, with an optional limit of 1 to 100 revisions.
 
 Document MCP tools with strict schemas, input validation, and structured responses. Queries are read-only by default. Tools that execute code or modify information require explicit controls.
 
@@ -844,7 +848,7 @@ Track changes over several revisions. [`vt history --trend`](docs/cli/history.md
 
 **Acceptance and verification.** Replay pass, failure and recovery across three revisions. Expect one regression and one recovery. Repeat with missing evidence in the middle and show a gap. Repeated attempts must not inflate revision counts.
 
-**Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically, non-first-parent paths, trend charts in the HTML report and an MCP tool.
+**Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically, non-first-parent paths, and trend charts in the HTML report. The `get_verification_trend` MCP tool (Section 10.11) returns the JSON trend for up to 100 revisions.
 
 **Tracking.** [#43](https://github.com/ignaciosp82/VeriTrellis/issues/43), [#44](https://github.com/ignaciosp82/VeriTrellis/issues/44), [#59](https://github.com/ignaciosp82/VeriTrellis/issues/59)
 

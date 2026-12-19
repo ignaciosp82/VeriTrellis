@@ -57,7 +57,7 @@ func checkMCP(t *testing.T, root, executable, statusJSON string, evidenceID int6
 	}
 	slices.Sort(names)
 	if !slices.Equal(names, []string{"get_affected_requirements", "get_latest_evidence", "get_project_status",
-		"get_requirement_coverage", "get_requirement_details", "list_failed_verifications", "list_requirements"}) {
+		"get_requirement_coverage", "get_requirement_details", "get_verification_trend", "list_failed_verifications", "list_requirements"}) {
 		t.Fatalf("unexpected tools: %v", names)
 	}
 	call := func(name string, args map[string]any, out any) {
@@ -171,8 +171,8 @@ func TestMCPServerWithoutProject(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(tools.Tools) != 7 {
-				t.Fatalf("expected 7 tools, got %d", len(tools.Tools))
+			if len(tools.Tools) != 8 {
+				t.Fatalf("expected 8 tools, got %d", len(tools.Tools))
 			}
 			for _, tool := range tools.Tools {
 				hints := tool.Annotations

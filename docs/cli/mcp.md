@@ -29,6 +29,8 @@ vt mcp serve --project /absolute/path/to/project
 The server waits for a client handshake. A tools/list response includes get_project_status.
 With a [dependency graph](../configuration.md#dependency-graph), `get_affected_requirements`
 also returns `inferred` criteria with their dependency path and `unknown_reasons`, read from the graph at HEAD.
+`get_verification_trend` returns the same data as `vt history --trend --format json`
+for an optional `limit` of 1 to 100 revisions (default 10).
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 
