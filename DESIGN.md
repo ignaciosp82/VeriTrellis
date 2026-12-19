@@ -1122,6 +1122,7 @@ The original plan delivered the MVP in six phases: foundations, requirements eng
 | [v0.4.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.4.0) | Quality gates (13.10), verification badges (13.7), interactive HTML report, requirement retirement on reimport, MCP server improvements, importer hardening, Apache-2.0. |
 | [v0.5.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.5.0) | JUnit XML results (13.16), dependency scanning with OSV-Scanner (13.2), evidence portability (13.12), verification trend (13.6), indirect impact (13.8), agent skill for every Agent Skills client with safe updates. |
 | [v0.5.1](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.5.1) | Fix: a dependency graph that is invalid only at the base revision no longer blocks `vt diff` and `vt verify --changed`. |
+| [v0.6.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.6.0) | Bounded MCP responses (13.15): summary mode and paginated `list_requirements`; `get_verification_trend` MCP tool and trend chart in the HTML report (13.6). |
 
 ## 17. Out of Scope
 
