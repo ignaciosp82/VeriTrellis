@@ -211,7 +211,7 @@ func checkTrendMCP(t *testing.T, root, executable string, expected map[int]proje
 			t.Fatalf("CLI and MCP trend differ for %v:\n%+v\nvs\n%+v", args, want, got)
 		}
 	}
-	for _, limit := range []any{-1, 101, "ten"} {
+	for _, limit := range []any{0, -1, 101, 2.5, "ten"} {
 		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "get_verification_trend", Arguments: map[string]any{"limit": limit}})
 		if err == nil && !result.IsError {
 			t.Fatalf("limit %v accepted", limit)
