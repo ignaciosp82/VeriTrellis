@@ -10,9 +10,9 @@ The job builds vt from the proposed source, verifies the parent's plan, then imp
 
 Four mapped checks validate [recorded pilot results](../specs/pilot-receipts.json) offline. These checks cover named published versions. They do not execute the branch binary on a remote provider or predict whether the next release will pass. The HTML pilot cards identify the version and date. The template fingerprint records the local inputs reviewed at capture time. It does not prove that earlier releases shipped that template.
 
-- DST-002-01 covers the v0.5.1 three-platform matrix and the expected Linux failure.
-- DST-003-01 and CI-005-01 cover the v0.5.1-rc.1 and v0.5.1 regression and recovery PRs respectively.
-- CI-006-01 covers v0.5.1 on a disposable GitLab CE instance with GitLab Runner. Its job IDs are local to that instance.
+- DST-002-01 covers the v0.6.0 three-platform matrix and the expected Linux failure.
+- DST-003-01 and CI-005-01 cover the v0.6.0-rc.1 and v0.6.0 regression and recovery PRs respectively.
+- CI-006-01 covers v0.6.0 on a disposable GitLab CE instance with GitLab Runner. Its job IDs are local to that instance.
 
 ### Refreshing receipts
 
