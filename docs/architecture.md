@@ -323,7 +323,7 @@ For OpenCode v2, add the following entry to the project's `opencode.json`.
 | `get_requirement_coverage` | Imported requirement `id` |
 | `get_affected_requirements` | Array of explicit project-relative `paths` |
 | `get_latest_evidence` | Requirement `id` and optional `limit` |
-| `get_verification_trend` | Optional `limit` of revisions, from 1 to 100 (default 10) |
+| `get_verification_trend` | Optional `limit` of revisions, from 1 to 100 (default 10), and `summary` |
 
 Every tool declares `readOnlyHint`, `idempotentHint`, `destructiveHint: false`
 and `openWorldHint: false`, and has a display title. The server reports the
@@ -335,7 +335,9 @@ returns pages of 50 requirements by default (`limit` from 1 to 200) in a
 stable order, with `total` and an opaque `next_cursor`. A cursor is bound to
 the revision, the state filter and the requirements it was issued for, and is
 rejected after any of them changes. Without `summary`, `get_project_status`
-still returns the full status in one response.
+still returns the full status in one response. `get_verification_trend` also
+accepts `summary`, which keeps each revision's counts, gaps, scope changes,
+regressions and recoveries without its per-requirement states and evidence IDs.
 
 Queries use existing mappings and evidence. Impact uses explicit links and
 returns unmatched paths separately. Current status depends on the revision

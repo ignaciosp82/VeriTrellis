@@ -90,8 +90,11 @@ func buildTrendChart(trend *project.VerificationTrend) *trendChart {
 	for _, revision := range trend.Revisions {
 		top = max(top, revision.Total)
 	}
+	ticks := trendTicks(top)
+	// The axis ends on the last gridline, so gridlines stay evenly spaced.
+	top = ticks[len(ticks)-1]
 	y := func(value int) float64 { return chart.Bottom - float64(value)/float64(top)*(chart.Bottom-chartTop) }
-	for _, value := range trendTicks(top) {
+	for _, value := range ticks {
 		chart.Ticks = append(chart.Ticks, trendTick{Y: y(value), Value: value})
 	}
 	step := (chart.Right - chart.Left) / float64(len(trend.Revisions))
@@ -130,15 +133,15 @@ func buildTrendChart(trend *project.VerificationTrend) *trendChart {
 	return chart
 }
 
-// trendTicks returns at most five whole-number gridlines from zero to top.
+// trendTicks returns at most five evenly spaced whole-number gridlines from zero to the first
+// multiple of the step that reaches top.
 func trendTicks(top int) []int {
 	step := max(1, (top+3)/4)
 	var ticks []int
-	for value := 0; value < top; value += step {
+	for value := 0; ; value += step {
 		ticks = append(ticks, value)
+		if value >= top {
+			return ticks
+		}
 	}
-	if last := ticks[len(ticks)-1]; last > 0 && top-last < step {
-		ticks = ticks[:len(ticks)-1]
-	}
-	return append(ticks, top)
 }

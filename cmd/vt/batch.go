@@ -90,5 +90,13 @@ func printBatchPreview(out io.Writer, batch project.VerificationBatch, format st
 }
 
 func sharedRunSummary(shared *project.SharedRuns, checks int) string {
-	return fmt.Sprintf("Ran %d distinct check commands for %d checks.", shared.Runs(), checks)
+	return fmt.Sprintf("Ran %s for %s.", plural(shared.Runs(), "distinct check command"), plural(checks, "check"))
+}
+
+// plural formats a count with an English noun that takes a plain s in the plural.
+func plural(count int, noun string) string {
+	if count == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", count, noun)
 }

@@ -42,7 +42,8 @@ type latestInput struct {
 
 type trendInput struct {
 	// Limit is a pointer so an explicit 0 is rejected instead of selecting the default.
-	Limit *int `json:"limit,omitempty" jsonschema:"Number of first-parent revisions, from 1 to 100. Defaults to 10"`
+	Limit   *int `json:"limit,omitempty" jsonschema:"Number of first-parent revisions, from 1 to 100. Defaults to 10"`
+	Summary bool `json:"summary,omitempty" jsonschema:"Return counts, gaps, scope changes, regressions and recoveries without each requirement's state and evidence IDs"`
 }
 
 // maxTrendRevisions bounds MCP trend responses below the CLI maximum, because
@@ -187,15 +188,19 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		}
 		return latestEvidence(item, in.Limit), nil
 	})
-	addQuery(server, unavailable, "get_verification_trend", "Verification trend", "Summarize recorded verification along recent first-parent revisions of HEAD, oldest first: counts, gaps, regressions, recoveries, scope changes and evidence IDs.", func(ctx context.Context, in trendInput) (project.VerificationTrend, error) {
+	addQuery(server, unavailable, "get_verification_trend", "Verification trend", "Summarize recorded verification along recent first-parent revisions of HEAD, oldest first: counts, gaps, regressions, recoveries, scope changes and evidence IDs. Each revision lists every requirement in scope; use summary to leave those lists out.", func(ctx context.Context, in trendInput) (trendResult, error) {
 		limit := project.DefaultTrendLimit
 		if in.Limit != nil {
 			limit = *in.Limit
 		}
 		if limit < 1 || limit > maxTrendRevisions {
-			return project.VerificationTrend{}, fmt.Errorf("limit must be between 1 and %d", maxTrendRevisions)
+			return trendResult{}, fmt.Errorf("limit must be between 1 and %d", maxTrendRevisions)
 		}
-		return project.ReadVerificationTrend(ctx, root, limit)
+		trend, err := project.ReadVerificationTrend(ctx, root, limit)
+		if err != nil {
+			return trendResult{}, err
+		}
+		return trendView(trend, in.Summary), nil
 	})
 	return server
 }

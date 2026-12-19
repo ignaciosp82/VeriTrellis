@@ -682,7 +682,7 @@ Planned tool for recording a manual verification with its description, author, d
 
 ### 10.11. get_verification_trend
 
-Returns the verification trend of Section 13.6 along recent first-parent revisions, the same JSON as `vt history --trend`, with an optional limit of 1 to 100 revisions.
+Returns the verification trend of Section 13.6 along recent first-parent revisions, the same JSON as `vt history --trend`, with an optional limit of 1 to 100 revisions. With `summary` it keeps each revision's counts, gaps, scope changes, regressions and recoveries and leaves out the per-requirement states and evidence IDs.
 
 Document MCP tools with strict schemas, input validation, and structured responses. Queries are read-only by default. Tools that execute code or modify information require explicit controls.
 
@@ -848,7 +848,7 @@ Track changes over several revisions. [`vt history --trend`](docs/cli/history.md
 
 **Acceptance and verification.** Replay pass, failure and recovery across three revisions. Expect one regression and one recovery. Repeat with missing evidence in the middle and show a gap. Repeated attempts must not inflate revision counts.
 
-**Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically and non-first-parent paths. The `get_verification_trend` MCP tool (Section 10.11) returns the JSON trend for up to 100 revisions.
+**Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically and non-first-parent paths. The `get_verification_trend` MCP tool (Section 10.11) returns the JSON trend for up to 100 revisions, optionally as a summary without per-requirement lists.
 
 **Tracking.** [#43](https://github.com/ignaciosp82/VeriTrellis/issues/43), [#44](https://github.com/ignaciosp82/VeriTrellis/issues/44), [#59](https://github.com/ignaciosp82/VeriTrellis/issues/59)
 
@@ -982,7 +982,7 @@ Give maintainers a consolidated assessment for a release candidate. Current repo
 
 Keep MCP results small enough for agent context windows. On this repository, `get_project_status` returned about 43 KB for 66 requirements, and `list_requirements` without a filter repeated the same data.
 
-**Implemented behavior.** `get_project_status` and `list_requirements` accept `summary`, which returns counts and requirement states without criteria, files or tasks. `list_requirements` returns pages in the status order (source, line, ID): `limit` from 1 to 200, 50 by default, with `total` and an opaque `next_cursor`. The cursor is bound to the revision, the state filter and a fingerprint of the requirements already returned, so a cursor from another revision, another filter or a changed requirement list is rejected. Without `summary`, `get_project_status` keeps its full result. The text content stays the compact JSON fallback the MCP specification recommends, now bounded by the page size.
+**Implemented behavior.** `get_project_status` and `list_requirements` accept `summary`, which returns counts and requirement states without criteria, files or tasks. `list_requirements` returns pages in the status order (source, line, ID): `limit` from 1 to 200, 50 by default, with `total` and an opaque `next_cursor`. The cursor is bound to the revision, the state filter and a fingerprint of the requirements already returned, so a cursor from another revision, another filter or a changed requirement list is rejected. Without `summary`, `get_project_status` keeps its full result. The text content stays the compact JSON fallback the MCP specification recommends, now bounded by the page size. `get_verification_trend` accepts the same `summary`: on a project with 120 requirements it cuts the default 10-revision result from about 104 KB to 3 KB.
 
 **Example.** `list_requirements` with `{"state": "FAILED", "limit": 20, "cursor": "<from previous page>"}`
 

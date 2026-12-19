@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -227,6 +228,30 @@ func checkTrendMCP(t *testing.T, root, executable string, expected map[int]proje
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("CLI and MCP trend differ for %v:\n%+v\nvs\n%+v", args, want, got)
 		}
+	}
+	// Summary mode keeps every revision field except the per-requirement lists.
+	summary, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "get_verification_trend", Arguments: map[string]any{"summary": true}})
+	if err != nil || summary.IsError {
+		t.Fatalf("get_verification_trend summary: %v, %+v", err, summary)
+	}
+	data, err := json.Marshal(summary.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var brief struct {
+		project.VerificationTrend
+		Summary bool `json:"summary"`
+	}
+	if err := json.Unmarshal(data, &brief); err != nil || !brief.Summary || strings.Contains(string(data), `"requirements"`) {
+		t.Fatalf("summary trend keeps requirement lists: %v\n%s", err, data)
+	}
+	want := expected[0]
+	want.Revisions = slices.Clone(want.Revisions)
+	for i := range want.Revisions {
+		want.Revisions[i].Requirements = nil
+	}
+	if !reflect.DeepEqual(brief.VerificationTrend, want) {
+		t.Fatalf("summary trend differs from the CLI counts:\n%+v\nvs\n%+v", want, brief.VerificationTrend)
 	}
 	for _, limit := range []any{0, -1, 101, 2.5, "ten"} {
 		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "get_verification_trend", Arguments: map[string]any{"limit": limit}})

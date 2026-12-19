@@ -249,6 +249,8 @@ requirements:
     criteria:
       - id: MCP-003-01
         tests: ["veritrellis/cmd/vt::TestVerificationTrend"]
+      - id: MCP-003-02
+        tests: ["veritrellis/cmd/vt::TestVerificationTrend"]
   - id: MCP-004
     criteria:
       - id: MCP-004-01
