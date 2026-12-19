@@ -5,7 +5,7 @@
 - [x] Verify regression and recovery on the official candidate using vt in the JavaScript pilot.
 - [x] Publish the stable release from the candidate commit and verify regression and recovery with it.
 - [x] Pin the GitHub Actions and GitLab CI templates to v0.5.1.
-- [ ] Repeat the pilot jobs with the new templates and refresh the pilot receipts.
+- [x] Repeat the pilot jobs with the new templates and refresh the pilot receipts.
 - [x] Archive the change.
 
 - [Candidate packaging and publication](https://github.com/ignaciosp82/VeriTrellis/actions/runs/50376662124) (attempt 2; Windows arm64 could not download Python in attempt 1)
