@@ -133,6 +133,7 @@
       <thead><tr><th>Evidence</th><th>Context</th><th>Result</th><th>Classification</th><th>Revision</th><th>Selector</th><th>Profile</th><th>Recorded</th><th>Duration (ms)</th><th>Exit code</th></tr></thead>
       <tbody>{{range .Evidence}}<tr id="{{.Anchor}}"><td>{{.ID}}</td><td>{{context .Current}}</td><td>{{.Result}}{{with .FailureKind}} ({{.}}){{end}}</td><td>{{.Type}} · {{.Origin}} · {{.Method}} · {{.Freshness}}</td><td><code>{{.Revision}}</code></td><td><code>{{.Selector}}</code></td><td>{{.Profile}}</td><td>{{.RecordedAt}}</td><td>{{.DurationMS}}</td><td>{{if ne .ExitCode nil}}{{.ExitCode}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
     </table></div>
+    {{range .Evidence}}{{$id := .ID}}{{with scanLines .Scan}}<div class="scan"><p>Evidence {{$id}} · {{index . 0}}</p>{{if gt (len .) 1}}<ul>{{range slice . 1}}<li>{{.}}</li>{{end}}</ul>{{end}}</div>{{end}}{{end}}
     {{end}}
     {{if .ManualHistory}}
     <div class="table"><table>

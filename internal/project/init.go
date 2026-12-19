@@ -33,6 +33,8 @@ type configuration struct {
 	Security struct {
 		ExecutionMode string `toml:"execution_mode,omitempty"`
 		AllowNetwork  bool   `toml:"allow_network,omitempty"`
+		// MinimumSeverity is the lowest advisory severity that fails an osv-scanner profile.
+		MinimumSeverity string `toml:"minimum_severity,omitempty"`
 	} `toml:"security,omitempty"`
 	Profiles map[string]verificationProfile `toml:"profiles,omitempty"`
 	Git      struct {
@@ -124,6 +126,9 @@ func loadConfiguration(path, defaultName string) (configuration, bool, error) {
 	}
 	if err == nil {
 		err = validateImpactSetting(cfg.Impact.Graph)
+	}
+	if err == nil {
+		err = validateMinimumSeverity(cfg.Security.MinimumSeverity)
 	}
 	return cfg, true, err
 }

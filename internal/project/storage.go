@@ -103,7 +103,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 8
+const schemaVersion = 9
 
 func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
 	var version, owner int
@@ -265,10 +265,18 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 	}
 	if version < 8 {
 		// Older evidence keeps an empty failure kind: the element was not recorded.
-		_, err := conn.ExecContext(ctx, `
+		if _, err := conn.ExecContext(ctx, `
         ALTER TABLE verification_evidence ADD COLUMN failure_kind TEXT NOT NULL DEFAULT ''
             CHECK (failure_kind IN ('', 'failure', 'error'));
-        PRAGMA user_version = 8`)
+        PRAGMA user_version = 8`); err != nil {
+			return err
+		}
+	}
+	if version < 9 {
+		// Evidence without a dependency scan keeps an empty summary.
+		_, err := conn.ExecContext(ctx, `
+        ALTER TABLE verification_evidence ADD COLUMN scan_json TEXT NOT NULL DEFAULT '';
+        PRAGMA user_version = 9`)
 		return err
 	}
 	return nil

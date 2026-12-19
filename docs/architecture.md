@@ -171,6 +171,14 @@ case whose `classname::name` equals the selector together with the exit status.
 See [JUnit XML reports](configuration.md#junit-xml-reports) for outcomes,
 limits and per-tool recipes.
 
+## OSV-Scanner runner
+
+Use `result_format = "osv-scanner"` for dependency policies. vt reads the
+scanner's exit code and JSON report for the lockfile named by the selector,
+rejects incoherent output as `ERROR`, and fails findings at or above
+`security.minimum_severity`. The normalized scan is stored with the evidence.
+See [OSV-Scanner reports](configuration.md#osv-scanner-reports).
+
 ## Docker runner
 
 Set `execution_mode = "docker"` and `allow_network = false` under
@@ -185,7 +193,7 @@ The approved command runs in `/work`, a temporary copy of the exact Git
 archive. Files excluded by Git's `export-ignore` are absent from this copy.
 The host workspace and repository metadata are outside the container.
 Image pulls are disabled during verification. The existing generic, Go,
-pytest and JUnit XML result formats can run inside the container. A JUnit XML
+pytest, JUnit XML and OSV-Scanner result formats can run inside the container. A JUnit XML
 command writes to `/tmp/vt-junit`, and vt receives that directory as an archive
 on standard output while the command's own output goes to standard error.
 

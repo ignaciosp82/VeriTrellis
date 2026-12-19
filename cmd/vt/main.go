@@ -233,8 +233,12 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 		if *format == "json" {
 			return writeVerificationPreview(out, []project.VerificationPlan{plan}, nil, plan.Approval, "")
 		}
+		format := plan.ResultFormat
+		if plan.MinimumSeverity != "" {
+			format += " (fails at " + plan.MinimumSeverity + " or above)"
+		}
 		_, err := fmt.Fprintf(out, "Project: %s\nCommit: %s\nCriterion: %s / %s\nProfile: %s\nTest: %s\nCommand: %q\nResult format: %s\nTimeout: %d seconds\nExecution: %s\nApproval: %s\n",
-			plan.Root, plan.Revision, plan.Requirement, plan.Criterion, plan.Profile, plan.Selector, plan.DisplayCommand(), plan.ResultFormat, plan.TimeoutSeconds, executionDescription(plan), plan.Approval)
+			plan.Root, plan.Revision, plan.Requirement, plan.Criterion, plan.Profile, plan.Selector, plan.DisplayCommand(), format, plan.TimeoutSeconds, executionDescription(plan), plan.Approval)
 		return err
 	}
 	result, err := project.ExecuteVerification(ctx, plan, *approval)
@@ -242,6 +246,9 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "Result: %s\nCommit: %s\nEvidence: %d\n", project.ResultLabel(result.Outcome, result.FailureKind), plan.Revision, result.ID); err != nil {
+		return err
+	}
+	if err := writeScan(out, result.Scan, ""); err != nil {
 		return err
 	}
 	if result.Outcome != "PASSED" {

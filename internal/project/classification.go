@@ -29,6 +29,8 @@ func (p VerificationPlan) evidenceSource() (string, string) {
 		kind = "unclassified"
 		if p.ResultFormat == "go-test-json" || p.ResultFormat == "pytest" || p.ResultFormat == "junit-xml" {
 			kind = "test"
+		} else if p.ResultFormat == "osv-scanner" {
+			kind = "analysis"
 		}
 	}
 	if origin == "" {

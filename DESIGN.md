@@ -774,17 +774,17 @@ Measure whether linked tests detect changes to behavior. The [HTTP pilot](exampl
 
 ### 13.2. Security Testing
 
-Check locked dependencies against project policy. The [dependency scan pilot](examples/dependency-scan/) runs a pinned [OSV-Scanner](https://github.com/google/osv-scanner) offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001](openspec/specs/dependency-security/).
+Check locked dependencies against project policy. The `osv-scanner` result format reads [OSV-Scanner](https://github.com/google/osv-scanner) output natively, and the [dependency scan pilot](examples/dependency-scan/) runs a pinned scanner offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001 and SEC-002](openspec/specs/dependency-security/).
 
-**Implemented behavior.** Validate the scanner's exit code and JSON output before applying a severity threshold. Preserve package, installed version, advisory and severity. Reject incoherent results, such as findings without a failing exit code or an unscanned lockfile.
+**Implemented behavior.** vt validates the scanner's exit code and JSON report before applying `security.minimum_severity` (default `low`). It rejects incoherent results as `ERROR`, such as findings without a failing exit code, an unscanned lockfile or a finding without a GitHub severity. The evidence keeps package, installed version, advisory and severity of every finding, or the reason the scan could not be judged (schema version 9), and reports and evidence bundles carry it. See [OSV-Scanner reports](docs/configuration.md#osv-scanner-reports).
 
-**Example.** A finding of `high` or above for `lodash 4.17.20` (`GHSA-35jh-r3h4-6jhm`) fails the policy.
+**Example.** With `minimum_severity = "high"`, a `high` finding for `lodash 4.17.20` (`GHSA-35jh-r3h4-6jhm`) fails the policy.
 
 **Dependencies.** An approved execution profile, committed lockfile, pinned scanner version and deterministic advisory fixtures.
 
-**Acceptance and verification.** CI runs the fixtures through vt and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Diagnostics are retained in the CI artifact and the report.
+**Acceptance and verification.** CI runs the pilot through vt without policy scripts and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Recorded scanner output covers thresholds and incoherent reports in self-verification.
 
-**Outside this increment.** Secret scanning, static analysis and configuration checks need separate policies and pilots.
+**Outside this increment.** Other scanners and ecosystems (govulncheck is tracked separately), severities derived from CVSS, secret scanning, static analysis and configuration checks.
 
 **Tracking.** [#45](https://github.com/ignaciosp82/VeriTrellis/issues/45), [#46](https://github.com/ignaciosp82/VeriTrellis/issues/46), [#61](https://github.com/ignaciosp82/VeriTrellis/issues/61)
 

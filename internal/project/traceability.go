@@ -45,12 +45,14 @@ type HistoricalEvidence struct {
 	Recorded             string `json:"recorded_at"`
 	ImportedFrom         string `json:"imported_from,omitempty"`
 	FailureKind          string `json:"failure_kind,omitempty"`
-	profile, planHash    string
-	exitCode             *int
-	durationMS           int64
-	uid                  string
-	contextPortable      string
-	contextStrict        string
+	// Scan is the normalized dependency scan behind osv-scanner evidence.
+	Scan              *ScanSummary `json:"scan,omitempty"`
+	profile, planHash string
+	exitCode          *int
+	durationMS        int64
+	uid               string
+	contextPortable   string
+	contextStrict     string
 }
 
 type TestLink struct {
@@ -164,13 +166,15 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly 
 // readEvidence lists evidence newest first by recording time. Imported records keep the
 // exporter's time, so row IDs alone would let an older bundle override a newer local run.
 func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
-	columns := "'unclassified', 'unknown', '', '', '', '', ''"
-	if version >= 8 {
-		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind"
+	columns := "'unclassified', 'unknown', '', '', '', '', '', ''"
+	if version >= 9 {
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json"
+	} else if version >= 8 {
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, ''"
 	} else if version >= 7 {
-		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, ''"
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, '', ''"
 	} else if version >= 5 {
-		columns = "evidence_type, evidence_origin, '', '', '', '', ''"
+		columns = "evidence_type, evidence_origin, '', '', '', '', '', ''"
 	}
 	for i := range criteria {
 		rows, err := conn.QueryContext(ctx, `
@@ -181,11 +185,17 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetai
 		}
 		for rows.Next() {
 			var evidence HistoricalEvidence
+			var scan string
 			if err := rows.Scan(&evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
 				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS, &evidence.evidenceType, &evidence.origin,
-				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom, &evidence.FailureKind); err != nil {
+				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom, &evidence.FailureKind, &scan); err != nil {
 				rows.Close()
 				return err
+			}
+			var err error
+			if evidence.Scan, err = decodeScan(scan); err != nil {
+				rows.Close()
+				return fmt.Errorf("evidence %d has an unreadable scan summary: %w", evidence.ID, err)
 			}
 			criteria[i].Evidence = append(criteria[i].Evidence, evidence)
 		}

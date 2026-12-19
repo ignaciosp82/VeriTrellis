@@ -39,6 +39,7 @@ var htmlReportTemplate = template.Must(template.New("report").Funcs(template.Fun
 	"context":      evidenceContext,
 	"evidenceID":   reportEvidenceID,
 	"join":         strings.Join,
+	"scanLines":    project.ScanLines,
 	"impactChain":  impactChain,
 	"impactReason": func(reason string) string { return strings.ReplaceAll(reason, "_", " ") },
 	"trend":        viewTrend,
