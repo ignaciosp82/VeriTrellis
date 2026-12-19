@@ -12,7 +12,7 @@ On this repository `get_project_status` returns about 43 KB for 66 requirements,
 
 ### Modified Capabilities
 
-- local-mcp: new requirement MCP-003 with scenarios MCP-003-01 and MCP-003-02.
+- local-mcp: new requirement MCP-004 with scenarios MCP-004-01 and MCP-004-02.
 
 ## Impact
 

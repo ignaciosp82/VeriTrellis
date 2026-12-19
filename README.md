@@ -195,7 +195,8 @@ strictly by default or across platforms with `match = "portable"`. See
 `vt report` exports Markdown, JSON or a standalone HTML dashboard. The
 dashboard works offline: search criteria, files and tests, filter by pending
 action, export CSV or JSON, and follow each claim to its evidence. Evidence is
-classified by type, origin, method and freshness. See the
+classified by type, origin, method and freshness. Add `--trend 10` to chart
+verification over recent revisions, with gaps, regressions and recoveries. See the
 [live report of this repository][vt-report] and [vt report](docs/cli/report.md).
 
 ## Coding agents and MCP
@@ -214,8 +215,8 @@ copy, and use `vt integrate --check` in CI. See
 `vt mcp serve --project <path>` exposes the project to MCP clients over stdio.
 Its tools are read-only: `get_project_status`, `list_requirements`,
 `get_requirement_details`, `get_requirement_coverage`,
-`list_failed_verifications`, `get_affected_requirements` and
-`get_latest_evidence`. Running checks and recording evidence stay in the CLI.
+`list_failed_verifications`, `get_affected_requirements`,
+`get_latest_evidence` and `get_verification_trend`. Running checks and recording evidence stay in the CLI.
 
 Most clients, including Claude Code and Claude Desktop, accept this entry.
 Keep `--project` with an absolute path, because clients often start servers

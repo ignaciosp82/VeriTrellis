@@ -40,6 +40,15 @@ type latestInput struct {
 	Limit int    `json:"limit,omitempty" jsonschema:"Maximum records, from 1 to 100. Defaults to 10"`
 }
 
+type trendInput struct {
+	// Limit is a pointer so an explicit 0 is rejected instead of selecting the default.
+	Limit *int `json:"limit,omitempty" jsonschema:"Number of first-parent revisions, from 1 to 100. Defaults to 10"`
+}
+
+// maxTrendRevisions bounds MCP trend responses below the CLI maximum, because
+// each revision lists every requirement in scope.
+const maxTrendRevisions = 100
+
 type queryContext struct {
 	Revision      string `json:"revision,omitempty"`
 	ContextIssue  string `json:"context_issue,omitempty"`
@@ -177,6 +186,16 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 			return evidenceList{}, err
 		}
 		return latestEvidence(item, in.Limit), nil
+	})
+	addQuery(server, unavailable, "get_verification_trend", "Verification trend", "Summarize recorded verification along recent first-parent revisions of HEAD, oldest first: counts, gaps, regressions, recoveries, scope changes and evidence IDs.", func(ctx context.Context, in trendInput) (project.VerificationTrend, error) {
+		limit := project.DefaultTrendLimit
+		if in.Limit != nil {
+			limit = *in.Limit
+		}
+		if limit < 1 || limit > maxTrendRevisions {
+			return project.VerificationTrend{}, fmt.Errorf("limit must be between 1 and %d", maxTrendRevisions)
+		}
+		return project.ReadVerificationTrend(ctx, root, limit)
 	})
 	return server
 }

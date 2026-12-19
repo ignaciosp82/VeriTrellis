@@ -11,6 +11,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"veritrellis/internal/project"
 )
@@ -155,6 +158,25 @@ timeout_seconds = 10
 		t.Fatalf("unexpected limited trend: %+v", limited)
 	}
 
+	// The HTML chart reads the same trend as the JSON output for the same limit.
+	page := ok("report", "--format", "html", "--trend", "10")
+	_, tail, _ := strings.Cut(page, `<script type="application/json" id="data">`)
+	raw, _, _ := strings.Cut(tail, "</script>")
+	var data htmlData
+	if err := json.Unmarshal([]byte(raw), &data); err != nil || !reflect.DeepEqual(data.Trend, &result) {
+		t.Fatalf("HTML trend differs from vt history --trend --format json: %v", err)
+	}
+	for _, detail := range []string{"<td>1 of 1</td>", "<td>0 of 2</td>", "Regression: REQ-001", "Recovery: REQ-001", "<code>" + gap[:9] + "</code>"} {
+		if !strings.Contains(page, detail) {
+			t.Fatalf("HTML trend misses %q", detail)
+		}
+	}
+	if strings.Count(page, `class="trend-gap"`) != 2 {
+		t.Fatal("the gap revision must be drawn as a gap in both views")
+	}
+
+	checkTrendMCP(t, root, executable, map[int]project.VerificationTrend{0: result, 2: trend("--limit", "2")})
+
 	text := ok("history", "--trend")
 	for _, detail := range []string{"Verification trend along 5 first-parent revisions", pass[:9] + " 1/1", "regression REQ-001", "recovery REQ-001", "GAP", "+REQ-002", "vt history <id>"} {
 		if !strings.Contains(text, detail) {
@@ -165,5 +187,54 @@ timeout_seconds = 10
 		if _, err := vt(args...); err == nil {
 			t.Fatalf("vt %v should fail", args)
 		}
+	}
+}
+
+// checkTrendMCP compares get_verification_trend with the CLI JSON for the same
+// limits (0 selects the default) and confirms the tool rejects bad limits and
+// leaves the database untouched.
+func checkTrendMCP(t *testing.T, root, executable string, expected map[int]project.VerificationTrend) {
+	t.Helper()
+	database := filepath.Join(root, ".veritrellis", "state.db")
+	before := readFile(t, database)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	client := mcp.NewClient(&mcp.Implementation{Name: "vt-trend-test", Version: "1"}, nil)
+	command := exec.Command(executable, "-test.run=^TestMCPServerSubprocess$", "--", root)
+	command.Dir = filepath.Dir(root)
+	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: command}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	for limit, want := range expected {
+		args := map[string]any{}
+		if limit != 0 {
+			args["limit"] = limit
+		}
+		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "get_verification_trend", Arguments: args})
+		if err != nil || result.IsError || result.StructuredContent == nil {
+			t.Fatalf("get_verification_trend %v: %v, %+v", args, err, result)
+		}
+		data, err := json.Marshal(result.StructuredContent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got project.VerificationTrend
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("CLI and MCP trend differ for %v:\n%+v\nvs\n%+v", args, want, got)
+		}
+	}
+	for _, limit := range []any{0, -1, 101, 2.5, "ten"} {
+		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "get_verification_trend", Arguments: map[string]any{"limit": limit}})
+		if err == nil && !result.IsError {
+			t.Fatalf("limit %v accepted", limit)
+		}
+	}
+	if after := readFile(t, database); before != after {
+		t.Fatal("MCP changed the verification database")
 	}
 }

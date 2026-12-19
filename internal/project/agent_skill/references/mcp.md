@@ -11,6 +11,7 @@ When the `veritrellis` MCP server is connected, use its tools for reads instead 
 | `list_failed_verifications` | None | `vt status --format json` |
 | `get_affected_requirements` | Project-relative `paths` | `vt verify --changed --dry-run --format json` |
 | `get_latest_evidence` | Requirement `id`, optional `limit` | `vt history --format json <id>` |
+| `get_verification_trend` | Optional `limit` (1 to 100, default 10) | `vt history --trend --format json` |
 
 `get_project_status` returns the full status, which is large in big projects. Pass `summary: true` for counts and requirement states only. `list_requirements` returns pages of 50 by default; pass its `next_cursor` back, with the same `state`, until it is absent. Prefer the per-requirement tools when you know the ID.
 
