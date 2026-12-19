@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -178,19 +179,24 @@ allow_network = true
 %s
 [profiles.scan]
 selector = "package-lock.json"
-command = ["go", "version"]
+command = [%q]
 result_format = "osv-scanner"
 timeout_seconds = 5
 
 [profiles.plain]
 selector = "plain"
-command = ["go", "version"]
+command = [%q]
 timeout_seconds = 5
 `
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	resolve := func(severity, profile string) (resolvedProfile, error) {
 		t.Helper()
 		path := filepath.Join(root, ConfigFile)
-		if err := os.WriteFile(path, []byte(strings.Replace(config, "%s", severity, 1)), 0o600); err != nil {
+		content := fmt.Sprintf(strings.Replace(config, "%s", severity, 1), filepath.ToSlash(executable), filepath.ToSlash(executable))
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		cfg, _, err := loadConfiguration(path, "scan")
