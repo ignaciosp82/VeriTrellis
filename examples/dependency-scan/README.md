@@ -9,7 +9,7 @@ go build -o /tmp/vt ./cmd/vt
 python examples/dependency-scan/pilot.py /tmp/vt /tmp/dependency-scan
 ```
 
-The harness commits a temporary copy with the SEC-001 and SEC-002
+The harness commits a temporary copy with the SEC-001 and SEC-003
 specification, builds the offline advisory database, previews and approves the
 four profiles, and checks the evidence in vt.json. CI retains that report in
 vt-self-verification.

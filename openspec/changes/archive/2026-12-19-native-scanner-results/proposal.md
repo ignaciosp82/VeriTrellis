@@ -26,7 +26,7 @@ side file instead of the evidence ([#45](https://github.com/ignaciosp82/VeriTrel
 ### Modified Capabilities
 
 - `dependency-security`: the evidence keeps the findings and the reason for an
-  incomplete scan; new requirement SEC-002 for the native format.
+  incomplete scan; new requirement SEC-003 for the native format.
 
 ## Impact
 

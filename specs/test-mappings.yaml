@@ -187,15 +187,15 @@ requirements:
         tests: ["veritrellis/internal/project::TestOSVOutcomes"]
       - id: SEC-001-03
         tests: ["veritrellis/internal/project::TestOSVRejectsIncoherentReports"]
-  - id: SEC-002
+  - id: SEC-003
     criteria:
-      - id: SEC-002-01
+      - id: SEC-003-01
         tests: ["veritrellis/internal/project::TestOSVOutcomes"]
-      - id: SEC-002-02
+      - id: SEC-003-02
         tests: ["veritrellis/internal/project::TestOSVRejectsIncoherentReports"]
-      - id: SEC-002-03
+      - id: SEC-003-03
         tests: ["veritrellis/internal/project::TestOSVProfileSettings"]
-      - id: SEC-002-04
+      - id: SEC-003-04
         tests:
           - "veritrellis/cmd/vt::TestOSVScannerEvidence"
           - "veritrellis/internal/project::TestValidScan"

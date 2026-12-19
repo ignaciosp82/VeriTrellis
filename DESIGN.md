@@ -774,7 +774,7 @@ Measure whether linked tests detect changes to behavior. The [HTTP pilot](exampl
 
 ### 13.2. Security Testing
 
-Check locked dependencies against project policy. The `osv-scanner` result format reads [OSV-Scanner](https://github.com/google/osv-scanner) output natively, and the [dependency scan pilot](examples/dependency-scan/) runs a pinned scanner offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001 and SEC-002](openspec/specs/dependency-security/).
+Check locked dependencies against project policy. The `osv-scanner` result format reads [OSV-Scanner](https://github.com/google/osv-scanner) output natively, and the [dependency scan pilot](examples/dependency-scan/) runs a pinned scanner offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001 and SEC-003](openspec/specs/dependency-security/).
 
 **Implemented behavior.** vt validates the scanner's exit code and JSON report before applying `security.minimum_severity` (default `low`). It rejects incoherent results as `ERROR`, such as findings without a failing exit code, an unscanned lockfile or a finding without a GitHub severity. The evidence keeps package, installed version, advisory and severity of every finding, or the reason the scan could not be judged (schema version 9), and reports and evidence bundles carry it. See [OSV-Scanner reports](docs/configuration.md#osv-scanner-reports).
 

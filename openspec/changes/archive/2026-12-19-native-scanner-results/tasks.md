@@ -14,7 +14,7 @@
 - [x] 3.1 Test outcomes, thresholds and incoherent reports on recorded OSV-Scanner output.
 - [x] 3.2 Test the CLI end to end with a stand-in scanner, including export and import.
 - [x] 3.3 Move the pilot to the native format and check its four outcomes with the real scanner in CI.
-- [x] 3.4 Map SEC-001 and SEC-002 in self-verification.
+- [x] 3.4 Map SEC-001 and SEC-003 in self-verification.
 
 ## 4. Document
 
