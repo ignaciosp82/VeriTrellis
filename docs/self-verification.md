@@ -4,6 +4,8 @@ The main CI job runs `python scripts/self_verify.py --compare-parent --pilots --
 
 The [dependency pilot](../examples/dependency-scan/) needs OSV-Scanner 2.8.0, which the job downloads as the prebuilt release binary and checks against a pinned SHA-256. Locally, install it on PATH before running the pilot. The SEC-001 and SEC-003 checks inside self-verification use recorded scanner output and a stand-in scanner, so they do not need OSV-Scanner.
 
+Self-verification also scans VeriTrellis's own Go module with [govulncheck](../examples/go-vulncheck/) against a committed advisory fixture, plus fixture modules for a fixed, a called and an uncalled vulnerable dependency. govulncheck is pinned in `examples/go-vulncheck/tools/go.mod` and runs with `go tool`, so it needs no install step, only network access to the Go module proxy the first time.
+
 The job builds vt from the proposed source, verifies the parent's plan, then imports and verifies the proposed specifications in the same disposable database. The reports use snapshot IDs because verification uses a selected set of project files and a dedicated configuration. See `self-verification-revisions.json` for their source commits. Checks introduced on the proposed revision can lack base evidence. A standalone single-snapshot run has no parent and cannot report evolution.
 
 ## External pilot evidence

@@ -165,6 +165,24 @@ to test the configuration itself, not to judge a real project. With today's data
 `lodash 4.17.21`, the pilot's compliant version, fails on a newer high
 advisory, GHSA-r5fr-rjxr-66jc.
 
+## Go modules with govulncheck
+
+For a Go module, [govulncheck](https://go.dev/doc/security/vuln/) also tells
+whether your code calls the vulnerable function. VeriTrellis checks its own
+module this way; [examples/go-vulncheck](../examples/go-vulncheck/) has a
+pytest wrapper that turns its JSON into `PASSED`, `FAILED` or `ERROR`, because
+vt has no native govulncheck format. Two things differ from OSV-Scanner:
+
+- govulncheck exits 0 in JSON mode, with or without findings. Decide from the
+  `finding` messages: one whose first trace frame has a `function` is a called
+  vulnerability.
+- An empty or unreadable `-db file://` directory scans as clean. Check the
+  `db_last_modified` value in the `config` message. Without `-db` it uses
+  vuln.go.dev, always current.
+
+The Go database has no severity labels, so the policy is every called
+vulnerability.
+
 ## Accept a known advisory
 
 To accept a finding for a while, add an `osv-scanner.toml` next to the

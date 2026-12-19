@@ -187,6 +187,14 @@ requirements:
         tests: ["veritrellis/internal/project::TestOSVOutcomes"]
       - id: SEC-001-03
         tests: ["veritrellis/internal/project::TestOSVRejectsIncoherentReports"]
+  - id: SEC-002
+    criteria:
+      - id: SEC-002-01
+        tests: ["examples/go-vulncheck/policy.py::test_go_module"]
+      - id: SEC-002-02
+        tests: [go-vulncheck-fixtures]
+      - id: SEC-002-03
+        tests: [go-vulncheck-fixtures]
   - id: SEC-003
     criteria:
       - id: SEC-003-01
