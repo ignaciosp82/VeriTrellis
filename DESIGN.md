@@ -822,7 +822,7 @@ Help reviewers find tests for uncovered criteria. Current mappings require expli
 
 ### 13.5. Continuous Verification
 
-Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js/) demonstrated regression and recovery on GitHub Actions and a local GitLab CE instance.
+Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js/) demonstrated regression and recovery on GitHub Actions and a local GitLab CE instance. They evaluate the committed `release.toml` with `vt gate`, generate `vt badges` for the same revisions, keep both with the reports and pass only when the gate passes. Pushes compare with the first parent so the regression rule has a base.
 
 **Proposed approach.** Run alongside existing jobs, resolve the comparison base and retain reports on failure. Use incremental checks on pull requests and full checks on releases.
 

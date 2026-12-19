@@ -487,6 +487,10 @@ requirements:
     criteria:
       - id: CI-009-01
         tests: ["acceptance-contract"]
+  - id: CI-010
+    criteria:
+      - id: CI-010-01
+        tests: ["template-gate-pilot"]
   - id: RPT-006
     criteria:
       - id: RPT-006-01

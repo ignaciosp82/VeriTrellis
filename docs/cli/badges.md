@@ -94,7 +94,7 @@ Pages site is public. For a private project, serve the SVG files instead.
 
 ## CI artifacts
 
-GitHub Actions publishes the generated directory in the project's vt-self-verification artifact. For GitLab CI, copy [the reusable template](../../examples/badges/gitlab-ci.yml) into the project and include it with `include:local`. Append `- !reference [.vt-badges, script]` to the verification job's script after recording evidence and before propagating its result. Extend `.vt-badges` for artifact collection or merge its paths into existing artifacts. Set VT_BASE and VT_POLICY for comparisons and gates. Use an installed vt build with badges support.
+GitHub Actions publishes the generated directory in the project's vt-self-verification artifact. The [downstream templates](../../examples/downstream-js/) generate `vt-badges/` with the release policy in every pipeline and keep it in their evidence artifacts. For GitLab CI, copy [the reusable template](../../examples/badges/gitlab-ci.yml) into the project and include it with `include:local`. Append `- !reference [.vt-badges, script]` to the verification job's script after recording evidence and before propagating its result. Extend `.vt-badges` for artifact collection or merge its paths into existing artifacts. Set VT_BASE and VT_POLICY for comparisons and gates. Use an installed vt build with badges support.
 
 Run verification and badge generation in the same execution environment. A change to the executable or environment fingerprint can make previous results inapplicable. For custom test commands, set `evidence_type = "test"` in the verification profile to include them in the direct test metric.
 

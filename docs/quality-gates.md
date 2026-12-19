@@ -41,4 +41,6 @@ in CI alongside the code. The gate reads existing evidence without running tests
 
 Use the [gate command](cli/gate.md) after collecting evidence. Save the JSON and the process exit code even on failure. Block promotion on any nonzero code. A confirmed unwaived violation takes precedence over an incomplete rule.
 
+The [downstream templates](../examples/downstream-js/) do this for GitHub Actions and GitLab CI: they save `vt-gate.json` and the badges with the reports and pass the job only on `PASSED`. [scripts/template_gate_pilot.py](../scripts/template_gate_pilot.py) checks that the job, the gate JSON and the gate badge agree for a passing change, a regression, a recovery, a push, a missing baseline and a first commit.
+
 The [JavaScript pilot](../scripts/gate_pilot.py) uses a minimum of 100 percent and a maximum of zero regressions. Removing the negative-discount guard yields one regression. Restoring it produces full coverage and zero regressions. A run before verification returns exit 2.

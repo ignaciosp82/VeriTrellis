@@ -436,6 +436,12 @@ command = ["python", "-B", "scripts/gate_pilot.py"]
 evidence_type = "test"
 timeout_seconds = 180
 
+[profiles.template-gate-pilot]
+selector = "template-gate-pilot"
+command = ["python", "-B", "scripts/template_gate_pilot.py"]
+evidence_type = "test"
+timeout_seconds = 300
+
 [profiles.agent-skill]
 selector = "veritrellis/cmd/vt::TestIntegrateAgentSkill"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestIntegrateAgentSkill$", "./cmd/vt"]
