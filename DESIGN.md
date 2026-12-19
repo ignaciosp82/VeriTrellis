@@ -836,7 +836,7 @@ Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js
 
 Track changes over several revisions. [`vt history --trend`](docs/cli/history.md#trend-across-revisions) summarizes verification along recent commits, alongside the per-requirement history and the two-revision comparison of `vt diff`.
 
-**Implemented behavior.** The trend walks the first-parent ancestry of HEAD, oldest first. Each revision shows verified requirements over the total in scope, failed, partially verified and without evidence. Scope comes from the import snapshot of the revision or the previous one on the path. Additions and removals are listed separately. The latest attempt of each check decides, and JSON output links each state to its evidence IDs. Revisions without evidence are gaps, and regressions and recoveries are reported only between adjacent revisions with evidence. The trend uses the outcome recorded at each revision, including imported evidence from Section 13.12.
+**Implemented behavior.** The trend walks the first-parent ancestry of HEAD, oldest first. Each revision shows verified requirements over the total in scope, failed, partially verified and without evidence. Scope comes from the import snapshot of the revision or the previous one on the path. Additions and removals are listed separately. The latest attempt of each check decides, and JSON output links each state to its evidence IDs. Revisions without evidence are gaps, and regressions and recoveries are reported only between adjacent revisions with evidence. The trend uses the outcome recorded at each revision, including imported evidence from Section 13.12. `vt report --format html --trend <n>` charts the same values in the dashboard and the full report, shading gaps instead of interpolating them.
 
 **Example.** `vt history --trend --limit 10`
 
@@ -844,7 +844,7 @@ Track changes over several revisions. [`vt history --trend`](docs/cli/history.md
 
 **Acceptance and verification.** Replay pass, failure and recovery across three revisions. Expect one regression and one recovery. Repeat with missing evidence in the middle and show a gap. Repeated attempts must not inflate revision counts.
 
-**Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically, non-first-parent paths, trend charts in the HTML report and an MCP tool.
+**Outside this increment.** Inferring outcomes across gaps, deleting historical runs automatically, non-first-parent paths and an MCP tool.
 
 **Tracking.** [#43](https://github.com/ignaciosp82/VeriTrellis/issues/43), [#44](https://github.com/ignaciosp82/VeriTrellis/issues/44), [#59](https://github.com/ignaciosp82/VeriTrellis/issues/59)
 

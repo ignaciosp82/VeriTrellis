@@ -5,7 +5,7 @@ Export states, evidence and revision comparisons.
 ## Usage
 
 ```text
-vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>]
+vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>]
 ```
 
 ## Arguments and options
@@ -15,6 +15,7 @@ vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>]
 | `--format` | Optional. Choose markdown (default), json or standalone html. |
 | `--base` | Optional ancestor revision. Defaults to git.base_revision or the first parent. |
 | `--pilots` | Optional JSON file for HTML only. Each array entry has a title, result and optional detail string. |
+| `--trend` | Optional for HTML only. Chart the verification trend over the last n first-parent revisions, from 1 to 1000. |
 
 ## Prerequisites
 
@@ -34,10 +35,15 @@ To add independent CI results, supply a file like this with `--pilots ../pilots.
 [{"title":"Discount recovery","result":"PASSED","detail":"100% verified, zero regressions"}]
 ```
 
+## Verification trend
+
+`--trend 10` adds a chart of the [verification trend](history.md#trend-across-revisions) to the summary tab and a "Verification trend" section to the full report. It shows the requirements verified, partially verified, failed and without evidence at each revision, oldest first, with the same values as `vt history --trend --limit 10 --format json`. Shaded columns are gaps without evidence: no value is drawn and lines are not joined across them. A red ▼ marks regressions and a green ▲ recoveries; hover a point or marker for details. The full report lists the exact values in a table, and the JSON download includes the trend. The chart is plain SVG and needs no network or script. It needs a Git repository with recorded evidence; check out enough history in CI, for example with `fetch-depth: 0`.
+
 ```sh
 vt report
 vt report --format json
 vt report --base HEAD~1 --format html > ../verification.html
+vt report --format html --trend 10 > ../verification.html
 ```
 
 ## Example output

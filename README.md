@@ -195,7 +195,8 @@ strictly by default or across platforms with `match = "portable"`. See
 `vt report` exports Markdown, JSON or a standalone HTML dashboard. The
 dashboard works offline: search criteria, files and tests, filter by pending
 action, export CSV or JSON, and follow each claim to its evidence. Evidence is
-classified by type, origin, method and freshness. See the
+classified by type, origin, method and freshness. Add `--trend 10` to chart
+verification over recent revisions, with gaps, regressions and recoveries. See the
 [live report of this repository][vt-report] and [vt report](docs/cli/report.md).
 
 ## Coding agents and MCP

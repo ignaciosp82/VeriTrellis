@@ -155,6 +155,23 @@ timeout_seconds = 10
 		t.Fatalf("unexpected limited trend: %+v", limited)
 	}
 
+	// The HTML chart reads the same trend as the JSON output for the same limit.
+	page := ok("report", "--format", "html", "--trend", "10")
+	_, tail, _ := strings.Cut(page, `<script type="application/json" id="data">`)
+	raw, _, _ := strings.Cut(tail, "</script>")
+	var data htmlData
+	if err := json.Unmarshal([]byte(raw), &data); err != nil || !reflect.DeepEqual(data.Trend, &result) {
+		t.Fatalf("HTML trend differs from vt history --trend --format json: %v", err)
+	}
+	for _, detail := range []string{"<td>1 of 1</td>", "<td>0 of 2</td>", "Regression: REQ-001", "Recovery: REQ-001", "<code>" + gap[:9] + "</code>"} {
+		if !strings.Contains(page, detail) {
+			t.Fatalf("HTML trend misses %q", detail)
+		}
+	}
+	if strings.Count(page, `class="trend-gap"`) != 2 {
+		t.Fatal("the gap revision must be drawn as a gap in both views")
+	}
+
 	text := ok("history", "--trend")
 	for _, detail := range []string{"Verification trend along 5 first-parent revisions", pass[:9] + " 1/1", "regression REQ-001", "recovery REQ-001", "GAP", "+REQ-002", "vt history <id>"} {
 		if !strings.Contains(text, detail) {

@@ -20,7 +20,7 @@ func TestInteractiveReport(t *testing.T) {
 	report.Summary.CriterionStates = map[string]int{"PENDING": 1}
 	for _, pilots := range [][]pilotResult{nil, {{Title: attack, Result: "FAILED", Detail: attack}}} {
 		var out strings.Builder
-		if err := writeHTMLReport(&out, report, pilots); err != nil {
+		if err := writeHTMLReport(&out, report, pilots, nil); err != nil {
 			t.Fatal(err)
 		}
 		page := out.String()
