@@ -6,7 +6,6 @@ Planned work lives in [GitHub milestones](https://github.com/ignaciosp82/VeriTre
 
 | Release | Focus |
 | --- | --- |
-| [v0.5.0](https://github.com/ignaciosp82/VeriTrellis/milestone/1) | Evidence and change analysis: release JUnit XML results, OSV dependency scanning, evidence portability, the verification trend and indirect impact, plus the JUnit follow-ups. |
 | [v0.6.0](https://github.com/ignaciosp82/VeriTrellis/milestone/2) | Bounded MCP responses and visible trends: paginated status queries, a trend MCP tool and a trend chart in the HTML report. |
 | [v0.7.0](https://github.com/ignaciosp82/VeriTrellis/milestone/3) | Security and CI end to end: native scanner results, a Go pilot with govulncheck, a security badge and gates in the downstream templates. |
 
