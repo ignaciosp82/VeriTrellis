@@ -197,6 +197,11 @@
       </div>
     </section>`;
   }
+  function scanDetail(scan) {
+    if (scan.error) return html`<p>Escaneo incompleto · ${scan.error}</p>`;
+    return html`<p>Escaneo · ${scan.packages} paquetes · ${scan.findings.length} hallazgos · ${scan.violations} desde ${scan.minimum_severity}</p>
+      <ul>${scan.findings.map((f) => html`<li>${f.package} ${f.version} · ${f.advisory} · ${f.severity}</li>`)}</ul>`;
+  }
   function details({ a, c, evidence, reason, e }) {
     const tasks = [...(a.tasks || []), ...(c.tasks || [])];
     return html`<div class="detail">
@@ -215,7 +220,8 @@
             <p>
               ${item.author ? item.author + " · " + item.description : item.profile + " · " + item.duration_ms + " ms · Salida " + (item.exit_code ?? "—")}
             </p>
-            <p>${item.recorded_at || item.recorded} · ${item.revision}</p>`,
+            <p>${item.recorded_at || item.recorded} · ${item.revision}</p>
+            ${item.scan ? scanDetail(item.scan) : ""}`,
       )}
     </div>`;
   }

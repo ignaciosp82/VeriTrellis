@@ -38,6 +38,9 @@ func verifyAll(ctx context.Context, root, approval string, dryRun bool, format s
 			project.ResultLabel(result.Outcome, result.FailureKind), plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
 			return err
 		}
+		if err := writeScan(out, result.Scan, "  "); err != nil {
+			return err
+		}
 		if result.Outcome != "PASSED" {
 			failed++
 		}
@@ -94,6 +97,19 @@ func sharedRunSummary(shared *project.SharedRuns, checks int) string {
 }
 
 // plural formats a count with an English noun that takes a plain s in the plural.
+// writeScan prints the dependency scan behind a result, indented by prefix.
+func writeScan(out io.Writer, scan *project.ScanSummary, prefix string) error {
+	for i, line := range project.ScanLines(scan) {
+		if i > 0 {
+			line = "  " + line
+		}
+		if _, err := fmt.Fprintln(out, prefix+line); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func plural(count int, noun string) string {
 	if count == 1 {
 		return "1 " + noun

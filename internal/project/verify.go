@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -39,9 +40,11 @@ type VerificationPlan struct {
 	Command                                                   []string
 	ExecutableHash, EnvironmentHash, Platform                 string
 	ResultFormat                                              string
-	TimeoutSeconds                                            int
-	Approval                                                  string
-	Docker                                                    *DockerPlan `json:"docker,omitempty"`
+	// MinimumSeverity is the dependency scan threshold of an osv-scanner profile.
+	MinimumSeverity string `json:"minimum_severity,omitempty"`
+	TimeoutSeconds  int
+	Approval        string
+	Docker          *DockerPlan `json:"docker,omitempty"`
 
 	criterionID int64
 	database    string
@@ -55,13 +58,16 @@ type VerificationResult struct {
 	FailureKind string
 	ExitCode    *int
 	Duration    time.Duration
+	// Scan is the normalized dependency scan of an osv-scanner profile.
+	Scan *ScanSummary
 }
 
 type resolvedProfile struct {
 	verificationProfile
-	command    []string
-	binaryHash string
-	docker     *DockerPlan
+	command         []string
+	binaryHash      string
+	docker          *DockerPlan
+	minimumSeverity string
 }
 
 func PrepareVerification(ctx context.Context, root, requirementID, criterionID, profileName string) (VerificationPlan, error) {
@@ -146,6 +152,10 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 		if err := validateJUnitProfile(profile); err != nil {
 			return resolvedProfile{}, err
 		}
+	case "osv-scanner":
+		if err := validateOSVProfile(profile); err != nil {
+			return resolvedProfile{}, err
+		}
 	default:
 		return resolvedProfile{}, fmt.Errorf("unsupported result format %q", profile.ResultFormat)
 	}
@@ -153,6 +163,9 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 		return resolvedProfile{}, err
 	}
 	resolved := resolvedProfile{verificationProfile: profile, command: slices.Clone(profile.Command)}
+	if profile.ResultFormat == "osv-scanner" {
+		resolved.minimumSeverity = cmp.Or(cfg.Security.MinimumSeverity, defaultMinimumSeverity)
+	}
 	if mode == "docker" {
 		docker, err := resolveDocker(ctx, profile.Image)
 		if err != nil {
@@ -193,7 +206,8 @@ func buildVerificationPlan(root, revision, database string, details RequirementD
 		EvidenceType: profile.EvidenceType, EvidenceOrigin: profile.EvidenceOrigin,
 		Root: root, Revision: revision, Requirement: details.ID, Criterion: criterion.ID,
 		Profile: profileName, Selector: profile.Selector, Command: profile.command, TimeoutSeconds: profile.TimeoutSeconds, ResultFormat: profile.ResultFormat,
-		MappingSources: mappings, CriterionContent: criterion.Title + "\n" + criterion.Body,
+		MinimumSeverity: profile.minimumSeverity,
+		MappingSources:  mappings, CriterionContent: criterion.Title + "\n" + criterion.Body,
 		ExecutableHash: profile.binaryHash, EnvironmentHash: fingerprint(env), Platform: runtime.GOOS + "/" + runtime.GOARCH,
 		Docker:      profile.docker,
 		criterionID: criterion.rowID, database: database, environment: env,
@@ -327,8 +341,9 @@ func (plan VerificationPlan) runKey() string {
 		Command, Environment                                                                       []string
 		TimeoutSeconds                                                                             int
 		Docker                                                                                     *DockerPlan
+		MinimumSeverity                                                                            string `json:",omitempty"`
 	}{plan.Root, plan.Revision, plan.Profile, plan.Selector, plan.ExecutableHash, plan.EnvironmentHash, plan.Platform, plan.ResultFormat,
-		plan.Command, plan.environment, plan.TimeoutSeconds, plan.Docker})
+		plan.Command, plan.environment, plan.TimeoutSeconds, plan.Docker, plan.MinimumSeverity})
 }
 
 func (shared *SharedRuns) lookup(key string) (VerificationResult, bool) {
@@ -405,11 +420,11 @@ func executeVerification(ctx context.Context, plan VerificationPlan, approval st
 		return conn.QueryRowContext(ctx, `
 			INSERT INTO verification_evidence
 			  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin,
-			   evidence_uid, context_portable, context_strict, failure_kind)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?, ?)
+			   evidence_uid, context_portable, context_strict, failure_kind, scan_json)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?, ?, ?)
 			RETURNING id`, plan.criterionID, plan.Revision, plan.Selector, plan.Profile, plan.Approval,
 			plan.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin,
-			portable, strict, result.FailureKind).Scan(&result.ID)
+			portable, strict, result.FailureKind, encodeScan(result.Scan)).Scan(&result.ID)
 	})
 	return result, err
 }
@@ -447,7 +462,12 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 		cmd.Env = append(slices.Clone(cmd.Env), "VT_PYTEST_REPORT="+pytestReport)
 	}
 	var output goTestOutput
-	if plan.ResultFormat == "go-test-json" {
+	var diagnostics stderrTail
+	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "osv-scanner" {
+		if plan.ResultFormat == "osv-scanner" {
+			output.limit = osvOutputLimit
+			cmd.Stderr = &diagnostics
+		}
 		cmd.Stdout = &output
 		cmd.WaitDelay = time.Second
 	}
@@ -481,5 +501,21 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 			result.Outcome, result.FailureKind = junitOutcome(reports, plan.Selector, *result.ExitCode)
 		}
 	}
+	if plan.ResultFormat == "osv-scanner" {
+		result.Outcome, result.Scan = scanOutcome(plan, result, output, diagnostics)
+	}
 	return result
+}
+
+// scanOutcome judges an OSV-Scanner run. Without an exit status, such as after
+// a timeout or a failed start, the run keeps its outcome and the summary says why.
+func scanOutcome(plan VerificationPlan, result VerificationResult, output goTestOutput, diagnostics stderrTail) (string, *ScanSummary) {
+	switch {
+	case result.ExitCode != nil:
+		return osvOutcome(output.data.Bytes(), output.truncated, plan.Selector, *result.ExitCode, plan.MinimumSeverity, diagnostics.lastLine())
+	case result.Outcome == "TIMEOUT":
+		return result.Outcome, osvIncomplete(plan.MinimumSeverity, "the scan did not finish before the profile timeout")
+	default:
+		return result.Outcome, osvIncomplete(plan.MinimumSeverity, "the scanner did not start or did not exit normally")
+	}
 }

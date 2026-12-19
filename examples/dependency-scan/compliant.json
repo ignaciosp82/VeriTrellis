@@ -1,1 +1,0 @@
-{"complete": true, "scanner": "osv-scanner 2.8.0", "lockfile": "compliant/package-lock.json", "packages": [{"name": "lodash", "version": "4.17.21"}], "findings": []}

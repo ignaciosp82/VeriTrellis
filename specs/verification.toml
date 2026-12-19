@@ -38,11 +38,41 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestQualityGates$", "./i
 result_format = "go-test-json"
 timeout_seconds = 120
 
-[profiles.dependency-policy]
-selector = "dependency-policy"
-command = ["python", "-B", "examples/dependency-scan/check_policy.py"]
-evidence_type = "analysis"
-timeout_seconds = 30
+[profiles.osv-outcomes]
+selector = "veritrellis/internal/project::TestOSVOutcomes"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVOutcomes$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.osv-rejects-incoherent-reports]
+selector = "veritrellis/internal/project::TestOSVRejectsIncoherentReports"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVRejectsIncoherentReports$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.osv-profile-settings]
+selector = "veritrellis/internal/project::TestOSVProfileSettings"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVProfileSettings$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.osv-valid-scan]
+selector = "veritrellis/internal/project::TestValidScan"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestValidScan$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.osv-scan-migration]
+selector = "veritrellis/internal/project::TestScanMigration"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestScanMigration$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.osv-scanner-evidence]
+selector = "veritrellis/cmd/vt::TestOSVScannerEvidence"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVScannerEvidence$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
 
 [profiles.go-vulncheck]
 selector = "examples/go-vulncheck/policy.py::test_go_module"

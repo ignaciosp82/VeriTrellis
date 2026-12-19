@@ -291,6 +291,7 @@ func TestFailureKindMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = conn.ExecContext(ctx, `
+	ALTER TABLE verification_evidence DROP COLUMN scan_json;
 	ALTER TABLE verification_evidence DROP COLUMN failure_kind;
 	PRAGMA user_version=7;
 	INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms,evidence_uid)
@@ -311,7 +312,7 @@ func TestFailureKindMigration(t *testing.T) {
 	if err = migrate(ctx, conn, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	if version, err := databaseVersion(ctx, conn, false); err != nil || version != 8 {
+	if version, err := databaseVersion(ctx, conn, false); err != nil || version != schemaVersion {
 		t.Fatalf("version %d, err %v", version, err)
 	}
 	insert := func(kind string) error {

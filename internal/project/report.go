@@ -73,6 +73,8 @@ type ReportEvidence struct {
 	Current     bool   `json:"current"`
 	// ImportedFrom names the trusted signer and bundle of imported evidence.
 	ImportedFrom string `json:"imported_from,omitempty"`
+	// Scan is the normalized dependency scan behind osv-scanner evidence.
+	Scan *ScanSummary `json:"scan,omitempty"`
 }
 
 type ReportManualReview struct {
@@ -195,7 +197,7 @@ func reportCriterion(summary *ReportSummary, status CriterionStatus, details Cri
 			EvidenceClassification: classifyEvidence(evidence.evidenceType, evidence.origin, current[evidence.ID], evidence.Revision, head, summary),
 			ID:                     evidence.ID, Anchor: evidenceAnchor("automated", evidence.ID), Result: evidence.Result, FailureKind: evidence.FailureKind, Revision: evidence.Revision, Selector: evidence.Selector,
 			Profile: evidence.profile, RecordedAt: evidence.Recorded, DurationMS: evidence.durationMS,
-			ExitCode: evidence.exitCode, Current: current[evidence.ID], ImportedFrom: evidence.ImportedFrom,
+			ExitCode: evidence.exitCode, Current: current[evidence.ID], ImportedFrom: evidence.ImportedFrom, Scan: evidence.Scan,
 		})
 		summary.AutomatedEvidence++
 		summary.LastEvidence = max(summary.LastEvidence, evidence.Recorded)

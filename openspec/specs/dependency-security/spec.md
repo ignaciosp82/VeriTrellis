@@ -20,13 +20,13 @@ VeriTrellis SHALL distinguish a completed dependency policy check from an incomp
 
 - **GIVEN** a completed scan with a finding that violates the configured severity policy
 - **WHEN** vt verifies the mapped criterion
-- **THEN** it records `FAILED` evidence and the retained scanner report identifies the relevant dependency, installed version, advisory, and severity
+- **THEN** it records `FAILED` evidence that identifies the relevant dependency, installed version, advisory, and severity
 
 #### Scenario: SEC-001-03 Report an incomplete scan
 
 - **GIVEN** a scanner that cannot start, times out, or returns missing, invalid or inconsistent structured results
 - **WHEN** vt verifies the mapped criterion
-- **THEN** it records `ERROR` or `TIMEOUT` where an execution attempt occurred, reports the reason, and does not assign a passing outcome or a confirmed policy violation
+- **THEN** it records `ERROR` or `TIMEOUT` where an execution attempt occurred, keeps the reason with the evidence, and does not assign a passing outcome or a confirmed policy violation
 
 ### Requirement: SEC-002 Check VeriTrellis's own Go module for called vulnerabilities
 
@@ -49,3 +49,31 @@ VeriTrellis SHALL verify its own Go module against Go vulnerability advisories w
 - **GIVEN** a scan without a database, with an empty database, from another scanner version or scan level, or with findings that name an unknown advisory or an unscanned module version
 - **WHEN** the result is normalized
 - **THEN** it is an error with the reason, never a passing outcome or a confirmed violation
+
+### Requirement: SEC-003 Read OSV-Scanner results natively
+
+VeriTrellis SHALL judge an `osv-scanner` profile from the scanner's exit code and JSON report, apply the project's `security.minimum_severity`, and keep the normalized scan with the evidence.
+
+#### Scenario: SEC-003-01 Apply the minimum severity
+
+- **GIVEN** a coherent OSV-Scanner JSON report for the lockfile named by the selector
+- **WHEN** VeriTrellis evaluates it with a minimum severity
+- **THEN** it records `FAILED` if a finding's GitHub severity is at or above the minimum and `PASSED` otherwise, and keeps package, installed version, advisory and severity of every finding
+
+#### Scenario: SEC-003-02 Reject an incoherent report
+
+- **GIVEN** an exit code other than 0 or 1, output that is not a JSON report or is too large, a report for another or more than one lockfile, no listed packages, a package without name or version, a finding without advisory or GitHub severity, or an exit code that disagrees with the findings
+- **WHEN** VeriTrellis evaluates the run
+- **THEN** it records `ERROR` with the reason, including the scanner's last diagnostic line for an error exit, and no findings
+
+#### Scenario: SEC-003-03 Configure the threshold
+
+- **GIVEN** a project with or without `security.minimum_severity` and an `osv-scanner` profile
+- **WHEN** VeriTrellis prepares the plan
+- **THEN** the threshold defaults to `low`, an unknown value is rejected, the selector must be a relative lockfile path, and the threshold is part of the approval and execution context while plans of other formats keep their digests
+
+#### Scenario: SEC-003-04 Show and carry the scan
+
+- **GIVEN** `osv-scanner` evidence that passed, failed and errored
+- **WHEN** the operator verifies, reads JSON, Markdown and HTML reports, and exports and imports the revision's evidence
+- **THEN** each output shows the findings or the reason, the evidence is classified as `analysis`, imported evidence keeps the same scan, and import rejects a scan that contradicts its result

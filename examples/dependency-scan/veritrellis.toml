@@ -4,27 +4,34 @@ mappings = ["test-mappings.yaml"]
 [security]
 execution_mode = "local"
 allow_network = true
+# Advisories rated high or critical fail the check; low and moderate are kept as findings.
+minimum_severity = "high"
 
+# vt reads OSV-Scanner's JSON report itself. The selector is the scanned lockfile.
+# --all-packages lists every package, so vt can tell a parsed lockfile from an empty one.
+# pilot.py builds the offline database in osv-db/ from advisories/ before verifying.
 [profiles.compliant]
-selector = "policy.py::test_policy[compliant]"
-command = ["python"]
-result_format = "pytest"
+selector = "compliant/package-lock.json"
+command = ["osv-scanner", "scan", "source", "--offline", "--all-packages", "--format", "json", "--local-db-path=osv-db", "-L", "compliant/package-lock.json"]
+result_format = "osv-scanner"
 timeout_seconds = 30
 
 [profiles.violation]
-selector = "policy.py::test_policy[violation]"
-command = ["python"]
-result_format = "pytest"
+selector = "violation/package-lock.json"
+command = ["osv-scanner", "scan", "source", "--offline", "--all-packages", "--format", "json", "--local-db-path=osv-db", "-L", "violation/package-lock.json"]
+result_format = "osv-scanner"
 timeout_seconds = 30
 
+# No database in missing-db/: the scanner exits 127.
 [profiles.incomplete]
-selector = "policy.py::test_policy[incomplete]"
-command = ["python"]
-result_format = "pytest"
+selector = "incomplete/package-lock.json"
+command = ["osv-scanner", "scan", "source", "--offline", "--all-packages", "--format", "json", "--local-db-path=missing-db", "-L", "incomplete/package-lock.json"]
+result_format = "osv-scanner"
 timeout_seconds = 30
 
+# delay.py waits 60 seconds before starting the scanner, past the 3-second timeout.
 [profiles.timeout]
-selector = "policy.py::test_policy[timeout]"
-command = ["python"]
-result_format = "pytest"
+selector = "timeout/package-lock.json"
+command = ["python", "delay.py", "60", "osv-scanner", "scan", "source", "--offline", "--all-packages", "--format", "json", "--local-db-path=osv-db", "-L", "timeout/package-lock.json"]
+result_format = "osv-scanner"
 timeout_seconds = 3

@@ -1,8 +1,7 @@
 # Dependency policy pilot with OSV-Scanner
 
-Run from the repository root with Git, Go and Python with pytest on PATH.
-Install the pinned scanner, then use a disposable output directory outside the
-checkout.
+Run from the repository root with Git, Go and Python on PATH. Install the
+pinned scanner, then use a disposable output directory outside the checkout.
 
 ```sh
 go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
@@ -10,52 +9,56 @@ go build -o /tmp/vt ./cmd/vt
 python examples/dependency-scan/pilot.py /tmp/vt /tmp/dependency-scan
 ```
 
-The harness commits a temporary copy with the SEC-001 specification, previews
-and approves its four test profiles, and checks the evidence in vt.json.
-CI retains that report and the four decision files in vt-self-verification.
+The harness commits a temporary copy with the SEC-001 and SEC-003
+specification, builds the offline advisory database, previews and approves the
+four profiles, and checks the evidence in vt.json. CI retains that report in
+vt-self-verification.
 
-| Scenario | Input | Evidence |
+| Scenario | Profile and lockfile | Evidence |
 | --- | --- | --- |
-| SEC-001-01 | `lodash 4.17.21`, the fixed release | PASSED |
-| SEC-001-02 | `lodash 4.17.20`, affected by GHSA-35jh-r3h4-6jhm (high) | FAILED |
-| SEC-001-03 | Scanner run without its advisory database | ERROR |
-| SEC-001-03 | Scan delayed past the 3-second profile timeout | TIMEOUT |
+| SEC-001-01 | `compliant`: `lodash 4.17.21`, the fixed release | PASSED |
+| SEC-001-02 | `violation`: `lodash 4.17.20`, affected by GHSA-35jh-r3h4-6jhm (high) | FAILED, with the finding |
+| SEC-001-03 | `incomplete`: the scanner points at an empty database directory | ERROR, with the scanner's diagnostic |
+| SEC-001-03 | `timeout`: the scan starts after the 3-second profile timeout | TIMEOUT |
 
 ## How it works
 
-scan.py runs [OSV-Scanner](https://github.com/google/osv-scanner) 2.8.0 with
-`scan source --offline --all-packages --format json` on one committed npm
-lockfile. It refuses any other scanner version. The offline database is built
-for each run from the OSV records in `advisories/<ecosystem>/`. The fixture is
-the published [GHSA-35jh-r3h4-6jhm](https://osv.dev/vulnerability/GHSA-35jh-r3h4-6jhm)
+Each profile runs [OSV-Scanner](https://github.com/google/osv-scanner) 2.8.0
+directly with `scan source --offline --all-packages --format json` on one
+committed lockfile, and declares `result_format = "osv-scanner"`. vt reads the
+exit code and the JSON report itself. There is no policy script: see
+[OSV-Scanner reports](../../docs/configuration.md#osv-scanner-reports) for the
+checks vt applies before the threshold.
+
+`minimum_severity = "high"` under `[security]` fails high and critical
+findings. The selector of each profile is the lockfile it scans, so each case
+has its own copy of the lockfile.
+
+The offline database is built for each run from the OSV records in
+`advisories/<ecosystem>/` into the ignored `osv-db/` directory, and the
+profiles pass it with `--local-db-path`, the command-line form of
+`OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY`. vt does not pass other environment
+variables to profiles. The fixture is the published
+[GHSA-35jh-r3h4-6jhm](https://osv.dev/vulnerability/GHSA-35jh-r3h4-6jhm)
 record, unchanged, so results do not drift when the public database changes.
 
-Before policy is applied, scan.py checks that:
+The timeout case only delays the scan with `delay.py`; it is the one
+simulated part of the pilot.
 
-- the scanner exited 0 (no findings) or 1 (findings), and anything else is an error;
-- the JSON lists exactly the requested lockfile and at least one package;
-- each finding has an advisory identifier and a GHSA severity label
-  (`LOW`, `MODERATE`, `HIGH` or `CRITICAL`); severity is not derived from CVSS;
-- the exit code agrees with the findings.
-
-policy.py fails the test for high and critical findings. Any validation or
-launch error fails pytest setup, which vt records as ERROR. Each case writes its
-decision file before scanning, so a timed-out attempt still leaves a diagnostic.
-The timeout case only delays the scan; it is the one simulated part of the pilot.
-
-check_policy.py tests normalization and the threshold on recorded scanner
-output in `fixtures/`, so project self-verification does not need the scanner.
+`fixtures/` holds the scanner's recorded output for both lockfiles. The Go
+tests of the `osv-scanner` format read it, so project self-verification does
+not need the scanner.
 
 ## Updating the scanner or advisories
 
-1. Change `SCANNER_VERSION` in scan.py, the `go install` version in this
+1. Change `SCANNER_VERSION` in pilot.py, the `go install` version in this
    README, and `OSV_SCANNER_VERSION` with its `OSV_SCANNER_SHA256` (from the
    release's `osv-scanner_SHA256SUMS`) in `.github/workflows/ci.yml` together.
-2. Check where the new version reads its offline database and adjust
-   `build_database` if the layout changed.
-3. Rerun the scanner on both lockfiles, replace the recorded output in
-   `fixtures/` (with paths under `/project`), and run check_policy.py and
-   pilot.py.
+2. Check where the new version reads its offline database, that it still
+   accepts `--local-db-path`, and adjust `build_database` if the layout changed.
+3. Rerun the scanner on the compliant and violation lockfiles, replace the
+   recorded output in `fixtures/` (with paths under `/project`), and run
+   `go test ./internal/project ./cmd/vt` and pilot.py.
 
 To add an advisory, copy the published OSV record unchanged into
 `advisories/<ecosystem>/<id>.json`; the record's `modified` field versions it.

@@ -52,6 +52,14 @@ A batch (`--all` or `--changed`) runs each distinct check command once. Criteria
 Ran 61 distinct check commands for 157 checks.
 ```
 
+An [`osv-scanner`](../configuration.md#osv-scanner-reports) check prints its scan under the result, highest severity first, or the reason it could not be judged:
+
+```text
+Result: FAILED SEC-001 / SEC-001-02 [violation], evidence 2
+  Scan: 1 package, 1 finding, 1 at or above high
+    lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)
+```
+
 A changed preview with a dependency graph marks inferred checks and compares the subset with all runnable checks:
 
 ```text
