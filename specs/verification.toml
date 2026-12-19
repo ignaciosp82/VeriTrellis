@@ -44,6 +44,18 @@ command = ["python", "-B", "examples/dependency-scan/check_policy.py"]
 evidence_type = "analysis"
 timeout_seconds = 30
 
+[profiles.go-vulncheck]
+selector = "examples/go-vulncheck/policy.py::test_go_module"
+command = ["python"]
+result_format = "pytest"
+timeout_seconds = 300
+
+[profiles.go-vulncheck-fixtures]
+selector = "go-vulncheck-fixtures"
+command = ["python", "-B", "examples/go-vulncheck/check_vulncheck.py"]
+evidence_type = "analysis"
+timeout_seconds = 300
+
 [profiles.select-importer]
 selector = "veritrellis/cmd/vt::TestExplicitImporter"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestExplicitImporter$", "./cmd/vt"]

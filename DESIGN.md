@@ -774,15 +774,17 @@ Measure whether linked tests detect changes to behavior. The [HTTP pilot](exampl
 
 ### 13.2. Security Testing
 
-Check locked dependencies against project policy. The [dependency scan pilot](examples/dependency-scan/) runs a pinned [OSV-Scanner](https://github.com/google/osv-scanner) offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001](openspec/specs/dependency-security/).
+Check locked dependencies against project policy. The [dependency scan pilot](examples/dependency-scan/) runs a pinned [OSV-Scanner](https://github.com/google/osv-scanner) offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001](openspec/specs/dependency-security/). Self-verification also checks VeriTrellis's own Go module with a pinned [govulncheck](examples/go-vulncheck/) under SEC-002.
 
 **Implemented behavior.** Validate the scanner's exit code and JSON output before applying a severity threshold. Preserve package, installed version, advisory and severity. Reject incoherent results, such as findings without a failing exit code or an unscanned lockfile.
 
-**Example.** A finding of `high` or above for `lodash 4.17.20` (`GHSA-35jh-r3h4-6jhm`) fails the policy.
+For Go, govulncheck reports whether a vulnerable function is called. Validate its JSON stream, the pinned version and the database it actually read, since it scans an empty database as clean. A called vulnerability fails; a vulnerable module that is only required or imported is reported without failing.
+
+**Example.** A finding of `high` or above for `lodash 4.17.20` (`GHSA-35jh-r3h4-6jhm`) fails the policy. So does a call to `jws.Verify` from `golang.org/x/oauth2 v0.26.0` (`GO-2025-3488`).
 
 **Dependencies.** An approved execution profile, committed lockfile, pinned scanner version and deterministic advisory fixtures.
 
-**Acceptance and verification.** CI runs the fixtures through vt and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Diagnostics are retained in the CI artifact and the report.
+**Acceptance and verification.** CI runs the fixtures through vt and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Diagnostics are retained in the CI artifact and the report. Self-verification scans VeriTrellis's own module and fixture modules for a fixed, a called and an uncalled vulnerable dependency.
 
 **Outside this increment.** Secret scanning, static analysis and configuration checks need separate policies and pilots.
 

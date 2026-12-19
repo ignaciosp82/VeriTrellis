@@ -292,6 +292,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [downstream-js](examples/downstream-js/) | OpenSpec and Node tests verified in GitHub Actions with a pinned release |
 | [http-contract](examples/http-contract/) | An OpenAPI contract check and a mutation pilot that detects a missing field |
 | [dependency-scan](examples/dependency-scan/) | A pinned OSV-Scanner dependency policy check recorded as evidence |
+| [go-vulncheck](examples/go-vulncheck/) | A pinned govulncheck policy for VeriTrellis's own Go module |
 | [pytest](examples/pytest/) | Parametrized pytest node IDs as selectors |
 | [junit-xml](examples/junit-xml/) | Node tests verified case by case from JUnit XML, then a regression |
 | [badges](examples/badges/) | Publishing badges from GitLab CI |
