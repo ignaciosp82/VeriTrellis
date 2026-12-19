@@ -1,6 +1,7 @@
 package localmcp
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -65,11 +66,14 @@ func TestPageRequirementsReturnsEveryRequirementOnce(t *testing.T) {
 func TestPageRequirementsRejectsForeignCursors(t *testing.T) {
 	data := fixtureStatus("abc", 5)
 	first, err := pageRequirements(data, "", 2, "", false)
-	if err != nil || first.NextCursor == "" || len(first.Requirements[0].Criteria) != 1 || first.Total != 5 {
+	if err != nil || first.NextCursor == "" || len(*first.Requirements[0].Criteria) != 1 || first.Total != 5 {
 		t.Fatalf("unexpected first page: %+v, %v", first, err)
 	}
 	changed := fixtureStatus("abc", 5)
 	changed.Requirements = changed.Requirements[1:]
+	// Same length and same last ID before the cursor, but another requirement first.
+	swapped := fixtureStatus("abc", 5)
+	swapped.Requirements[0].ID = "REQ-999"
 	for name, call := range map[string]func() error{
 		"revision": func() error {
 			_, err := pageRequirements(fixtureStatus("def", 5), "", 2, first.NextCursor, false)
@@ -77,6 +81,7 @@ func TestPageRequirementsRejectsForeignCursors(t *testing.T) {
 		},
 		"filter":  func() error { _, err := pageRequirements(data, "FAILED", 2, first.NextCursor, false); return err },
 		"changed": func() error { _, err := pageRequirements(changed, "", 2, first.NextCursor, false); return err },
+		"swapped": func() error { _, err := pageRequirements(swapped, "", 2, first.NextCursor, false); return err },
 		"garbage": func() error { _, err := pageRequirements(data, "", 2, "not-a-cursor", false); return err },
 		"limit":   func() error { _, err := pageRequirements(data, "", 201, "", false); return err },
 	} {
@@ -94,6 +99,11 @@ func TestPageRequirementsRejectsForeignCursors(t *testing.T) {
 
 func TestStatusSummaryKeepsCounts(t *testing.T) {
 	data := fixtureStatus("abc", 4)
+	data.Requirements[1].Criteria = nil
+	full, err := json.Marshal(statusView(data, false))
+	if err != nil || strings.Count(string(full), `"criteria":`) != 4 {
+		t.Fatalf("full status must keep every criteria key: %v\n%s", err, full)
+	}
 	summary := statusView(data, true)
 	if !summary.Summary || len(summary.Requirements) != 4 || summary.RequirementCounts["FAILED"] != 2 || summary.CriterionCounts["VERIFIED"] != 2 {
 		t.Fatalf("unexpected summary: %+v", summary)

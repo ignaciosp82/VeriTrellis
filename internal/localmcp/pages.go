@@ -1,6 +1,7 @@
 package localmcp
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,12 +19,12 @@ const (
 // requirementView is a requirement as returned by MCP queries. Summary mode
 // leaves out criteria, files and tasks, which get_requirement_details returns.
 type requirementView struct {
-	ID       string                    `json:"id"`
-	Title    string                    `json:"title"`
-	State    string                    `json:"state"`
-	Criteria []project.CriterionStatus `json:"criteria,omitempty"`
-	Files    []string                  `json:"files,omitempty"`
-	Tasks    []project.TaskLink        `json:"tasks,omitempty"`
+	ID       string                     `json:"id"`
+	Title    string                     `json:"title"`
+	State    string                     `json:"state"`
+	Criteria *[]project.CriterionStatus `json:"criteria,omitempty"`
+	Files    []string                   `json:"files,omitempty"`
+	Tasks    []project.TaskLink         `json:"tasks,omitempty"`
 }
 
 type statusResult struct {
@@ -43,21 +44,23 @@ type requirementList struct {
 }
 
 // pageCursor is the decoded form of an opaque cursor. It binds a page to the
-// revision and filter that produced it and to the last requirement returned,
-// so a client cannot silently mix pages from different project states.
+// revision and filter that produced it and to the requirements already
+// returned, so a client cannot silently mix pages from different project states.
 type pageCursor struct {
 	Version  int    `json:"v"`
 	Revision string `json:"r"`
 	State    string `json:"s,omitempty"`
 	Offset   int    `json:"o"`
-	After    string `json:"a"`
+	Seen     string `json:"h"`
 }
 
 func view(item project.RequirementStatus, summary bool) requirementView {
 	if summary {
 		return requirementView{ID: item.ID, Title: item.Title, State: item.State}
 	}
-	return requirementView{item.ID, item.Title, item.State, item.Criteria, item.Files, item.Tasks}
+	// A pointer keeps the criteria key in full mode, as the CLI writes it,
+	// even for a requirement without criteria.
+	return requirementView{item.ID, item.Title, item.State, &item.Criteria, item.Files, item.Tasks}
 }
 
 func statusView(data project.Status, summary bool) statusResult {
@@ -79,7 +82,7 @@ func decodeCursor(text string) (pageCursor, error) {
 		return cursor, errors.New("invalid cursor")
 	}
 	data, err := base64.RawURLEncoding.DecodeString(text)
-	if err != nil || json.Unmarshal(data, &cursor) != nil || cursor.Version != 1 || cursor.Offset < 1 || cursor.After == "" {
+	if err != nil || json.Unmarshal(data, &cursor) != nil || cursor.Version != 1 || cursor.Offset < 1 || cursor.Seen == "" {
 		return cursor, errors.New("invalid cursor; request the first page without a cursor")
 	}
 	return cursor, nil
@@ -112,7 +115,7 @@ func pageRequirements(data project.Status, state string, limit int, cursorText s
 		if cursor.State != state {
 			return requirementList{}, fmt.Errorf("cursor was issued for state filter %q, not %q", cursor.State, state)
 		}
-		if cursor.Offset > len(matching) || matching[cursor.Offset-1].ID != cursor.After {
+		if cursor.Offset > len(matching) || seenHash(matching[:cursor.Offset]) != cursor.Seen {
 			return requirementList{}, errors.New("requirements changed since the cursor was issued; request the first page without a cursor")
 		}
 		start = cursor.Offset
@@ -123,7 +126,18 @@ func pageRequirements(data project.Status, state string, limit int, cursorText s
 		result.Requirements = append(result.Requirements, view(item, summary))
 	}
 	if end < len(matching) {
-		result.NextCursor = encodeCursor(pageCursor{1, data.Revision, state, end, matching[end-1].ID})
+		result.NextCursor = encodeCursor(pageCursor{1, data.Revision, state, end, seenHash(matching[:end])})
 	}
 	return result, nil
+}
+
+// seenHash fingerprints the IDs already returned, so a cursor is rejected when
+// any requirement before it joined, left or moved in the filtered list.
+func seenHash(items []project.RequirementStatus) string {
+	hash := sha256.New()
+	for _, item := range items {
+		hash.Write([]byte(item.ID))
+		hash.Write([]byte{0})
+	}
+	return base64.RawURLEncoding.EncodeToString(hash.Sum(nil)[:16])
 }

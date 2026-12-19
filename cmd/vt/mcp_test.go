@@ -149,7 +149,7 @@ func checkMCP(t *testing.T, root, executable, statusJSON string, evidenceID int6
 		{Name: "get_requirement_details", Arguments: map[string]any{"id": 42}},
 		{Name: "get_affected_requirements", Arguments: map[string]any{"paths": []string{"../outside.txt"}}},
 		{Name: "list_requirements", Arguments: map[string]any{"limit": 500}},
-		{Name: "list_requirements", Arguments: map[string]any{"cursor": "eyJ2IjoxLCJyIjoib3RoZXIiLCJvIjoxLCJhIjoiUkVRLTAwMSJ9"}},
+		{Name: "list_requirements", Arguments: map[string]any{"cursor": "eyJ2IjoxLCJyIjoib3RoZXIiLCJvIjoxLCJoIjoieCJ9"}},
 	} {
 		result, err := session.CallTool(ctx, &invalid)
 		if err == nil && !result.IsError {
