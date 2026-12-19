@@ -249,6 +249,15 @@ requirements:
     criteria:
       - id: MCP-003-01
         tests: ["veritrellis/cmd/vt::TestVerificationTrend"]
+  - id: MCP-004
+    criteria:
+      - id: MCP-004-01
+        tests:
+          - "veritrellis/internal/localmcp::TestPageRequirementsReturnsEveryRequirementOnce"
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: MCP-004-02
+        tests:
+          - "veritrellis/internal/localmcp::TestPageRequirementsRejectsForeignCursors"
   - id: AGT-001
     criteria:
       - id: AGT-001-01

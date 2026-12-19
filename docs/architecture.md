@@ -316,8 +316,8 @@ For OpenCode v2, add the following entry to the project's `opencode.json`.
 
 | Tool | Inputs |
 |---|---|
-| `get_project_status` | None |
-| `list_requirements` | Optional `state` filter |
+| `get_project_status` | Optional `summary` |
+| `list_requirements` | Optional `state` filter, `limit`, `cursor` and `summary` |
 | `get_requirement_details` | Imported requirement `id` |
 | `list_failed_verifications` | None |
 | `get_requirement_coverage` | Imported requirement `id` |
@@ -328,6 +328,14 @@ For OpenCode v2, add the following entry to the project's `opencode.json`.
 Every tool declares `readOnlyHint`, `idempotentHint`, `destructiveHint: false`
 and `openWorldHint: false`, and has a display title. The server reports the
 `vt` release version.
+
+`summary` returns requirement states and counts without criteria, files or
+tasks; `get_requirement_details` keeps the full data. `list_requirements`
+returns pages of 50 requirements by default (`limit` from 1 to 200) in a
+stable order, with `total` and an opaque `next_cursor`. A cursor is bound to
+the revision, the state filter and the requirements it was issued for, and is
+rejected after any of them changes. Without `summary`, `get_project_status`
+still returns the full status in one response.
 
 Queries use existing mappings and evidence. Impact uses explicit links and
 returns unmatched paths separately. Current status depends on the revision

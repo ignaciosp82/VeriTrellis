@@ -642,11 +642,11 @@ The initial MCP release exposes the read-only queries in Sections 10.1 through 1
 
 ### 10.1. get_project_status
 
-Returns the project's overall verification status.
+Returns the project's overall verification status. With `summary`, it returns counts and requirement states without criteria.
 
 ### 10.2. list_requirements
 
-Lists requirements with an optional status filter.
+Lists requirements with an optional status filter, in pages with an opaque cursor bound to the revision.
 
 ### 10.3. get_requirement_details
 
@@ -980,9 +980,9 @@ Give maintainers a consolidated assessment for a release candidate. Current repo
 
 ### 13.15. Bounded MCP Responses
 
-Keep MCP results small enough for agent context windows. On this repository, `get_project_status` returns about 43 KB for 66 requirements, and `list_requirements` without a filter repeats the same data.
+Keep MCP results small enough for agent context windows. On this repository, `get_project_status` returned about 43 KB for 66 requirements, and `list_requirements` without a filter repeated the same data.
 
-**Proposed approach.** Add a summary mode that returns counts and requirement states without criteria. Paginate requirement lists with a stable order, an optional page size and an opaque cursor bound to the revision. Keep structured content as the primary result and avoid repeating large payloads in text content.
+**Implemented behavior.** `get_project_status` and `list_requirements` accept `summary`, which returns counts and requirement states without criteria, files or tasks. `list_requirements` returns pages in the status order (source, line, ID): `limit` from 1 to 200, 50 by default, with `total` and an opaque `next_cursor`. The cursor is bound to the revision, the state filter and a fingerprint of the requirements already returned, so a cursor from another revision, another filter or a changed requirement list is rejected. Without `summary`, `get_project_status` keeps its full result. The text content stays the compact JSON fallback the MCP specification recommends, now bounded by the page size.
 
 **Example.** `list_requirements` with `{"state": "FAILED", "limit": 20, "cursor": "<from previous page>"}`
 

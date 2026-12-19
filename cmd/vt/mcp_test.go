@@ -90,6 +90,23 @@ func checkMCP(t *testing.T, root, executable, statusJSON string, evidenceID int6
 	if len(filtered.Requirements) != 1 || filtered.Requirements[0].ID != "REQ-001" {
 		t.Fatalf("unexpected filtered requirements: %+v", filtered)
 	}
+	var summary project.Status
+	call("get_project_status", map[string]any{"summary": true}, &summary)
+	if !reflect.DeepEqual(summary.RequirementCounts, expected.RequirementCounts) || !reflect.DeepEqual(summary.CriterionCounts, expected.CriterionCounts) ||
+		len(summary.Requirements) != len(expected.Requirements) || summary.Requirements[0].Criteria != nil || summary.Requirements[0].State != expected.Requirements[0].State {
+		t.Fatalf("summary differs from CLI status: %+v", summary)
+	}
+	var page struct {
+		Revision     string                      `json:"revision"`
+		Total        int                         `json:"total"`
+		Requirements []project.RequirementStatus `json:"requirements"`
+		NextCursor   string                      `json:"next_cursor"`
+	}
+	call("list_requirements", map[string]any{"limit": 1, "summary": true}, &page)
+	if page.Total != len(expected.Requirements) || len(page.Requirements) != 1 || page.Requirements[0].Criteria != nil || page.Revision != expected.Revision ||
+		(page.Total > 1) != (page.NextCursor != "") {
+		t.Fatalf("unexpected requirement page: %+v", page)
+	}
 	var details project.RequirementDetails
 	call("get_requirement_details", map[string]any{"id": "REQ-001"}, &details)
 	if len(details.Criteria) != 3 || len(details.Criteria[0].Tests) != 1 || details.Criteria[0].Tests[0].Selector != "changed" {
@@ -131,6 +148,8 @@ func checkMCP(t *testing.T, root, executable, statusJSON string, evidenceID int6
 		{Name: "get_project_status", Arguments: map[string]any{"project": filepath.Dir(root)}},
 		{Name: "get_requirement_details", Arguments: map[string]any{"id": 42}},
 		{Name: "get_affected_requirements", Arguments: map[string]any{"paths": []string{"../outside.txt"}}},
+		{Name: "list_requirements", Arguments: map[string]any{"limit": 500}},
+		{Name: "list_requirements", Arguments: map[string]any{"cursor": "eyJ2IjoxLCJyIjoib3RoZXIiLCJvIjoxLCJoIjoieCJ9"}},
 	} {
 		result, err := session.CallTool(ctx, &invalid)
 		if err == nil && !result.IsError {

@@ -27,6 +27,11 @@ vt mcp serve --project /absolute/path/to/project
 ## Example output
 
 The server waits for a client handshake. A tools/list response includes get_project_status.
+`get_project_status` with `summary: true` returns counts and requirement states
+without criteria. `list_requirements` is paginated: it returns up to `limit`
+requirements (50 by default, at most 200), the `total` that match, and a
+`next_cursor` to pass back for the next page. A cursor from another revision or
+filter is rejected.
 With a [dependency graph](../configuration.md#dependency-graph), `get_affected_requirements`
 also returns `inferred` criteria with their dependency path and `unknown_reasons`, read from the graph at HEAD.
 `get_verification_trend` returns the same data as `vt history --trend --format json`
