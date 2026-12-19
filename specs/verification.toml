@@ -272,6 +272,18 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestMCPServerWithoutProj
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.mcp-pagination]
+selector = "veritrellis/internal/localmcp::TestPageRequirementsReturnsEveryRequirementOnce"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestPageRequirementsReturnsEveryRequirementOnce$", "./internal/localmcp"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-cursor-rejection]
+selector = "veritrellis/internal/localmcp::TestPageRequirementsRejectsForeignCursors"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestPageRequirementsRejectsForeignCursors$", "./internal/localmcp"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.verification-history]
 selector = "veritrellis/cmd/vt::TestVerificationHistory"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationHistory$", "./cmd/vt"]

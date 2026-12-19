@@ -4,15 +4,15 @@ When the `veritrellis` MCP server is connected, use its tools for reads instead 
 
 | Tool | Inputs | CLI equivalent |
 | --- | --- | --- |
-| `get_project_status` | None | `vt status --format json` |
-| `list_requirements` | Optional `state` filter | `vt status --format json` |
+| `get_project_status` | Optional `summary` | `vt status --format json` |
+| `list_requirements` | Optional `state`, `limit`, `cursor`, `summary` | `vt status --format json` |
 | `get_requirement_details` | Requirement `id` | `vt requirement --format json <id>` |
 | `get_requirement_coverage` | Requirement `id` | `vt requirement --format json <id>` |
 | `list_failed_verifications` | None | `vt status --format json` |
 | `get_affected_requirements` | Project-relative `paths` | `vt verify --changed --dry-run --format json` |
 | `get_latest_evidence` | Requirement `id`, optional `limit` | `vt history --format json <id>` |
 
-`get_project_status` and `list_requirements` return large responses in big projects. Prefer the per-requirement tools when you know the ID.
+`get_project_status` returns the full status, which is large in big projects. Pass `summary: true` for counts and requirement states only. `list_requirements` returns pages of 50 by default; pass its `next_cursor` back, with the same `state`, until it is absent. Prefer the per-requirement tools when you know the ID.
 
 To connect the server, the person registers `vt mcp serve --project /absolute/path/to/project` in the agent's MCP settings. For example, in Claude Code:
 

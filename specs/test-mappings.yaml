@@ -245,6 +245,15 @@ requirements:
       - id: MCP-002-01
         tests:
           - "veritrellis/cmd/vt::TestIndirectImpact"
+  - id: MCP-003
+    criteria:
+      - id: MCP-003-01
+        tests:
+          - "veritrellis/internal/localmcp::TestPageRequirementsReturnsEveryRequirementOnce"
+          - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: MCP-003-02
+        tests:
+          - "veritrellis/internal/localmcp::TestPageRequirementsRejectsForeignCursors"
   - id: AGT-001
     criteria:
       - id: AGT-001-01

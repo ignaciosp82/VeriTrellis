@@ -20,8 +20,15 @@ type requirementInput struct {
 	ID string `json:"id" jsonschema:"Imported requirement ID from list_requirements"`
 }
 
+type statusInput struct {
+	Summary bool `json:"summary,omitempty" jsonschema:"Return counts and requirement states without criteria, files or tasks"`
+}
+
 type listInput struct {
-	State string `json:"state,omitempty" jsonschema:"Filter by VERIFIED, FAILED, PARTIALLY_VERIFIED or NEEDS_REVIEW"`
+	State   string `json:"state,omitempty" jsonschema:"Filter by VERIFIED, FAILED, PARTIALLY_VERIFIED or NEEDS_REVIEW"`
+	Limit   int    `json:"limit,omitempty" jsonschema:"Requirements per page, from 1 to 200. Defaults to 50"`
+	Cursor  string `json:"cursor,omitempty" jsonschema:"next_cursor from the previous page, with the same state filter"`
+	Summary bool   `json:"summary,omitempty" jsonschema:"Return requirement states without criteria, files or tasks"`
 }
 
 type impactInput struct {
@@ -37,11 +44,6 @@ type queryContext struct {
 	Revision      string `json:"revision,omitempty"`
 	ContextIssue  string `json:"context_issue,omitempty"`
 	EvidenceIssue string `json:"evidence_issue,omitempty"`
-}
-
-type requirementList struct {
-	queryContext
-	Requirements []project.RequirementStatus `json:"requirements"`
 }
 
 type failedCheck struct {
@@ -125,23 +127,21 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		}
 		return project.InspectRequirement(ctx, root, id)
 	}
-	addQuery(server, unavailable, "get_project_status", "Project verification status", "Read the current verification state of the configured project.", func(ctx context.Context, _ emptyInput) (project.Status, error) {
-		return status(ctx)
+	addQuery(server, unavailable, "get_project_status", "Project verification status", "Read the current verification state of the configured project. Use summary for counts and requirement states without criteria; large projects return large full results.", func(ctx context.Context, in statusInput) (statusResult, error) {
+		data, err := status(ctx)
+		return statusView(data, in.Summary), err
 	})
-	addQuery(server, unavailable, "list_requirements", "List requirements", "List requirements and criteria, optionally filtered by requirement state.", func(ctx context.Context, in listInput) (requirementList, error) {
+	addQuery(server, unavailable, "list_requirements", "List requirements", "List requirements and criteria in pages of up to 200, optionally filtered by requirement state. Pass next_cursor to read the next page; summary leaves out criteria.", func(ctx context.Context, in listInput) (requirementList, error) {
 		switch in.State {
 		case "", "VERIFIED", "FAILED", "PARTIALLY_VERIFIED", "NEEDS_REVIEW":
 		default:
 			return requirementList{}, fmt.Errorf("unknown requirement state %q", in.State)
 		}
 		data, err := status(ctx)
-		result := requirementList{queryInfo(data), []project.RequirementStatus{}}
-		for _, item := range data.Requirements {
-			if in.State == "" || item.State == in.State {
-				result.Requirements = append(result.Requirements, item)
-			}
+		if err != nil {
+			return requirementList{}, err
 		}
-		return result, err
+		return pageRequirements(data, in.State, in.Limit, in.Cursor, in.Summary)
 	})
 	addQuery(server, unavailable, "get_requirement_details", "Requirement details", "Read an imported requirement, its criteria, links and historical evidence.", func(ctx context.Context, in requirementInput) (project.RequirementDetails, error) {
 		return inspect(ctx, in.ID)
