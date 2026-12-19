@@ -35,7 +35,9 @@ filter is rejected.
 With a [dependency graph](../configuration.md#dependency-graph), `get_affected_requirements`
 also returns `inferred` criteria with their dependency path and `unknown_reasons`, read from the graph at HEAD.
 `get_verification_trend` returns the same data as `vt history --trend --format json`
-for an optional `limit` of 1 to 100 revisions (default 10).
+for an optional `limit` of 1 to 100 revisions (default 10). Each revision lists
+every requirement in scope; `summary: true` leaves those lists out and keeps the
+counts, gaps, scope changes, regressions and recoveries.
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 

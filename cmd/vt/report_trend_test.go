@@ -48,8 +48,10 @@ func TestTrendChart(t *testing.T) {
 	if buildTrendChart(nil) != nil || buildTrendChart(&project.VerificationTrend{}) != nil {
 		t.Fatal("an empty trend has no chart")
 	}
-	if ticks := trendTicks(9); !reflect.DeepEqual(ticks, []int{0, 3, 6, 9}) {
-		t.Fatalf("unexpected ticks %v", ticks)
+	for top, want := range map[int][]int{1: {0, 1}, 9: {0, 3, 6, 9}, 121: {0, 31, 62, 93, 124}} {
+		if ticks := trendTicks(top); !reflect.DeepEqual(ticks, want) {
+			t.Fatalf("ticks for %d: got %v, want %v", top, ticks, want)
+		}
 	}
 
 	var out strings.Builder

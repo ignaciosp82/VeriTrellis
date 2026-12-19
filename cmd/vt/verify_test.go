@@ -310,6 +310,9 @@ timeout_seconds = 10
 	if smoke, broken := runs("smoke"), runs("broken"); smoke != 1 || broken != 1 {
 		t.Fatalf("each distinct command should run once, got smoke=%d broken=%d\n%s", smoke, broken, output)
 	}
+	if plural(1, "check") != "1 check" || plural(0, "check") != "0 checks" {
+		t.Fatal("counts must agree with their nouns")
+	}
 	if !strings.Contains(output, "Ran 2 distinct check commands for 4 checks.") {
 		t.Fatalf("missing shared-run summary:\n%s", output)
 	}
