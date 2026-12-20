@@ -281,6 +281,6 @@ func TestOSVScannerSubprocess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.Stdout.Write(data)
+	fmt.Print(strings.ReplaceAll(string(data), "/project/", ""))
 	os.Exit(code)
 }

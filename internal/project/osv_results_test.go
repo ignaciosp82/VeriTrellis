@@ -59,7 +59,7 @@ func TestOSVOutcomes(t *testing.T) {
 		{"osv-violation.json", "violation/package-lock.json", "critical", 1, "PASSED",
 			ScanSummary{Scanner: "osv-scanner", MinimumSeverity: "critical", Packages: 1, Findings: lodash}},
 	} {
-		got, scan := osvOutcome(readOSVFixture(t, tt.fixture), false, tt.selector, tt.exit, tt.minimum, "")
+		got, scan := osvOutcome(readOSVFixture(t, tt.fixture), false, "/project", tt.selector, tt.exit, tt.minimum, "")
 		if got != tt.want || !reflect.DeepEqual(*scan, tt.scan) {
 			t.Errorf("%s at %s: got %s %+v, want %s %+v", tt.fixture, tt.minimum, got, *scan, tt.want, tt.scan)
 		}
@@ -122,15 +122,15 @@ func TestOSVRejectsIncoherentReports(t *testing.T) {
 		{"no version", "compliant/package-lock.json", noVersion, false, 0, "no name or version"},
 		{"without --all-packages", "compliant/package-lock.json", noPackages, false, 0, "--all-packages"},
 	} {
-		got, scan := osvOutcome(tt.output, tt.truncated, tt.selector, tt.exit, "high", "")
+		got, scan := osvOutcome(tt.output, tt.truncated, "/project", tt.selector, tt.exit, "high", "")
 		if got != "ERROR" || !strings.Contains(scan.Error, tt.reason) || len(scan.Findings) != 0 || !validScan(scan, got) {
 			t.Errorf("%s: got %s %+v, want ERROR mentioning %q", tt.name, got, *scan, tt.reason)
 		}
 	}
-	if _, scan := osvOutcome(nil, false, "a/package-lock.json", 127, "high", "no offline database"); scan.Error != "osv-scanner exited 127: no offline database" {
+	if _, scan := osvOutcome(nil, false, "/project", "a/package-lock.json", 127, "high", "no offline database"); scan.Error != "osv-scanner exited 127: no offline database" {
 		t.Errorf("diagnostic: %q", scan.Error)
 	}
-	if _, scan := osvOutcome([]byte("{}"), false, "a/package-lock.json", 0, "high", "warning"); scan.Error != "the scanner report has no results" {
+	if _, scan := osvOutcome([]byte("{}"), false, "/project", "a/package-lock.json", 0, "high", "warning"); scan.Error != "the scanner report has no results" {
 		t.Errorf("a clean exit keeps its own reason: %q", scan.Error)
 	}
 	tail := stderrTail{}
@@ -140,8 +140,8 @@ func TestOSVRejectsIncoherentReports(t *testing.T) {
 	}
 	windows := strings.ReplaceAll(string(compliant), `"/project/compliant/package-lock.json"`, `"C:\\project\\compliant\\package-lock.json"`)
 	docker := strings.ReplaceAll(string(compliant), "/project/", "/work/")
-	for _, output := range []string{windows, docker} {
-		if got, scan := osvOutcome([]byte(output), false, "compliant/package-lock.json", 0, "high", ""); got != "PASSED" {
+	for root, output := range map[string]string{"C:/project": windows, "/work": docker} {
+		if got, scan := osvOutcome([]byte(output), false, root, "compliant/package-lock.json", 0, "high", ""); got != "PASSED" {
 			t.Errorf("path forms: got %s %+v", got, *scan)
 		}
 	}

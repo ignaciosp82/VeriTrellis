@@ -121,6 +121,14 @@ func verificationConfiguration(root string) (string, configuration, error) {
 	return root, cfg, nil
 }
 
+func baseProfile(cfg configuration, profile verificationProfile) resolvedProfile {
+	resolved := resolvedProfile{verificationProfile: profile, command: slices.Clone(profile.Command)}
+	if profile.ResultFormat == "osv-scanner" {
+		resolved.minimumSeverity = cmp.Or(cfg.Security.MinimumSeverity, defaultMinimumSeverity)
+	}
+	return resolved
+}
+
 func resolveProfile(ctx context.Context, cfg configuration, name string) (resolvedProfile, error) {
 	mode := cfg.Security.ExecutionMode
 	if mode == "docker" && cfg.Security.AllowNetwork {
@@ -162,10 +170,7 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 	if err := profile.validateEvidence(); err != nil {
 		return resolvedProfile{}, err
 	}
-	resolved := resolvedProfile{verificationProfile: profile, command: slices.Clone(profile.Command)}
-	if profile.ResultFormat == "osv-scanner" {
-		resolved.minimumSeverity = cmp.Or(cfg.Security.MinimumSeverity, defaultMinimumSeverity)
-	}
+	resolved := baseProfile(cfg, profile)
 	if mode == "docker" {
 		docker, err := resolveDocker(ctx, profile.Image)
 		if err != nil {
@@ -512,7 +517,11 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 func scanOutcome(plan VerificationPlan, result VerificationResult, output goTestOutput, diagnostics stderrTail) (string, *ScanSummary) {
 	switch {
 	case result.ExitCode != nil:
-		return osvOutcome(output.data.Bytes(), output.truncated, plan.Selector, *result.ExitCode, plan.MinimumSeverity, diagnostics.lastLine())
+		root := plan.Root
+		if plan.Docker != nil {
+			root = "/work"
+		}
+		return osvOutcome(output.data.Bytes(), output.truncated, root, plan.Selector, *result.ExitCode, plan.MinimumSeverity, diagnostics.lastLine())
 	case result.Outcome == "TIMEOUT":
 		return result.Outcome, osvIncomplete(plan.MinimumSeverity, "the scan did not finish before the profile timeout")
 	default:
