@@ -161,6 +161,9 @@ Criteria that need human judgment are marked `manual: true` and recorded with
 - `vt history --trend --limit 10` shows verified requirements over the total
   for each of the last commits, with regressions, recoveries, gaps and scope
   changes.
+- `vt history --flaky` flags checks that both passed and failed on the same
+  commit and execution context, with the evidence behind each flag. Timeouts
+  are listed apart and never count as failures.
 - `vt badges` writes SVG, Shields JSON and Markdown from the results.
 
 The [JavaScript CI example](examples/downstream-js/) verifies another
@@ -223,7 +226,7 @@ copy, and use `vt integrate --check` in CI. See
 Its tools are read-only: `get_project_status`, `list_requirements`,
 `get_requirement_details`, `get_requirement_coverage`,
 `list_failed_verifications`, `get_affected_requirements`,
-`get_latest_evidence` and `get_verification_trend`. Running checks and recording evidence stay in the CLI.
+`get_latest_evidence`, `get_verification_trend` and `get_flaky_checks`. Running checks and recording evidence stay in the CLI.
 
 Most clients, including Claude Code and Claude Desktop, accept this entry.
 Keep `--project` with an absolute path, because clients often start servers
@@ -284,7 +287,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt evidence export`](docs/cli/evidence-export.md) | Write a signed bundle with the evidence of one commit. |
 | [`vt evidence import`](docs/cli/evidence-import.md) | Validate and record a trusted evidence bundle. |
 | [`vt evidence keygen`](docs/cli/evidence-keygen.md) | Create a key pair for signing evidence bundles. |
-| [`vt history`](docs/cli/history.md) | Read attempts per requirement or a verification trend across revisions. |
+| [`vt history`](docs/cli/history.md) | Read attempts per requirement, a verification trend across revisions or flaky checks. |
 | [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
 | [`vt badges`](docs/cli/badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |

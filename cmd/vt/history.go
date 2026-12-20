@@ -18,11 +18,22 @@ func showHistory(ctx context.Context, root string, args []string, out io.Writer)
 	format := flags.String("format", "text", "output format: text or json")
 	trend := flags.Bool("trend", false, "summarize verification across recent first-parent revisions")
 	limit := flags.Int("limit", project.DefaultTrendLimit, "number of revisions in the trend")
+	flaky := flags.Bool("flaky", false, "flag checks that both passed and failed on the same revision and execution context")
+	all := flags.Bool("all", false, "with --flaky, also list consistent checks")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	limitSet := false
 	flags.Visit(func(f *flag.Flag) { limitSet = limitSet || f.Name == "limit" })
+	if *all && !*flaky {
+		return errors.New("--all requires --flaky")
+	}
+	if *flaky {
+		if *trend || limitSet || flags.NArg() != 0 || (*format != "text" && *format != "json") {
+			return errors.New("use vt history --flaky [--all] [--format text|json]")
+		}
+		return showFlaky(ctx, root, *all, *format, out)
+	}
 	if *trend {
 		if flags.NArg() != 0 || (*format != "text" && *format != "json") {
 			return errors.New("use vt history --trend [--limit n] [--format text|json]")
@@ -33,7 +44,7 @@ func showHistory(ctx context.Context, root string, args []string, out io.Writer)
 		return errors.New("--limit requires --trend")
 	}
 	if flags.NArg() != 1 || strings.TrimSpace(flags.Arg(0)) == "" || (*format != "text" && *format != "json") {
-		return errors.New("use vt history [--format text|json] <requirement-id> or vt history --trend [--limit n]")
+		return errors.New("use vt history [--format text|json] <requirement-id>, vt history --trend [--limit n] or vt history --flaky [--all]")
 	}
 	history, err := project.ReadVerificationHistory(ctx, root, flags.Arg(0))
 	if err != nil {
@@ -110,6 +121,80 @@ func showTrend(ctx context.Context, root string, limit int, format string, out i
 	fmt.Fprintln(&text, "Inspect the attempts behind a requirement with vt history <id>.")
 	_, err = io.WriteString(out, text.String())
 	return err
+}
+
+func showFlaky(ctx context.Context, root string, all bool, format string, out io.Writer) error {
+	quality, err := project.ReadTestQuality(ctx, root, all)
+	if err != nil {
+		return err
+	}
+	if format == "json" {
+		encoder := json.NewEncoder(out)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(quality)
+	}
+	var text strings.Builder
+	total := 0
+	for _, count := range quality.Counts {
+		total += count
+	}
+	fmt.Fprintf(&text, "Test quality across %s by revision and execution context (mixed results are flaky from %d passing or failing attempts)\n",
+		plural(total, "check"), quality.MinimumAttempts)
+	var errored []project.QualityCheck
+	for _, check := range quality.Checks {
+		if check.Timeouts+check.Errors != 0 {
+			errored = append(errored, check)
+		}
+		// Checks without an outcome appear with the execution errors unless they were only skipped.
+		if check.Status == project.QualityNoOutcome && check.Timeouts+check.Errors != 0 || check.Status == project.QualityConsistent && !all {
+			continue
+		}
+		fmt.Fprintf(&text, "%-12s %s  %d passed, %d failed", check.Status, qualityCheckName(check), check.Passed, check.Failed)
+		if check.Skipped != 0 {
+			fmt.Fprintf(&text, ", %d skipped", check.Skipped)
+		}
+		if check.Status == project.QualityUnconfirmed {
+			fmt.Fprintf(&text, "; %d more to confirm", quality.MinimumAttempts-check.Decisive())
+		}
+		fmt.Fprintf(&text, "  evidence %s\n", qualityEvidence(check))
+	}
+	if len(errored) != 0 {
+		fmt.Fprintln(&text, "Execution errors, not counted as passes or failures:")
+		for _, check := range errored {
+			var counts []string
+			if check.Timeouts != 0 {
+				counts = append(counts, plural(check.Timeouts, "timeout"))
+			}
+			if check.Errors != 0 {
+				counts = append(counts, plural(check.Errors, "error"))
+			}
+			fmt.Fprintf(&text, "  %s  %s of %s  evidence %s\n", qualityCheckName(check), strings.Join(counts, " and "),
+				plural(check.Attempts, "attempt"), qualityEvidence(check))
+		}
+	}
+	fmt.Fprintf(&text, "Summary: %d flaky, %d unconfirmed, %d without outcome, %d consistent.\n",
+		quality.Counts[project.QualityFlaky], quality.Counts[project.QualityUnconfirmed], quality.Counts[project.QualityNoOutcome], quality.Counts[project.QualityConsistent])
+	if quality.Counts[project.QualityFlaky]+quality.Counts[project.QualityUnconfirmed] != 0 {
+		fmt.Fprintln(&text, "Inspect the attempts with vt history <id>.")
+	}
+	_, err = io.WriteString(out, text.String())
+	return err
+}
+
+func qualityCheckName(check project.QualityCheck) string {
+	name := fmt.Sprintf("%s / %s [%s] at %s", check.Requirement, check.Criterion, check.Profile, shortRevision(check.Revision))
+	if check.Contexts > 1 {
+		name += fmt.Sprintf(" in context %s (%d contexts)", check.Context[:7], check.Contexts)
+	}
+	return name
+}
+
+func qualityEvidence(check project.QualityCheck) string {
+	parts := make([]string, len(check.Evidence))
+	for i, attempt := range check.Evidence {
+		parts[i] = fmt.Sprintf("%d %s", attempt.ID, project.ResultLabel(attempt.Result, attempt.FailureKind))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func shortRevision(revision string) string {

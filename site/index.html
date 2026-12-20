@@ -139,7 +139,8 @@ Evidence: 1</code></pre>
             <h3>What did this change break?</h3>
             <p><code>vt diff</code> lists the requirements linked to the changed files. After the check runs again,
               the history and the report mark the criterion as a regression against the base revision.
-              <code>vt history --trend</code> follows the same requirements across the last commits.
+              <code>vt history --trend</code> follows the same requirements across the last commits,
+              and <code>vt history --flaky</code> flags checks that both passed and failed on the same commit.
               With a dependency graph, a change to shared code also reaches the requirements that depend on it, with the path that explains why.</p>
             <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/diff.md">Comparing revisions</a>
           </div>

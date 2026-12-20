@@ -46,6 +46,10 @@ type configuration struct {
 	Impact struct {
 		Graph string `toml:"graph,omitempty"`
 	} `toml:"impact,omitempty"`
+	Quality struct {
+		// MinimumAttempts is how many passing or failing attempts a mixed check needs to be flagged as flaky.
+		MinimumAttempts int `toml:"minimum_attempts,omitempty"`
+	} `toml:"quality,omitempty"`
 }
 
 type Initialization struct {
@@ -129,6 +133,9 @@ func loadConfiguration(path, defaultName string) (configuration, bool, error) {
 	}
 	if err == nil {
 		err = validateMinimumSeverity(cfg.Security.MinimumSeverity)
+	}
+	if err == nil {
+		err = validateMinimumAttempts(cfg.Quality.MinimumAttempts)
 	}
 	return cfg, true, err
 }

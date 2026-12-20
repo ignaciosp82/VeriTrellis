@@ -51,7 +51,7 @@ A minor release may give a new meaning to a new exit code only for a new command
 
 `--format json` output is stable. Field names use `snake_case`. A minor release may add fields and new values of an enumeration such as an evidence type. Ignore fields you do not know, and handle values you do not know as unknown rather than as success. Removing or renaming a field, changing its type or changing its meaning needs a major release.
 
-The evidence outcomes `PASSED`, `FAILED`, `ERROR`, `SKIPPED` and `TIMEOUT`, the states `VERIFIED`, `PARTIALLY_VERIFIED`, `FAILED`, `NEEDS_REVIEW` and `PENDING`, and the gate decisions `PASSED`, `FAILED` and `INDETERMINATE` are part of this contract. A new value only appears in a minor release for a new kind of result, and never turns an existing result into a pass.
+The evidence outcomes `PASSED`, `FAILED`, `ERROR`, `SKIPPED` and `TIMEOUT`, the states `VERIFIED`, `PARTIALLY_VERIFIED`, `FAILED`, `NEEDS_REVIEW` and `PENDING`, the gate decisions `PASSED`, `FAILED` and `INDETERMINATE`, and the flaky check statuses `FLAKY`, `UNCONFIRMED`, `NO_OUTCOME` and `CONSISTENT` of `vt history --flaky` are part of this contract. A new value only appears in a minor release for a new kind of result, and never turns an existing result into a pass.
 
 The badge files written by [vt badges](cli/badges.md) keep their names. The `.json` files follow the [Shields endpoint schema](https://shields.io/badges/endpoint-badge). The message text may change, so read the JSON report for numbers.
 
@@ -114,16 +114,14 @@ A surface is deprecated in a minor release before its removal. The release notes
 
 ## Coverage of new work
 
-Features still in progress join these rules when they ship in a release. Until then they are not covered:
-
-- Detection of unreliable (flaky) tests ([#55](https://github.com/ignaciosp82/VeriTrellis/issues/55)).
+Features still in progress join these rules when they ship in a release. Until then they are not covered. None is pending at the moment.
 
 ## Current inventory
 
 CI checks that this list matches the CLI, the MCP server, the database and the release script.
 
 - Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt mcp serve`.
-- MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`.
+- MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
 - Database schema version: 9.
 - Evidence bundle schema: `veritrellis.evidence/v1`.
 - Release targets: `windows/amd64`, `windows/arm64`, `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`.
