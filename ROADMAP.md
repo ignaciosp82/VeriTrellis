@@ -4,7 +4,9 @@ Planned work lives in [GitHub milestones](https://github.com/ignaciosp82/VeriTre
 
 ## Next releases
 
-No release is scheduled yet. The next milestone will be chosen from the unscheduled issues.
+| Release | Focus |
+| --- | --- |
+| [v0.8.0](https://github.com/ignaciosp82/VeriTrellis/milestone/4) | Release verification: a consolidated `vt release verify` assessment, detection of unreliable tests and documented v1.0 stability commitments. |
 
 Issues without a milestone are [unscheduled](https://github.com/ignaciosp82/VeriTrellis/issues?q=is%3Aissue%20is%3Aopen%20no%3Amilestone). Released versions are listed in [DESIGN.md, Section 16](DESIGN.md#16-delivery-history) and on the [releases page](https://github.com/ignaciosp82/VeriTrellis/releases).
 
