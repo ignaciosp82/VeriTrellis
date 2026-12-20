@@ -684,6 +684,10 @@ Planned tool for recording a manual verification with its description, author, d
 
 Returns the verification trend of Section 13.6 along recent first-parent revisions, the same JSON as `vt history --trend`, with an optional limit of 1 to 100 revisions. With `summary` it keeps each revision's counts, gaps, scope changes, regressions and recoveries and leaves out the per-requirement states and evidence IDs.
 
+### 10.12. get_flaky_checks
+
+Returns the test quality analysis of Section 13.13, the same JSON as `vt history --flaky`: counts per status for every group of comparable attempts and the flaky, unconfirmed and errored checks with their evidence IDs.
+
 Document MCP tools with strict schemas, input validation, and structured responses. Queries are read-only by default. Tools that execute code or modify information require explicit controls.
 
 ## 11. Security and Execution
@@ -954,15 +958,15 @@ Reuse evidence across CI jobs and developer machines. [`vt evidence export`](doc
 
 Identify unreliable checks. Existing history records individual attempts.
 
-**Proposed approach.** Group comparable attempts by selector, revision and execution context. Flag mixed pass and failure results after a configurable sample minimum. Link the observations behind each flag.
+**Implemented behavior.** [`vt history --flaky`](docs/cli/history.md#flaky-checks) groups recorded attempts of active criteria by check (criterion, profile and selector), revision and execution context: the approved plan hash for local runs, which covers the environment, and the strict context for imported evidence, whose bundles carry no environment. A group with passes and failures is `FLAKY` once it has `quality.minimum_attempts` passing or failing attempts (2 to 1000, default 5) and `UNCONFIRMED` below that. Timeouts and execution errors are counted apart and never count as failures, so a timeout-only group is `NO_OUTCOME`. Text and JSON list the evidence IDs behind each flag; consistent groups are only counted unless `--all` is given. The `get_flaky_checks` MCP tool (Section 10.12) returns the same JSON. Read-only, no schema change.
 
-**Example.** `quality.minimum_attempts = 5`
+**Example.** `quality.minimum_attempts = 5`, then `vt history --flaky`
 
 **Dependencies.** Comparable execution fingerprints and retained attempts from Section 13.6.
 
 **Acceptance and verification.** Replay a stable test, a mixed sequence and a timeout-only sequence. Flag only the mixed sequence with enough samples. Show execution errors separately and split observations after a context change.
 
-**Outside this increment.** Automatically disabling tests or inferring redundancy from identical outcomes.
+**Outside this increment.** Automatically disabling tests or inferring redundancy from identical outcomes. Also not done yet: a repeat option for `vt verify`, flaky flags in `vt status`, reports, badges or gate policies, and grouping attempts of one shared batch run across criteria.
 
 **Tracking.** [#55](https://github.com/ignaciosp82/VeriTrellis/issues/55)
 

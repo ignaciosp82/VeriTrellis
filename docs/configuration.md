@@ -46,6 +46,7 @@ result_format = "exit-code"
 | `git.base_revision` | Default comparison ancestor. The first parent is used when unset. Regression gates require an explicit base. |
 | `security.execution_mode`, `security.allow_network` | Explicitly choose trusted local execution with true or Docker with false. |
 | `security.minimum_severity` | Lowest advisory severity that fails an [`osv-scanner` profile](#osv-scanner-reports): `low` (default), `moderate`, `high` or `critical`. |
+| `quality.minimum_attempts` | Passing or failing attempts a check with mixed results needs before [`vt history --flaky`](cli/history.md#flaky-checks) flags it as `FLAKY`, from 2 to 1000. Default 5. |
 | `impact.graph` | Optional project-relative JSON [dependency graph](#dependency-graph), committed with the code. Changed selection also follows reverse dependencies. |
 | `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 

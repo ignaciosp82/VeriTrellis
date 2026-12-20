@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"veritrellis/internal/project"
 )
@@ -347,6 +348,24 @@ timeout_seconds = 10
 func TestVerificationSubprocess(t *testing.T) {
 	at := slices.Index(os.Args, "--")
 	if at == -1 || at+1 >= len(os.Args) {
+		return
+	}
+	if os.Args[at+1] == "sequence" && at+2 < len(os.Args) {
+		// Play the next outcome of a scripted sequence kept outside the worktree.
+		data, err := os.ReadFile(os.Args[at+2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, rest, _ := strings.Cut(string(data), "\n")
+		if err := os.WriteFile(os.Args[at+2], []byte(rest), 0600); err != nil {
+			t.Fatal(err)
+		}
+		switch next {
+		case "fail":
+			os.Exit(1)
+		case "hang":
+			time.Sleep(10 * time.Second)
+		}
 		return
 	}
 	if at+2 < len(os.Args) {
