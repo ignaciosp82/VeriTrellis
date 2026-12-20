@@ -21,6 +21,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
 const (
@@ -173,27 +175,44 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 	if err := upgradeDatabase(ctx, root, cfg); err != nil {
 		return ExportResult{}, err
 	}
-	items, err := readProjectRequirements(ctx, root, cfg.Storage.Database)
+	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, true, nil)
 	if err != nil {
 		return ExportResult{}, err
 	}
-	docs, err := loadMappings(root, cfg.Paths.Mappings)
-	if err != nil {
-		return ExportResult{}, err
+	current, _ := cleanRevision(ctx, root, cfg.Storage.Database)
+	mappings := cfg.Paths.Mappings
+	var docs mappingSet
+	if current == revision {
+		docs, err = loadMappings(root, mappings)
+		if err != nil {
+			return ExportResult{}, err
+		}
+	} else {
+		content, err := readGitBlob(ctx, root, revision+":"+ConfigFile, maxBundleFile)
+		if err != nil {
+			return ExportResult{}, err
+		}
+		var historical configuration
+		if err := toml.Unmarshal(content, &historical); err != nil {
+			return ExportResult{}, err
+		}
+		mappings = historical.Paths.Mappings
 	}
+
 	// Evidence recorded before context hashes existed can only be described when it is
 	// still current in this clean workspace.
-	current, _ := cleanRevision(ctx, root, cfg.Storage.Database)
 	env := verificationEnvironment()
 	profiles := make(map[string]resolvedProfile)
 
 	result := ExportResult{Revision: revision, Output: options.Output, Signer: formatPublicKey(key.Public().(ed25519.PublicKey))}
 	records := bundleRecords{Automated: []bundleAutomated{}, Manual: []bundleManual{}}
 	for _, item := range items {
-		item.Criteria = slices.Clone(item.Criteria)
-		if err := attachTestLinks(docs, &item); err != nil {
-			return ExportResult{}, err
+		if current == revision {
+			if err := attachTestLinks(docs, &item); err != nil {
+				return ExportResult{}, err
+			}
 		}
+
 		for _, criterion := range item.Criteria {
 			stable := !strings.HasPrefix(item.ID, "local:") && !strings.HasPrefix(criterion.ID, "local:")
 			for _, evidence := range criterion.Evidence {
@@ -272,7 +291,7 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 		Files:         []bundleFile{{Path: bundleRecordsName, SHA256: hex.EncodeToString(digest[:]), Size: int64(len(data))}},
 	}
 	// Fingerprint the configuration of the exported commit, not of the working tree.
-	for _, path := range append([]string{ConfigFile}, cfg.Paths.Mappings...) {
+	for _, path := range append([]string{ConfigFile}, mappings...) {
 		path = filepath.ToSlash(path)
 		content, err := readGitBlob(ctx, root, revision+":"+path, maxBundleFile)
 		if err != nil {
@@ -298,6 +317,9 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 		name string
 		data []byte
 	}{{bundleManifestName, manifestData}, {bundleSigName, signature}, {bundleRecordsName, data}} {
+		if err := checkBundleLimits(len(entry.data), 0); err != nil {
+			return ExportResult{}, err
+		}
 		header := &zip.FileHeader{Name: entry.name, Method: zip.Deflate}
 		header.SetMode(0o644)
 		file, err := writer.CreateHeader(header)
@@ -309,6 +331,9 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 		}
 	}
 	if err := writer.Close(); err != nil {
+		return ExportResult{}, err
+	}
+	if err := checkBundleLimits(0, archive.Len()); err != nil {
 		return ExportResult{}, err
 	}
 	output, err := filepath.Abs(options.Output)
@@ -501,6 +526,16 @@ func upgradeDatabase(ctx context.Context, root string, cfg configuration) error 
 		}
 		return migrate(ctx, conn, cfg.Project.Name)
 	})
+}
+
+func checkBundleLimits(entry, archive int) error {
+	if entry > maxBundleFile {
+		return errors.New("evidence bundle entry exceeds 32 MiB")
+	}
+	if archive > maxBundleSize {
+		return errors.New("evidence bundle exceeds 64 MiB")
+	}
+	return nil
 }
 
 func readBundle(path string) (map[string][]byte, error) {

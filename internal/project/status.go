@@ -222,11 +222,11 @@ func evaluateCriterion(criterion CriterionDetails, current func(CriterionDetails
 }
 
 func readProjectRequirements(ctx context.Context, root, database string) ([]RequirementDetails, error) {
-	return readCheckedRequirements(ctx, root, database, nil)
+	return readCheckedRequirements(ctx, root, database, false, nil)
 }
 
 // Run the optional scope check in the same read transaction as the evidence lookup.
-func readCheckedRequirements(ctx context.Context, root, database string, check func(*sql.Conn, int) error) ([]RequirementDetails, error) {
+func readCheckedRequirements(ctx context.Context, root, database string, includeRetired bool, check func(*sql.Conn, int) error) ([]RequirementDetails, error) {
 	db, err := openReadOnlyDatabase(root, database)
 	if err != nil {
 		return nil, err
@@ -246,8 +246,9 @@ func readCheckedRequirements(ctx context.Context, root, database string, check f
 		if version < 2 {
 			return nil
 		}
+		activeOnly := version >= 6 && !includeRetired
 		rows, err := conn.QueryContext(ctx, `
-			SELECT coalesce(external_id, 'local:' || id) FROM requirement WHERE 1=1`+activeFilter(version >= 6)+` ORDER BY source, line, id`)
+			SELECT coalesce(external_id, 'local:' || id) FROM requirement WHERE 1=1`+activeFilter(activeOnly)+` ORDER BY source, line, id`)
 		if err != nil {
 			return err
 		}
@@ -264,7 +265,7 @@ func readCheckedRequirements(ctx context.Context, root, database string, check f
 			return err
 		}
 		for _, id := range ids {
-			item, err := readRequirement(ctx, conn, id, version >= 6)
+			item, err := readRequirement(ctx, conn, id, activeOnly)
 			if err != nil {
 				return err
 			}
