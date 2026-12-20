@@ -82,6 +82,9 @@ or manual approval (`external_or_manual_criteria`). The counts may overlap.
 The HTML breakdown uses verified criteria as its denominator and counts the overlap
 (`mixed_support_criteria`) in a separate group. Each verified criterion appears once.
 The Evidence tab counts selected records by type.
+`dependency_scans` counts lockfiles checked by `osv-scanner` profiles once each:
+`compliant`, `violating` (with the sum of their `violations`) and `incomplete`
+(no current scan, or only an `ERROR` or `TIMEOUT`). The security badge reads it.
 Historical records and superseded results on the same revision (stale) contribute
 to neither metric. Older databases retain unknown provenance after migration.
 

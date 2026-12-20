@@ -774,17 +774,19 @@ Measure whether linked tests detect changes to behavior. The [HTTP pilot](exampl
 
 ### 13.2. Security Testing
 
-Check locked dependencies against project policy. The [dependency scan pilot](examples/dependency-scan/) runs a pinned [OSV-Scanner](https://github.com/google/osv-scanner) offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001](openspec/specs/dependency-security/).
+Check locked dependencies against project policy. The `osv-scanner` result format reads [OSV-Scanner](https://github.com/google/osv-scanner) output natively, and the [dependency scan pilot](examples/dependency-scan/) runs a pinned scanner offline against committed npm lockfiles and a versioned OSV advisory fixture under [SEC-001 and SEC-003](openspec/specs/dependency-security/). Self-verification also checks VeriTrellis's own Go module with a pinned [govulncheck](examples/go-vulncheck/) under SEC-002.
 
-**Implemented behavior.** Validate the scanner's exit code and JSON output before applying a severity threshold. Preserve package, installed version, advisory and severity. Reject incoherent results, such as findings without a failing exit code or an unscanned lockfile.
+**Implemented behavior.** vt validates the scanner's exit code and JSON report before applying `security.minimum_severity` (default `low`). It rejects incoherent results as `ERROR`, such as findings without a failing exit code, an unscanned lockfile or a finding without a GitHub severity. The evidence keeps package, installed version, advisory and severity of every finding, or the reason the scan could not be judged (schema version 9), and reports and evidence bundles carry it. See [OSV-Scanner reports](docs/configuration.md#osv-scanner-reports).
 
-**Example.** A finding of `high` or above for `lodash 4.17.20` (`GHSA-35jh-r3h4-6jhm`) fails the policy.
+For Go, govulncheck reports whether a vulnerable function is called. Validate its JSON stream, the pinned version and the database it actually read, since it scans an empty database as clean. A called vulnerability fails; a vulnerable module that is only required or imported is reported without failing.
+
+**Example.** With `minimum_severity = "high"`, a `high` finding for `lodash 4.17.20` (`GHSA-35jh-r3h4-6jhm`) fails the policy. So does a call to `jws.Verify` from `golang.org/x/oauth2 v0.26.0` (`GO-2025-3488`).
 
 **Dependencies.** An approved execution profile, committed lockfile, pinned scanner version and deterministic advisory fixtures.
 
-**Acceptance and verification.** CI runs the fixtures through vt and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Diagnostics are retained in the CI artifact and the report.
+**Acceptance and verification.** CI runs the pilot through vt without policy scripts and expects PASSED for compliance, FAILED for a policy violation, ERROR for a scanner without its advisory database and TIMEOUT for an expired attempt. Recorded scanner output covers thresholds and incoherent reports in self-verification. Self-verification also scans VeriTrellis's own module and fixture modules for a fixed, a called and an uncalled vulnerable dependency.
 
-**Outside this increment.** Secret scanning, static analysis and configuration checks need separate policies and pilots.
+**Outside this increment.** A native govulncheck result format, other scanners and ecosystems, severities derived from CVSS, secret scanning, static analysis and configuration checks.
 
 **Tracking.** [#45](https://github.com/ignaciosp82/VeriTrellis/issues/45), [#46](https://github.com/ignaciosp82/VeriTrellis/issues/46), [#61](https://github.com/ignaciosp82/VeriTrellis/issues/61)
 
@@ -860,7 +862,9 @@ Publish verification results in project READMEs. `vt badges` renders SVG, Shield
 
 **Example.** `vt badges --base <revision> --format svg --output badges`
 
-**Dependencies.** Revision reports and a CI publication location. Mutation and security indicators depend on Sections 13.1 and 13.2.
+**Security indicator.** A `security` badge summarizes the current `osv-scanner` evidence ([13.2](#132-security-testing)) per lockfile: green `compliant` when every lockfile with a scanner profile has a current complete scan without violations, red with the number of violating findings, grey `incomplete` while a lockfile lacks a current complete scan and `unavailable` without scanner profiles. The JSON report exposes the counts as `summary.dependency_scans`.
+
+**Dependencies.** Revision reports and a CI publication location. The mutation indicator depends on Section 13.1.
 
 **Acceptance and verification.** Compare labels with JSON reports for pass, regression and recovery. Use green for success, red for confirmed failure and grey for unknown. Show unavailable for an empty denominator or absent comparison. Check links and escape SVG text.
 

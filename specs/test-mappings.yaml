@@ -182,11 +182,32 @@ requirements:
   - id: SEC-001
     criteria:
       - id: SEC-001-01
-        tests: [dependency-policy]
+        tests: ["veritrellis/internal/project::TestOSVOutcomes"]
       - id: SEC-001-02
-        tests: [dependency-policy]
+        tests: ["veritrellis/internal/project::TestOSVOutcomes"]
       - id: SEC-001-03
-        tests: [dependency-policy]
+        tests: ["veritrellis/internal/project::TestOSVRejectsIncoherentReports"]
+  - id: SEC-002
+    criteria:
+      - id: SEC-002-01
+        tests: ["examples/go-vulncheck/policy.py::test_go_module"]
+      - id: SEC-002-02
+        tests: [go-vulncheck-fixtures]
+      - id: SEC-002-03
+        tests: [go-vulncheck-fixtures]
+  - id: SEC-003
+    criteria:
+      - id: SEC-003-01
+        tests: ["veritrellis/internal/project::TestOSVOutcomes"]
+      - id: SEC-003-02
+        tests: ["veritrellis/internal/project::TestOSVRejectsIncoherentReports"]
+      - id: SEC-003-03
+        tests: ["veritrellis/internal/project::TestOSVProfileSettings"]
+      - id: SEC-003-04
+        tests:
+          - "veritrellis/cmd/vt::TestOSVScannerEvidence"
+          - "veritrellis/internal/project::TestValidScan"
+          - "veritrellis/internal/project::TestScanMigration"
   - id: CI-004
     criteria:
       - id: CI-004-01
@@ -537,3 +558,11 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestBadgeUncertainty"]
       - id: BDG-001-03
         tests: ["badge-pilot"]
+  - id: BDG-002
+    criteria:
+      - id: BDG-002-01
+        tests:
+          - "veritrellis/internal/project::TestDependencyScanSummary"
+          - "veritrellis/cmd/vt::TestSecurityBadge"
+      - id: BDG-002-02
+        tests: ["veritrellis/cmd/vt::TestOSVScannerEvidence"]

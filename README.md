@@ -145,6 +145,7 @@ See [test mappings](docs/test-mappings.md) and [profiles](docs/configuration.md#
 | `go-test-json` | One Go test from `go test -json`. |
 | `pytest` | One pytest node ID. |
 | `junit-xml` | One test case from a JUnit XML report: Jest, Vitest, Node, gotestsum, Maven, Gradle, pytest and more. See [JUnit XML reports](docs/configuration.md#junit-xml-reports). |
+| `osv-scanner` | One lockfile scanned by OSV-Scanner, failing at `security.minimum_severity`. See [OSV-Scanner reports](docs/configuration.md#osv-scanner-reports). |
 
 Criteria that need human judgment are marked `manual: true` and recorded with
 `vt evidence add-manual`. See [security and execution](docs/security.md).
@@ -291,7 +292,8 @@ Use `vt --help` to check your installed version against the [command index](docs
 | --- | --- |
 | [downstream-js](examples/downstream-js/) | OpenSpec and Node tests verified in GitHub Actions with a pinned release |
 | [http-contract](examples/http-contract/) | An OpenAPI contract check and a mutation pilot that detects a missing field |
-| [dependency-scan](examples/dependency-scan/) | A pinned OSV-Scanner dependency policy check recorded as evidence |
+| [dependency-scan](examples/dependency-scan/) | A pinned OSV-Scanner run read natively by vt: pass, violation, missing database and timeout |
+| [go-vulncheck](examples/go-vulncheck/) | A pinned govulncheck policy for VeriTrellis's own Go module |
 | [pytest](examples/pytest/) | Parametrized pytest node IDs as selectors |
 | [junit-xml](examples/junit-xml/) | Node tests verified case by case from JUnit XML, then a regression |
 | [badges](examples/badges/) | Publishing badges from GitLab CI |

@@ -85,13 +85,33 @@ func verificationBadges(r project.VerificationReport, policy *project.GatePolicy
 		}
 	}
 	result := []badge{status, ratio("requirements", "requirements", s.RequirementStates, requirements),
-		ratio("criteria", "acceptance criteria", s.CriterionStates, criteria), direct, regressions}
+		ratio("criteria", "acceptance criteria", s.CriterionStates, criteria), direct, regressions,
+		securityBadge(s.DependencyScans, known)}
 	if policy != nil {
 		decision := policy.Evaluate(r, explicitBase, now)
 		color := map[string]string{"PASSED": greenBadge, "FAILED": redBadge, "INDETERMINATE": greyBadge}
 		result = append(result, indicator("gate", "quality gate", strings.ToLower(decision.Result), color[decision.Result]))
 	}
 	return result
+}
+
+// securityBadge shows the current dependency scans. Green needs a current
+// complete scan of every lockfile with a scanner profile; any violation is red.
+func securityBadge(scans project.DependencyScanSummary, known bool) badge {
+	b := indicator("security", "security", "unavailable", greyBadge)
+	switch {
+	case !known || scans.Lockfiles == 0:
+	case scans.Violating > 0:
+		b.Message, b.Color = strconv.Itoa(scans.Violations)+" violation", redBadge
+		if scans.Violations != 1 {
+			b.Message += "s"
+		}
+	case scans.Incomplete > 0:
+		b.Message = "incomplete"
+	default:
+		b.Message, b.Color = "compliant", greenBadge
+	}
+	return b
 }
 
 func (b badge) svg() []byte {

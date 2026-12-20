@@ -273,6 +273,13 @@ func TestIndirectImpact(t *testing.T) {
 	if !strings.Contains(output, `Dependency graph warning: impact.graph "dependencies.json" at`) || !strings.Contains(output, "; ignored") {
 		t.Fatalf("diff should warn about the ignored base graph:\n%s", output)
 	}
+	// The Markdown and HTML reports carry the same warning.
+	for _, format := range []string{"markdown", "html"} {
+		report := fixture.ok("report", "--format", format, "--base", "HEAD~1")
+		if !strings.Contains(report, "Dependency graph warning: impact.graph") {
+			t.Fatalf("%s report should warn about the ignored base graph:\n%s", format, report)
+		}
+	}
 	fixture.ok("verify", "--changed", "--dry-run")
 }
 

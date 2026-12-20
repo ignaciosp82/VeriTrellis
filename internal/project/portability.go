@@ -110,6 +110,7 @@ type executionContext struct {
 	ResultFormat     string
 	TimeoutSeconds   int
 	Image            string
+	MinimumSeverity  string           `json:",omitempty"`
 	Strict           *strictExecution `json:",omitempty"`
 }
 
@@ -133,7 +134,7 @@ func (plan VerificationPlan) contextHashes(declared verificationProfile) (portab
 		Schema: "v1", Revision: plan.Revision, Requirement: plan.Requirement, Criterion: plan.Criterion,
 		Profile: plan.Profile, Selector: plan.Selector, MappingSources: plan.MappingSources,
 		CriterionContent: plan.CriterionContent, Command: declared.Command, ResultFormat: resultFormat,
-		TimeoutSeconds: declared.TimeoutSeconds, Image: declared.Image,
+		TimeoutSeconds: declared.TimeoutSeconds, Image: declared.Image, MinimumSeverity: plan.MinimumSeverity,
 	}
 	portable = fingerprint(value)
 	value.Strict = &strictExecution{Platform: plan.Platform, ExecutableHash: plan.ExecutableHash}

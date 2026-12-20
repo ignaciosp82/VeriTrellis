@@ -1,0 +1,10 @@
+[
+  {
+    "name": "golang.org/x/oauth2",
+    "version": "v0.26.0",
+    "advisory": "GO-2025-3488",
+    "fixed": "v0.27.0",
+    "symbol": "golang.org/x/oauth2/jws.Verify",
+    "caller": "example.com/go-vulncheck/violation.main"
+  }
+]

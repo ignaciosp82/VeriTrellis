@@ -45,6 +45,7 @@ result_format = "exit-code"
 | `paths.mappings` | List of [YAML mapping files](test-mappings.md). |
 | `git.base_revision` | Default comparison ancestor. The first parent is used when unset. Regression gates require an explicit base. |
 | `security.execution_mode`, `security.allow_network` | Explicitly choose trusted local execution with true or Docker with false. |
+| `security.minimum_severity` | Lowest advisory severity that fails an [`osv-scanner` profile](#osv-scanner-reports): `low` (default), `moderate`, `high` or `critical`. |
 | `impact.graph` | Optional project-relative JSON [dependency graph](#dependency-graph), committed with the code. Changed selection also follows reverse dependencies. |
 | `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 
@@ -58,6 +59,7 @@ Each named profile has a selector matching a mapped test, an argument array and 
 | `go-test-json` | Use `package::TestName` and a matching `go test -json -count=1 -run ...` invocation. See [project profiles](../specs/verification.toml). |
 | `pytest` | Use an exact node such as `tests/test_views.py::test_restore[compact]`. Set `command = ["python"]`. The interpreter must have pytest installed. |
 | `junit-xml` | Use `classname::name` from the report. The command writes JUnit XML to `{report_dir}` or `VT_JUNIT_REPORT_DIR`. See [JUnit XML reports](#junit-xml-reports). |
+| `osv-scanner` | Use the scanned lockfile's path, such as `web/package-lock.json`. The command runs OSV-Scanner with `--format json --all-packages -L` on that file. See [OSV-Scanner reports](#osv-scanner-reports). |
 
 ## Dependency graph
 
@@ -133,6 +135,35 @@ jest-junit writes cases excluded by `-t` as if they passed. Select Jest cases by
 A failed case keeps the outcome `FAILED` whether the report used a `<failure>` element (usually a failed assertion) or an `<error>` element (usually an unexpected exception or a broken fixture). vt records which one as the failure kind and shows it as `FAILED (failure)` or `FAILED (error)` in `vt verify`, `vt status`, `vt history` and reports, and as `failure_kind` in JSON output. Node, Vitest, Jest and gotestsum write only `failure`.
 
 In Docker, `{report_dir}` and `VT_JUNIT_REPORT_DIR` point to `/tmp/vt-junit` inside the container. The command's standard output goes to standard error and vt receives the report directory as an archive.
+
+## OSV-Scanner reports
+
+Use `result_format = "osv-scanner"` to record whether a lockfile's dependencies meet a severity policy. vt reads [OSV-Scanner](https://github.com/google/osv-scanner)'s exit code and JSON report itself, so a broken scan is never mistaken for a policy violation. The selector is the lockfile's path relative to the project root, with forward slashes. Give each lockfile its own profile.
+
+```toml
+[security]
+execution_mode = "local"
+allow_network = true
+minimum_severity = "high"
+
+[profiles.web-dependencies]
+selector = "web/package-lock.json"
+command = ["osv-scanner", "scan", "source", "--all-packages", "--format", "json", "-L", "web/package-lock.json"]
+result_format = "osv-scanner"
+timeout_seconds = 300
+```
+
+| Scanner run | Result |
+| --- | --- |
+| Exit 0, no findings | `PASSED` |
+| Exit 1, every finding below `minimum_severity` | `PASSED` |
+| Exit 1, a finding at or above `minimum_severity` | `FAILED` |
+| Any other exit, a report that is not JSON or exceeds 32 MiB, a report for another or more than one lockfile, no listed packages, a finding without advisory ID or GitHub severity, or an exit code that disagrees with the findings | `ERROR` |
+| The profile timeout expires | `TIMEOUT` |
+
+Severity is the GitHub advisory label in each record's `database_specific.severity`: `low`, `moderate`, `high` or `critical`. A finding without it gives `ERROR` rather than a level guessed from a CVSS score. `minimum_severity` applies to every `osv-scanner` profile, is part of the approved plan, and defaults to `low`, so any finding fails until you raise it. Keep `--all-packages`: without it a clean lockfile lists no packages, and vt cannot tell it from one the scanner did not read.
+
+The evidence keeps the scan: the number of packages, every finding with package, installed version, advisory and severity, how many reach the threshold, or the reason the scan could not be judged, ending with the scanner's last diagnostic line after an error exit. `vt verify` prints it under the result, reports show it with the evidence and JSON reports carry it as `scan`. The evidence type defaults to `analysis`. See [dependency scanning](dependency-scanning.md) for online and offline advisories in a real project.
 
 ## Docker isolation
 

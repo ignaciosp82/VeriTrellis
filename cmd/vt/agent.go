@@ -95,18 +95,20 @@ func showRequirement(ctx context.Context, root string, args []string, out io.Wri
 }
 
 type previewCheck struct {
-	Project        string   `json:"project"`
-	Revision       string   `json:"revision"`
-	Requirement    string   `json:"requirement"`
-	Criterion      string   `json:"criterion"`
-	Profile        string   `json:"profile"`
-	Selector       string   `json:"selector"`
-	Command        []string `json:"command"`
-	ResultFormat   string   `json:"result_format"`
-	TimeoutSeconds int      `json:"timeout_seconds"`
-	Execution      string   `json:"execution"`
-	Impact         string   `json:"impact,omitempty"`
-	ImpactPath     []string `json:"impact_path,omitempty"`
+	Project      string   `json:"project"`
+	Revision     string   `json:"revision"`
+	Requirement  string   `json:"requirement"`
+	Criterion    string   `json:"criterion"`
+	Profile      string   `json:"profile"`
+	Selector     string   `json:"selector"`
+	Command      []string `json:"command"`
+	ResultFormat string   `json:"result_format"`
+	// MinimumSeverity is the dependency scan threshold of an osv-scanner check.
+	MinimumSeverity string   `json:"minimum_severity,omitempty"`
+	TimeoutSeconds  int      `json:"timeout_seconds"`
+	Execution       string   `json:"execution"`
+	Impact          string   `json:"impact,omitempty"`
+	ImpactPath      []string `json:"impact_path,omitempty"`
 }
 
 func executionDescription(plan project.VerificationPlan) string {
@@ -142,7 +144,7 @@ func previewChecks(plans []project.VerificationPlan) []previewCheck {
 		checks = append(checks, previewCheck{
 			Project: plan.Root, Revision: plan.Revision, Requirement: plan.Requirement, Criterion: plan.Criterion,
 			Profile: plan.Profile, Selector: plan.Selector, Command: plan.DisplayCommand(),
-			ResultFormat: plan.ResultFormat, TimeoutSeconds: plan.TimeoutSeconds, Execution: executionDescription(plan),
+			ResultFormat: plan.ResultFormat, MinimumSeverity: plan.MinimumSeverity, TimeoutSeconds: plan.TimeoutSeconds, Execution: executionDescription(plan),
 		})
 	}
 	return checks

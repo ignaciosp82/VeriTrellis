@@ -227,6 +227,16 @@ func writeCriterionEvidence(doc *strings.Builder, criterion project.ReportCriter
 				evidenceContext(evidence.Current), project.ResultLabel(evidence.Result, evidence.FailureKind), evidence.Revision, markdownText.Replace(evidence.Selector),
 				markdownText.Replace(evidence.Profile), evidence.RecordedAt, evidence.DurationMS, code)
 		}
+		for _, evidence := range criterion.Evidence {
+			lines := project.ScanLines(evidence.Scan)
+			for i, line := range lines {
+				if i == 0 {
+					fmt.Fprintf(doc, "\nEvidence %d · %s\n\n", evidence.ID, markdownText.Replace(line))
+				} else {
+					fmt.Fprintf(doc, "- %s\n", markdownText.Replace(line))
+				}
+			}
+		}
 	}
 	if len(criterion.ManualHistory) > 0 {
 		doc.WriteString("\n| Review | Context | Result | Revision | Author | Recorded | Description |\n|---|---|---|---|---|---|---|\n")
