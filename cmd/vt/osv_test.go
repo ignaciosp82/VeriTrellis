@@ -173,6 +173,26 @@ ci = %q
 	if scan := scans["broken"]; scan.Error != "osv-scanner exited 127" || len(scan.Findings) != 0 {
 		t.Fatalf("broken scan: %+v", scan)
 	}
+	security := func(want project.DependencyScanSummary, message, color string) {
+		t.Helper()
+		var report project.VerificationReport
+		if err := json.Unmarshal([]byte(okIn(root, "report", "--format", "json")), &report); err != nil {
+			t.Fatal(err)
+		}
+		if got := report.Summary.DependencyScans; got != want {
+			t.Fatalf("dependency scans %+v, want %+v", got, want)
+		}
+		dest := filepath.Join(t.TempDir(), "badges")
+		okIn(root, "badges", "--format", "json", "--output", dest)
+		var b badge
+		if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dest, "security.json"))), &b); err != nil {
+			t.Fatal(err)
+		}
+		if b.Label != "security" || b.Message != message || b.Color != color {
+			t.Fatalf("security badge %+v, want %s %s", b, message, color)
+		}
+	}
+	security(project.DependencyScanSummary{Lockfiles: 3, Compliant: 1, Violating: 1, Incomplete: 1, Violations: 1}, "1 violation", redBadge)
 	markdown := okIn(root, "report", "--format", "markdown")
 	html := okIn(root, "report", "--format", "html")
 	for _, text := range []string{markdown, html} {
@@ -216,6 +236,21 @@ ci = %q
 	if !strings.Contains(result, "Result: PASSED") || !strings.Contains(result, "Scan: 1 package, 1 finding, 0 at or above critical") {
 		t.Fatalf("critical threshold:\n%s", result)
 	}
+	// Scans of the previous revision are not current.
+	security(project.DependencyScanSummary{Lockfiles: 3, Compliant: 1, Incomplete: 2}, "incomplete", greyBadge)
+
+	// Green needs a current complete scan of every mapped lockfile.
+	write(root, "mapping.yaml", "requirements:\n  - id: DEP-001\n    criteria:\n"+
+		"      - id: DEP-001-01\n        tests: [compliant/package-lock.json]\n"+
+		"      - id: DEP-001-02\n        tests: [violation/package-lock.json]\n")
+	git(root, "commit", "-qam", "Stop scanning the broken lockfile")
+	okIn(root, "requirements", "import", "--apply")
+	if err := json.Unmarshal([]byte(okIn(root, "verify", "--all", "--dry-run", "--format", "json")), &batch); err != nil {
+		t.Fatal(err)
+	}
+	okIn(root, "verify", "--all", "--approve", batch.Approval)
+	security(project.DependencyScanSummary{Lockfiles: 2, Compliant: 2}, "compliant", greenBadge)
+
 	write(root, "veritrellis.toml", config("severe"))
 	if _, err := vtIn(root, "status"); err == nil || !strings.Contains(err.Error(), "minimum_severity") {
 		t.Fatalf("an unknown threshold must be rejected: %v", err)

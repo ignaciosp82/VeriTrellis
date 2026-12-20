@@ -862,7 +862,9 @@ Publish verification results in project READMEs. `vt badges` renders SVG, Shield
 
 **Example.** `vt badges --base <revision> --format svg --output badges`
 
-**Dependencies.** Revision reports and a CI publication location. Mutation and security indicators depend on Sections 13.1 and 13.2.
+**Security indicator.** A `security` badge summarizes the current `osv-scanner` evidence ([13.2](#132-security-testing)) per lockfile: green `compliant` when every lockfile with a scanner profile has a current complete scan without violations, red with the number of violating findings, grey `incomplete` while a lockfile lacks a current complete scan and `unavailable` without scanner profiles. The JSON report exposes the counts as `summary.dependency_scans`.
+
+**Dependencies.** Revision reports and a CI publication location. The mutation indicator depends on Section 13.1.
 
 **Acceptance and verification.** Compare labels with JSON reports for pass, regression and recovery. Use green for success, red for confirmed failure and grey for unknown. Show unavailable for an empty denominator or absent comparison. Check links and escape SVG text.
 

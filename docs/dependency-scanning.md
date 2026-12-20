@@ -19,6 +19,17 @@ where advisories change every day.
 The evidence is bound to the commit, so `vt diff`, `vt report` and `vt gate`
 treat it like any other check.
 
+## Show it as a badge
+
+[`vt badges`](cli/badges.md) writes a `security` badge from the current scans.
+It is green (`compliant`) only when every lockfile with an `osv-scanner`
+profile has a current complete scan with no violation, red (`2 violations`)
+when any current scan fails the threshold, and grey otherwise: `incomplete`
+when a lockfile has no current scan or only a broken one, `unavailable` when
+the project has no scanner profile. The JSON report counts the same lockfiles
+under `summary.dependency_scans`. govulncheck checks go through a pytest
+wrapper and are not part of the badge.
+
 ## Configure the check
 
 vt reads OSV-Scanner's JSON report itself with the `osv-scanner` result
