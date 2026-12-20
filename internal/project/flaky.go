@@ -72,7 +72,7 @@ func (check QualityCheck) listed() bool {
 var qualityOrder = []string{QualityFlaky, QualityUnconfirmed, QualityNoOutcome, QualityConsistent}
 
 func validateMinimumAttempts(value int) error {
-	if value != 0 && (value < 2 || value > MaxMinimumAttempts) {
+	if value < 2 || value > MaxMinimumAttempts {
 		return fmt.Errorf("quality.minimum_attempts must be between 2 and %d", MaxMinimumAttempts)
 	}
 	return nil
@@ -86,7 +86,10 @@ func ReadTestQuality(ctx context.Context, root string, all bool) (TestQuality, e
 	if err != nil {
 		return TestQuality{}, err
 	}
-	minimum := cmp.Or(cfg.Quality.MinimumAttempts, DefaultMinimumAttempts)
+	minimum := DefaultMinimumAttempts
+	if cfg.Quality.MinimumAttempts != nil {
+		minimum = *cfg.Quality.MinimumAttempts
+	}
 	db, err := openReadOnlyDatabase(root, cfg.Storage.Database)
 	if err != nil {
 		return TestQuality{}, fmt.Errorf("open project database: %w", err)
@@ -145,7 +148,7 @@ func readQualityGroups(ctx context.Context, conn *sql.Conn, version int) ([]Qual
 	// evidence is compared by its strict context: platform, executable and image.
 	contextColumn, imported, failureKind := "e.plan_hash", "''", "''"
 	if version >= 7 {
-		contextColumn = "CASE WHEN e.imported_from = '' OR e.context_strict = '' THEN e.plan_hash ELSE 'strict:' || e.context_strict END"
+		contextColumn = "CASE WHEN e.imported_from = '' THEN e.plan_hash WHEN e.context_strict = '' THEN '' ELSE 'strict:' || e.context_strict END"
 		imported = "e.imported_from"
 	}
 	if version >= 8 {
@@ -177,6 +180,9 @@ func readQualityGroups(ctx context.Context, conn *sql.Conn, version int) ([]Qual
 		if err := rows.Scan(&key.requirement, &key.criterion, &key.profile, &key.selector, &key.revision, &key.context,
 			&attempt.ID, &attempt.Result, &attempt.FailureKind, &attempt.Recorded, &attempt.ImportedFrom); err != nil {
 			return nil, err
+		}
+		if key.context == "" {
+			continue
 		}
 		at, ok := index[key]
 		if !ok {

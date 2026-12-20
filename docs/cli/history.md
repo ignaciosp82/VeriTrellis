@@ -34,7 +34,9 @@ vt history --format json DIS-001
 
 ## Trend across revisions
 
-`--trend` walks the first-parent ancestry of HEAD, oldest first. Each row shows the requirements verified over the total in scope, failed, partially verified and without evidence. The changes column marks a `GAP` when the revision has no evidence at all, a `regression` or `recovery` against the previous revision, and requirements or criteria added (`+`) or removed (`-`).
+`--trend` walks the first-parent ancestry of HEAD, oldest first. Each row shows the requirements verified over the total in scope, failed, partially verified and without evidence. The changes column marks a `GAP` when a nonempty scope has no evidence, a `regression` or `recovery` against the previous revision, and requirements or criteria added (`+`) or removed (`-`).
+
+Only adjacent `VERIFIED` → `FAILED` and `FAILED` → `VERIFIED` outcomes count as regressions and recoveries. Partial results and gaps interrupt comparisons. An import that retires every requirement records a scope of zero until the next import. Reapply older empty imports at their original revision to record this distinction.
 
 - The latest attempt of each check and the latest review of each criterion decide, so retries do not inflate counts. Use `vt history <id>` to see every attempt. JSON output lists the deciding evidence IDs per requirement.
 - The trend shows the outcome recorded at each revision. Use [vt diff](diff.md) to check whether that evidence still matches the current configuration.
@@ -69,7 +71,7 @@ Inspect the attempts behind a requirement with vt history <id>.
 | `CONSISTENT` | Only passes or only failures. Counted, and listed with `--all`. |
 
 - Timeouts and `ERROR` results are execution errors, not failures. They never make a check flaky and are listed separately, so a check that only times out is not flagged. A JUnit case that the runner reported as passing only on rerun is recorded as `ERROR` and shows up there too.
-- The execution context is the approved plan of a local run: command, executable, platform, Docker image and environment. Bundles carry no environment, so imported evidence is grouped by its strict context: command, platform, executable and Docker image. Changing any of them starts a new group, so passes before an upgrade and failures after it are not mixed. Text output names the context when a check has several on one revision.
+- The execution context is the approved plan of a local run: command, executable, platform, Docker image and environment. Bundles carry no environment, so imported evidence is grouped by its strict context: command, platform, executable and Docker image. Changing any of them starts a new group, so passes before an upgrade and failures after it are not mixed. Imported attempts without a strict context remain in requirement history and are excluded from flaky checks. Text output names the context when a check has several on one revision.
 - Each flag lists the evidence IDs behind it in recording order. Read them with `vt history <id>`.
 - To collect samples, approve the same plan several times on a clean commit, for example `for i in 1 2 3 4 5; do vt verify --requirement DIS-001 --criterion DIS-001-01 --profile negative-discount --approve DIGEST; done`. The digest stays the same while the plan does.
 - Flags are informative: they do not change `vt status`, gates or badges, and no test is disabled.

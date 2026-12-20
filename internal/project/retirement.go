@@ -77,9 +77,11 @@ func recordMembership(ctx context.Context, conn *sql.Conn, revision string) erro
 	if _, err := conn.ExecContext(ctx, "DELETE FROM import_membership WHERE revision=?", revision); err != nil {
 		return err
 	}
+	// Reserve (0,0) for an explicit empty import. Real row IDs start at one.
 	_, err := conn.ExecContext(ctx, `INSERT INTO import_membership
  SELECT ?,id,0 FROM requirement WHERE retired=0 UNION ALL
- SELECT ?,requirement_id,id FROM criterion WHERE retired=0`, revision, revision)
+ SELECT ?,requirement_id,id FROM criterion WHERE retired=0 UNION ALL
+ SELECT ?,0,0 WHERE NOT EXISTS (SELECT 1 FROM requirement WHERE retired=0)`, revision, revision, revision)
 	return err
 }
 
