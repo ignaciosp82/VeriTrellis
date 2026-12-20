@@ -2,7 +2,9 @@
 
 `veritrellis.toml` stores project configuration. SQLite stores local state.
 The initializer applies migrations atomically using SQLite's `user_version`.
-It rejects databases created by newer schema versions.
+It rejects databases created by newer schema versions. See
+[stability and compatibility](stability.md#database-schema-and-migrations)
+for the migration policy.
 
 The first migration records the project name and initialization time.
 Version 2 adds requirements and their acceptance criteria. Each record has a
