@@ -27,4 +27,4 @@ Run commands from the project root. Use `vt --version` to identify the installed
 
 Copy the [JavaScript pilot](../../examples/downstream-js/) into a separate Git repository with Node.js available. Commit the files, run `vt init`, preview and apply the import, then inspect `DIS-001`. Output excerpts use illustrative IDs. Replace approval placeholders with the digest of the plan you reviewed. Examples with `HEAD~1` need at least two commits.
 
-See [configuration](../configuration.md), [test mappings](../test-mappings.md), [quality gates](../quality-gates.md) and [troubleshooting](../troubleshooting.md).
+See [stability and compatibility](../stability.md) for what scripts can rely on across releases, and [configuration](../configuration.md), [test mappings](../test-mappings.md), [quality gates](../quality-gates.md) and [troubleshooting](../troubleshooting.md).

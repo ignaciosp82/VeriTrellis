@@ -56,10 +56,11 @@ def check_reference(binary):
             raise ValueError(f"{name}: parser flags {actual} differ from help {flags}")
 
     check_skill(commands)
+    check_stability(commands)
     check_links(ROOT / "README.md")
     for page in CLI.glob("*.md"):
         check_links(page)
-    for guide in ("configuration", "test-mappings", "quality-gates", "troubleshooting"):
+    for guide in ("configuration", "test-mappings", "quality-gates", "troubleshooting", "stability"):
         check_links(DOCS / (guide + ".md"))
 
 
@@ -86,6 +87,35 @@ def check_skill(commands):
             raise ValueError(f"agent skill uses unknown flags {sorted(unknown)} in: {snippet}")
     for page in pages:
         check_links(page)
+
+
+def check_stability(commands):
+    """Keep the stability inventory in step with the surfaces it promises."""
+    page = read(DOCS / "stability.md")
+    inventory = page.split("## Current inventory")[1]
+
+    def listed(label):
+        line = re.search(r"^- " + label + r": (.+)$", inventory, re.MULTILINE)
+        if not line:
+            raise ValueError(f"stability inventory lacks {label}")
+        return line.group(1)
+
+    documented = set(re.findall(r"`vt ([a-z -]+)`", listed("Commands")))
+    if documented != set(commands):
+        raise ValueError(f"stability commands: expected {sorted(commands)}, found {sorted(documented)}")
+    server = read(ROOT / "internal/localmcp/server.go")
+    tools = set(re.findall(r'addQuery\(server, unavailable, "([a-z_]+)"', server))
+    if not tools or set(re.findall(r"`([a-z_]+)`", listed("MCP tools"))) != tools:
+        raise ValueError(f"stability MCP tools: expected {sorted(tools)}")
+    schema = re.search(r"^const schemaVersion = (\d+)$", read(ROOT / "internal/project/storage.go"), re.MULTILINE).group(1)
+    if listed("Database schema version") != schema + ".":
+        raise ValueError(f"stability database schema: expected {schema}")
+    bundle = re.search(r'BundleSchema\s+= "([^"]+)"', read(ROOT / "internal/project/evidence_bundle.go")).group(1)
+    if listed("Evidence bundle schema") != f"`{bundle}`.":
+        raise ValueError(f"stability bundle schema: expected {bundle}")
+    targets = re.search(r"TARGETS = \((.*?)\)", read(ROOT / "scripts/release.py"), re.DOTALL).group(1)
+    if re.findall(r"`([a-z0-9/]+)`", listed("Release targets")) != re.findall(r'"([a-z0-9/]+)"', targets):
+        raise ValueError("stability release targets differ from scripts/release.py")
 
 
 def check_examples(binary, root):

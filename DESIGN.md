@@ -1152,7 +1152,7 @@ Develop VeriTrellis using its own requirements, acceptance criteria, tests, and 
 - Strict input validation and centralized error handling
 - Structured logging and database migrations
 - Unit, integration, and end-to-end CLI tests
-- API documentation and compatibility across versions
+- API documentation and compatibility across versions, as committed in [stability and compatibility](docs/stability.md)
 - Automated CI with `gofmt` and `go vet`
 - Security tests and documented test coverage
 

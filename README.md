@@ -270,7 +270,7 @@ image to the report. See [self-verification](docs/self-verification.md) and
 
 ## CLI reference
 
-Use `vt --help` to check your installed version against the [command index](docs/cli/README.md).
+Use `vt --help` to check your installed version against the [command index](docs/cli/README.md). See [stability and compatibility](docs/stability.md) for which commands, flags, exit codes and JSON fields scripts can rely on.
 
 | Command | Description |
 | --- | --- |
@@ -325,6 +325,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 - [Quality gates](docs/quality-gates.md)
 - [Dependency scanning](docs/dependency-scanning.md) in a real project
 - [Data model](docs/data-model.md)
+- [Stability and compatibility](docs/stability.md): what stays compatible across releases
 - [Self-verification](docs/self-verification.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Style guide](docs/style-guide.md)

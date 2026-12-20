@@ -169,6 +169,10 @@ requirements:
         tests: [cli-reference]
       - id: DOC-001-02
         tests: [cli-reference]
+  - id: DOC-002
+    criteria:
+      - id: DOC-002-01
+        tests: [cli-reference]
   - id: GAT-001
     criteria:
       - id: GAT-001-01
