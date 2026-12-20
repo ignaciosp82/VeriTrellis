@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  VT_VERSION: v0.6.0
+  VT_VERSION: v0.7.0
   VT_RELEASE_REPOSITORY: ignaciosp82/VeriTrellis
 
 defaults:
@@ -93,6 +93,8 @@ jobs:
             ${{ runner.temp }}/vt-base-plan.json
             ${{ runner.temp }}/vt-report.json
             ${{ runner.temp }}/vt-report.html
+            ${{ runner.temp }}/vt-gate.json
+            ${{ runner.temp }}/vt-badges/
       - name: Publish verification summary
         if: always()
         env:

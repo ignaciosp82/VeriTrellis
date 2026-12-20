@@ -9,7 +9,7 @@ verify-veritrellis:
   image: node:24-bookworm
   variables:
     GIT_DEPTH: "0"
-    VT_VERSION: v0.6.0
+    VT_VERSION: v0.7.0
   before_script:
     - apt-get update -qq && apt-get install -y --no-install-recommends python3
   script:
@@ -41,9 +41,10 @@ verify-veritrellis:
       python3 -B ci_verify.py verify --directory "$scratch" || result=$?
       python3 -B ci_verify.py summary --directory "$scratch" || result=1
       mkdir -p vt-artifacts
-      for name in vt-plan.json vt-base-plan.json vt-report.json vt-report.html vt-summary.md; do
+      for name in vt-plan.json vt-base-plan.json vt-report.json vt-report.html vt-gate.json vt-summary.md; do
         if [ -f "$scratch/$name" ]; then cp "$scratch/$name" vt-artifacts/; fi
       done
+      if [ -d "$scratch/vt-badges" ]; then cp -R "$scratch/vt-badges" vt-artifacts/; fi
       exit "$result"
   artifacts:
     when: always

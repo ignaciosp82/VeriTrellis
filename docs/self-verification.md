@@ -12,9 +12,9 @@ The job builds vt from the proposed source, verifies the parent's plan, then imp
 
 Four mapped checks validate [recorded pilot results](../specs/pilot-receipts.json) offline. These checks cover named published versions. They do not execute the branch binary on a remote provider or predict whether the next release will pass. The HTML pilot cards identify the version and date. The template fingerprint records the local inputs reviewed at capture time. It does not prove that earlier releases shipped that template.
 
-- DST-002-01 covers the v0.6.0 three-platform matrix and the expected Linux failure.
-- DST-003-01 and CI-005-01 cover the v0.6.0-rc.1 and v0.6.0 regression and recovery PRs respectively.
-- CI-006-01 covers v0.6.0 on a disposable GitLab CE instance with GitLab Runner. Its job IDs are local to that instance.
+- DST-002-01 covers the v0.7.0 three-platform matrix and the expected Linux failure.
+- DST-003-01 and CI-005-01 cover the v0.7.0-rc.1 and v0.7.0 regression and recovery PRs respectively.
+- CI-006-01 covers v0.7.0 on a disposable GitLab CE instance with GitLab Runner. Its job IDs are local to that instance.
 
 ### Refreshing receipts
 
@@ -23,4 +23,4 @@ Repeat the real jobs before updating the fingerprint. Download their original ar
 - GitHub Actions uses `<run-id>/<runner>.log`, the ZIP and JSON metadata with the same stem, and extracted files under `<run-id>/<runner>/`. Metadata fields are job, result, artifact, digest, event, attempt, sha and time. Use the same attempt for all inputs.
 - GitLab uses `gl<job-id>/` with metadata.json, artifact.zip, extracted vt-artifacts/ and summary.log containing the package check and summary rows from the trace. Metadata fields are job, result, event, sha, time and digest.
 
-Run `python scripts/pilot_receipts.py capture <directory>` and review the diff before committing. Capture checks the original artifacts and linked evidence. Subsequent CI runs validate the retained fields and input fingerprint. These records are reviewable fixtures, not signed attestations. A change to a reviewed input requires a new review. Update the version matrix in the validator when changing reference releases.
+Each job's extracted artifact must contain `vt-gate.json` and `vt-badges/gate.json`. Receipts record the gate decision and the gate badge and require them to agree with the job result. Run `python scripts/pilot_receipts.py capture <directory>` and review the diff before committing. Capture checks the original artifacts and linked evidence. Subsequent CI runs validate the retained fields and input fingerprint. These records are reviewable fixtures, not signed attestations. A change to a reviewed input requires a new review. Update the version matrix in the validator when changing reference releases.

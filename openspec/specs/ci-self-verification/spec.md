@@ -54,7 +54,7 @@ The reusable GitHub Actions workflow SHALL summarize the results of comparing th
 
 - **GIVEN** a JavaScript project with a mapped test and a pull request that changes its outcome
 - **WHEN** CI verifies the base and proposed merge revision and generates the report
-- **THEN** the summary shows the affected requirements and whether the outcome regressed or recovered, links the retained reports, and the proposed revision determines the check result
+- **THEN** the summary shows the affected requirements and whether the outcome regressed or recovered, links the retained reports, and the proposed revision determines the check result, with the job result, gate decision and gate badge in agreement
 
 #### Scenario: CI-005-02 Explain unavailable evidence
 
@@ -70,13 +70,13 @@ The reusable GitLab CI pipeline SHALL verify its selected revision using a check
 
 - **GIVEN** a JavaScript merge request with a mapped test and verification outcomes at its base and proposed revision
 - **WHEN** the GitLab CI job runs vt and reads the resulting evolution report
-- **THEN** its trace and artifacts show the regression or recovery with evidence from both revisions, and the proposed revision determines the result
+- **THEN** its trace and artifacts show the regression or recovery with evidence from both revisions, and the proposed revision determines the result, with the job result, gate decision and gate badge in agreement
 
 #### Scenario: CI-006-02 Select the base for the GitLab pipeline mode
 
 - **GIVEN** a detached merge request, a merged result, a merge train, or a push pipeline
 - **WHEN** the shared verification helper selects revisions
-- **THEN** it uses the diff base for the detached merge request, the first parent for merged results and merge trains, and no explicit comparison base for a push
+- **THEN** it uses the diff base for the detached merge request, the first parent for merged results, merge trains and pushes, and no base when the revision has no parent
 
 ### Requirement: CI-007 Detect gaps in project self-verification
 
@@ -109,3 +109,13 @@ When CI supplies a source parent, self-verification SHALL verify the base and he
 
 - **WHEN** the main job verifies a source revision with a parent
 - **THEN** its report contains both snapshot revisions and evidence for shared checks, and the job records both source commits
+
+### Requirement: CI-010 Gate the downstream CI templates
+
+The reusable GitHub Actions and GitLab CI templates SHALL evaluate the committed quality policy with `vt gate`, generate `vt badges` for the same revisions, retain the gate decision and badges with the other evidence, and pass the job only when the gate passes.
+
+#### Scenario: CI-010-01 Agree on the decision across the job, gate and badge
+
+- **GIVEN** the JavaScript template with its release policy
+- **WHEN** its helper verifies a passing change, a regression, a recovery, a push, a revision whose baseline was not verified and a first commit
+- **THEN** the job succeeds only when the gate passes, and the job result, the gate JSON and the gate badge show the same decision: PASSED, FAILED or INDETERMINATE

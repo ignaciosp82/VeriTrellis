@@ -4,9 +4,7 @@ Planned work lives in [GitHub milestones](https://github.com/ignaciosp82/VeriTre
 
 ## Next releases
 
-| Release | Focus |
-| --- | --- |
-| [v0.7.0](https://github.com/ignaciosp82/VeriTrellis/milestone/3) | Security and CI end to end: native scanner results, a Go pilot with govulncheck, a security badge and gates in the downstream templates. |
+No release is scheduled yet. The next milestone will be chosen from the unscheduled issues.
 
 Issues without a milestone are [unscheduled](https://github.com/ignaciosp82/VeriTrellis/issues?q=is%3Aissue%20is%3Aopen%20no%3Amilestone). Released versions are listed in [DESIGN.md, Section 16](DESIGN.md#16-delivery-history) and on the [releases page](https://github.com/ignaciosp82/VeriTrellis/releases).
 

@@ -9,10 +9,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 RECEIPTS = ROOT / "specs/pilot-receipts.json"
 SCENARIOS = {
-    "CI-005-01": ("0.6.0", "pull_request"),
-    "CI-006-01": ("0.6.0", "merge_request_event"),
-    "DST-002-01": ("0.6.0", "push"),
-    "DST-003-01": ("0.6.0-rc.1", "pull_request"),
+    "CI-005-01": ("0.7.0", "pull_request"),
+    "CI-006-01": ("0.7.0", "merge_request_event"),
+    "DST-002-01": ("0.7.0", "push"),
+    "DST-003-01": ("0.7.0-rc.1", "pull_request"),
 }
 
 
@@ -26,8 +26,8 @@ def require(condition, message):
 
 
 def fingerprint(event):
-    paths = ["discount.mjs", "discount.test.mjs", "test-mappings.yaml", "veritrellis.toml", "ci_verify.py",
-             ".gitlab-ci.yml" if event == "merge_request_event" else ".github/workflows/verify.yml"]
+    paths = ["discount.mjs", "discount.test.mjs", "release.toml", "test-mappings.yaml", "veritrellis.toml",
+             "ci_verify.py", ".gitlab-ci.yml" if event == "merge_request_event" else ".github/workflows/verify.yml"]
     source = ROOT / "examples/downstream-js"
     content = {p: (source / p).read_text(encoding="utf-8") for p in paths}
     return sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
@@ -55,6 +55,8 @@ def collect(directory, metadata, trace, archive, run=None):
     data["history"] = [{k: e[k] for k in ("revision", "id", "result", "current", "exit_code")}
                        for e in criterion["evidence_history"]]
     data["head"] = report["revision"]
+    data["gate"] = read(directory / "vt-gate.json")["result"]
+    data["gate_badge"] = read(directory / "vt-badges" / "gate.json")["message"]
     if data["event"] != "push":
         evolution = report["evolution"]
         data["base"] = evolution["base"]
@@ -99,6 +101,8 @@ def validate(scenario, receipt):
                                   else "failure"), "job outcome")
         require(current["revision"] == job["head"] and re.fullmatch("[0-9a-f]{64}", job["head_approval"]),
                 "head plan")
+        require(job["gate"] == ("PASSED" if passed else "FAILED") and job["gate_badge"] == job["gate"].lower(),
+                "job, gate decision and gate badge disagree")
         observed.append((package[1], passed))
         if event == "push":
             continue

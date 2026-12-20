@@ -187,23 +187,31 @@ def missing_comparison(root):
     output.mkdir()
     args = (sys.executable, "-B", "ci_verify.py")
     os.environ["GITHUB_EVENT_NAME"] = "push"
-    run(root, *args, "verify", "--directory", output)
-    files = ("vt-plan.json", "vt-report.json", "vt-report.html")
+    # A first commit has no parent, so the regression rule has no base and the gate fails the job.
+    run(root, *args, "verify", "--directory", output, expected=1)
+    files = ("vt-plan.json", "vt-report.json", "vt-report.html", "vt-gate.json")
     artifacts = {name: (output / name).read_bytes() for name in files}
     assert all(artifacts.values())
     assert not json.loads(artifacts["vt-report.json"]).get("comparison")
+    decision = json.loads(artifacts["vt-gate.json"])
+    assert decision["result"] == "INDETERMINATE", decision
+    assert json.loads((output / "vt-badges/gate.json").read_text(encoding="utf-8"))["message"] == "indeterminate"
     os.environ["GITHUB_EVENT_NAME"] = "pull_request"
     os.environ["GITHUB_STEP_SUMMARY"] = str(output / "summary.md")
     run(root, *args, "summary", "--directory", output)
     summary = (output / "summary.md").read_text(encoding="utf-8")
     assert "cannot resolve base revision" in summary or "Evolution is unavailable" in summary, summary
-    assert all(label not in summary.upper() for label in ("REGRESSION", "RECOVERY", "FIXED"))
+    assert all(label not in summary.upper() for label in ("REGRESSION:", "RECOVERY", "FIXED"))
+    assert "Decision: **INDETERMINATE**" in summary and "requires --base" in summary, summary
     for name in files:
         assert (output / name).read_bytes() == artifacts[name]
     retained = SOURCE.parent / "missing-comparison"
     if retained.is_dir():
         for path in output.iterdir():
-            shutil.copy2(path, retained)
+            if path.is_dir():
+                shutil.copytree(path, retained / path.name, dirs_exist_ok=True)
+            else:
+                shutil.copy2(path, retained)
 
 
 if __name__ == "__main__":

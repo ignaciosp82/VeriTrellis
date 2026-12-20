@@ -824,7 +824,7 @@ Help reviewers find tests for uncovered criteria. Current mappings require expli
 
 ### 13.5. Continuous Verification
 
-Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js/) demonstrated regression and recovery on GitHub Actions and a local GitLab CE instance.
+Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js/) demonstrated regression and recovery on GitHub Actions and a local GitLab CE instance. They evaluate the committed `release.toml` with `vt gate`, generate `vt badges` for the same revisions, keep both with the reports and pass only when the gate passes. Pushes compare with the first parent so the regression rule has a base.
 
 **Proposed approach.** Run alongside existing jobs, resolve the comparison base and retain reports on failure. Use incremental checks on pull requests and full checks on releases.
 
@@ -1127,6 +1127,7 @@ The original plan delivered the MVP in six phases: foundations, requirements eng
 | [v0.5.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.5.0) | JUnit XML results (13.16), dependency scanning with OSV-Scanner (13.2), evidence portability (13.12), verification trend (13.6), indirect impact (13.8), agent skill for every Agent Skills client with safe updates. |
 | [v0.5.1](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.5.1) | Fix: a dependency graph that is invalid only at the base revision no longer blocks `vt diff` and `vt verify --changed`. |
 | [v0.6.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.6.0) | Bounded MCP responses (13.15): summary mode and paginated `list_requirements`; `get_verification_trend` MCP tool and trend chart in the HTML report (13.6). |
+| [v0.7.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.7.0) | Native OSV-Scanner results with `security.minimum_severity` (13.2), govulncheck on VeriTrellis's own Go module, a security badge, and `vt gate` plus badges in the downstream CI templates (13.5). |
 
 ## 17. Out of Scope
 
