@@ -19,6 +19,7 @@ Run commands from the project root. Use `vt --version` to identify the installed
 | [`vt report`](report.md) | Export states, evidence and revision comparisons. |
 | [`vt badges`](badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |
 | [`vt gate`](gate.md) | Evaluate quality policies against recorded evidence. |
+| [`vt release verify`](release-verify.md) | Assess a release candidate against the previous release. |
 | [`vt integrate`](integrate.md) | Install or update the project skill for coding agents. |
 | [`vt mcp serve`](mcp.md) | Serve read-only project queries over MCP stdio. |
 

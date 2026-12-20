@@ -26,6 +26,10 @@ expires = 2027-01-31T00:00:00Z
 
 Never add or extend an exception without the person's explicit decision.
 
+## Release candidates
+
+Check out the candidate and run `vt release verify --base <previous tag> --target <candidate tag> --format json` after its evidence is recorded or imported. It resolves both tags to commits, applies the policy given with `--policy` (unset rules default to 100 percent and zero regressions) and lists regressions, failures and missing evidence with links to the evidence at the candidate. It exits 0 for APPROVED, 1 for REJECTED, 2 for INCOMPLETE and 3 on a command error. Missing evidence always keeps the release INCOMPLETE. It never tags, publishes or signs: leave those steps and the approval to the person.
+
 ## Reports and badges
 
 ```sh

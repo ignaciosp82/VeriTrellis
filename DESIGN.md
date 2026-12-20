@@ -974,9 +974,9 @@ Identify unreliable checks. Existing history records individual attempts.
 
 Give maintainers a consolidated assessment for a release candidate. Current reports compare two revisions.
 
-**Proposed approach.** Resolve tags to commits and assemble a release report with scope, verified counts, regressions, missing evidence, policy decisions and links to supporting artifacts.
+**Implemented behavior.** `vt release verify` resolves the base and target names to commits and requires the target to be the clean checked-out commit, because only evidence recorded there is current. It assembles scope (changed files, unknown impact, potentially affected requirements), requirement and criterion counts, confirmed regressions with base and target evidence, failing checks, missing evidence with its reason, the quality gate decision and every current evidence record with its commit, signer and report anchor (`--report-url` turns anchors into links). The release policy is a gate policy whose omitted rules default to 100 percent verified and zero regressions. The decision is APPROVED (exit 0), REJECTED (1) when the policy fails or failures make its minimum unreachable, or INCOMPLETE (2) when evidence is missing at the target, the project has no requirements or the policy is indeterminate. Missing evidence blocks approval even when a rule is waived. See [vt release verify](docs/cli/release-verify.md).
 
-**Example.** `vt release verify --base v0.3.0 --target <candidate>`
+**Example.** `vt release verify --base v0.7.0 --target v0.8.0-rc.1 --policy release.toml`
 
 **Dependencies.** Revision reports, quality gates and portable evidence for distributed builds.
 
