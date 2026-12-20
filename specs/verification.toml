@@ -38,6 +38,12 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestQualityGates$", "./i
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.release-assessment]
+selector = "release-assessment"
+command = ["python", "-B", "scripts/release_assessment.py"]
+evidence_type = "test"
+timeout_seconds = 180
+
 [profiles.release-decision]
 selector = "veritrellis/internal/project::TestReleaseDecision"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestReleaseDecision$", "./internal/project"]

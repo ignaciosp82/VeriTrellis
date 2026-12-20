@@ -113,6 +113,10 @@ func GenerateReport(ctx context.Context, root, base string) (VerificationReport,
 	if err != nil {
 		return VerificationReport{}, err
 	}
+	return reportFromRequirements(ctx, root, base, cfg, items)
+}
+
+func reportFromRequirements(ctx context.Context, root, base string, cfg configuration, items []RequirementDetails) (VerificationReport, error) {
 	status, err := evaluateProjectStatus(ctx, root, cfg, items, true)
 	if err != nil {
 		return VerificationReport{}, err

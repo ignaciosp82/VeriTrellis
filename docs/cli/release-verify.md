@@ -22,6 +22,8 @@ vt release verify --base <revision> [--target <revision>] [--policy <file>] [--r
 
 Check out the candidate in a clean worktree and record its evidence, and the evidence of the base, in the same database. Evidence from other jobs can be brought in with [vt evidence import](evidence-import.md). The command reads existing evidence: it runs no tests and publishes, tags or signs nothing.
 
+Before assessment, vt compares the candidate sources with the imported requirements and criteria in a read-only transaction. If they differ, the decision is `INCOMPLETE` (exit 2). The scope counts describe the sources. State counts and evidence remain empty until you review `vt requirements import`, resolve conflicts and run `vt requirements import --apply`. Retry on the same commit.
+
 ## Decision
 
 Both revisions are resolved to commits and shown next to the names you gave. Only evidence recorded at the target commit counts.
@@ -42,7 +44,7 @@ The assessment lists the scope (changed files, files with unknown impact, potent
 ```sh
 git checkout v0.8.0-rc.1
 vt release verify --base v0.7.0 --target v0.8.0-rc.1 --policy release.toml --report-url report.html
-vt release verify --base v0.7.0 --format json > release-assessment.json
+vt release verify --base v0.7.0 --format json > ../release-assessment.json
 ```
 
 ## Example output

@@ -222,6 +222,11 @@ func evaluateCriterion(criterion CriterionDetails, current func(CriterionDetails
 }
 
 func readProjectRequirements(ctx context.Context, root, database string) ([]RequirementDetails, error) {
+	return readCheckedRequirements(ctx, root, database, nil)
+}
+
+// Run the optional scope check in the same read transaction as the evidence lookup.
+func readCheckedRequirements(ctx context.Context, root, database string, check func(*sql.Conn, int) error) ([]RequirementDetails, error) {
 	db, err := openReadOnlyDatabase(root, database)
 	if err != nil {
 		return nil, err
@@ -230,8 +235,16 @@ func readProjectRequirements(ctx context.Context, root, database string) ([]Requ
 	var items []RequirementDetails
 	err = databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
 		version, err := databaseVersion(ctx, conn, false)
-		if err != nil || version < 2 {
+		if err != nil {
 			return err
+		}
+		if check != nil {
+			if err := check(conn, version); err != nil {
+				return err
+			}
+		}
+		if version < 2 {
+			return nil
 		}
 		rows, err := conn.QueryContext(ctx, `
 			SELECT coalesce(external_id, 'local:' || id) FROM requirement WHERE 1=1`+activeFilter(version >= 6)+` ORDER BY source, line, id`)
