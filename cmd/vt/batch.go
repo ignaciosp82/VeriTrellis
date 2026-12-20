@@ -96,7 +96,6 @@ func sharedRunSummary(shared *project.SharedRuns, checks int) string {
 	return fmt.Sprintf("Ran %s for %s.", plural(shared.Runs(), "distinct check command"), plural(checks, "check"))
 }
 
-// plural formats a count with an English noun that takes a plain s in the plural.
 // writeScan prints the dependency scan behind a result, indented by prefix.
 func writeScan(out io.Writer, scan *project.ScanSummary, prefix string) error {
 	for i, line := range project.ScanLines(scan) {
@@ -110,6 +109,7 @@ func writeScan(out io.Writer, scan *project.ScanSummary, prefix string) error {
 	return nil
 }
 
+// plural formats a count with an English noun that takes a plain s in the plural.
 func plural(count int, noun string) string {
 	if count == 1 {
 		return "1 " + noun
