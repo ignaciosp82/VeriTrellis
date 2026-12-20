@@ -525,3 +525,15 @@ selector = "veritrellis/cmd/vt::TestFlakyChecks"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestFlakyChecks$", "./cmd/vt"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.evidence-integrity]
+selector = "evidence-integrity"
+command = ["python", "-B", "scripts/evidence_integrity.py"]
+evidence_type = "test"
+timeout_seconds = 240
+
+[profiles.evidence-integrity-unit]
+selector = "veritrellis/internal/project::TestEvidenceIntegrity"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceIntegrity$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120

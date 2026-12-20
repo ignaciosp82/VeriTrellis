@@ -77,3 +77,17 @@ VeriTrellis SHALL judge an `osv-scanner` profile from the scanner's exit code an
 - **GIVEN** `osv-scanner` evidence that passed, failed and errored
 - **WHEN** the operator verifies, reads JSON, Markdown and HTML reports, and exports and imports the revision's evidence
 - **THEN** each output shows the findings or the reason, the evidence is classified as `analysis`, imported evidence keeps the same scan, and import rejects a scan that contradicts its result
+
+### Requirement: SEC-004 Bind scanner results to the selected lockfile and policy
+
+VeriTrellis SHALL match the exact lockfile within the execution root and retain the severity policy when resolving portable evidence.
+
+#### Scenario: SEC-004-01 Match only the selected path
+
+- **WHEN** a local or Docker report names a different path with the same suffix
+- **THEN** the result is ERROR and exact paths including Windows separators are recognized
+
+#### Scenario: SEC-004-02 Preserve portable severity
+
+- **WHEN** the scanner executable is unavailable on the importing machine
+- **THEN** a portable result remains current under the same policy and a changed threshold invalidates it
