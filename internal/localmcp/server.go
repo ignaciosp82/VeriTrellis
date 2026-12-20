@@ -202,6 +202,9 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		}
 		return trendView(trend, in.Summary), nil
 	})
+	addQuery(server, unavailable, "get_flaky_checks", "Flaky checks", "Flag checks that both passed and failed on the same revision and execution context, once quality.minimum_attempts passing or failing attempts exist, with the evidence IDs behind each flag. Mixed checks with fewer attempts are UNCONFIRMED; timeouts and execution errors are listed separately and never count as failures. Consistent checks without execution errors are only counted.", func(ctx context.Context, _ emptyInput) (project.TestQuality, error) {
+		return project.ReadTestQuality(ctx, root, false)
+	})
 	return server
 }
 

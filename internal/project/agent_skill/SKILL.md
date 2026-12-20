@@ -56,7 +56,8 @@ A criterion that needs human judgment is mapped with `manual: true` and no tests
 ## Investigate failures
 
 - `vt status --format json` lists the current state of every requirement. A failed JUnit case shows `failure_kind`: `failure` for an assertion, `error` for a crash or broken fixture.
-- `vt history --format json <requirement-id>` lists every attempt and review, including retries. Alternating outcomes on the same revision suggest a flaky test.
+- `vt history --format json <requirement-id>` lists every attempt and review, including retries.
+- `vt history --flaky --format json` flags checks that both passed and failed on the same revision and execution context (`FLAKY`, or `UNCONFIRMED` below `quality.minimum_attempts`). Timeouts and errors are listed apart. Report a flaky check as unreliable evidence; do not retry until it passes or disable the test.
 - `vt history --trend --format json` shows verification across recent revisions and marks regressions, recoveries and gaps.
 
 ## More

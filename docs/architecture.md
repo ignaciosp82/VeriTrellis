@@ -332,6 +332,7 @@ For OpenCode v2, add the following entry to the project's `opencode.json`.
 | `get_affected_requirements` | Array of explicit project-relative `paths` |
 | `get_latest_evidence` | Requirement `id` and optional `limit` |
 | `get_verification_trend` | Optional `limit` of revisions, from 1 to 100 (default 10), and `summary` |
+| `get_flaky_checks` | None |
 
 Every tool declares `readOnlyHint`, `idempotentHint`, `destructiveHint: false`
 and `openWorldHint: false`, and has a display title. The server reports the
@@ -346,6 +347,9 @@ rejected after any of them changes. Without `summary`, `get_project_status`
 still returns the full status in one response. `get_verification_trend` also
 accepts `summary`, which keeps each revision's counts, gaps, scope changes,
 regressions and recoveries without its per-requirement states and evidence IDs.
+`get_flaky_checks` returns the JSON of `vt history --flaky` without `--all`:
+counts for every group and only the flaky, unconfirmed and errored checks with
+their evidence IDs.
 
 Queries use existing mappings and evidence. Impact uses explicit links and
 returns unmatched paths separately. Current status depends on the revision

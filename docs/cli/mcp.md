@@ -38,6 +38,10 @@ also returns `inferred` criteria with their dependency path and `unknown_reasons
 for an optional `limit` of 1 to 100 revisions (default 10). Each revision lists
 every requirement in scope; `summary: true` leaves those lists out and keeps the
 counts, gaps, scope changes, regressions and recoveries.
+`get_flaky_checks` returns the same data as `vt history --flaky --format json`:
+checks that both passed and failed on one revision and execution context, mixed
+checks below `quality.minimum_attempts`, and checks with timeouts or execution
+errors, each with its evidence IDs. Consistent checks are only counted.
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 

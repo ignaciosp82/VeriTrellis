@@ -127,6 +127,16 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestVerificationTrend"]
       - id: EVD-009-04
         tests: ["veritrellis/cmd/vt::TestVerificationTrend"]
+  - id: EVD-010
+    criteria:
+      - id: EVD-010-01
+        tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
+      - id: EVD-010-02
+        tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
+      - id: EVD-010-03
+        tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
+      - id: EVD-010-04
+        tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
   - id: EXE-001
     criteria:
       - id: EXE-001-01
@@ -285,6 +295,10 @@ requirements:
       - id: MCP-004-02
         tests:
           - "veritrellis/internal/localmcp::TestPageRequirementsRejectsForeignCursors"
+  - id: MCP-005
+    criteria:
+      - id: MCP-005-01
+        tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
   - id: AGT-001
     criteria:
       - id: AGT-001-01

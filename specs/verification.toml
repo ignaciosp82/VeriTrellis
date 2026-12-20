@@ -501,3 +501,9 @@ selector = "veritrellis/cmd/vt::TestIntegrateAgentSkill"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestIntegrateAgentSkill$", "./cmd/vt"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.flaky-checks]
+selector = "veritrellis/cmd/vt::TestFlakyChecks"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestFlakyChecks$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
