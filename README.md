@@ -181,6 +181,12 @@ one time-limited exception with an owner and a reason.
 
 See [quality gates](docs/quality-gates.md).
 
+`vt release verify --base v0.7.0 --target v0.8.0-rc.1` combines the gate with
+a release check: it resolves both tags to commits, lists the scope,
+regressions, failures and missing evidence, and links each decision to the
+evidence recorded at the candidate. Missing evidence keeps the release
+INCOMPLETE. See [vt release verify](docs/cli/release-verify.md).
+
 ### Share evidence between jobs
 
 `vt evidence export --output run.zip` writes the evidence of a commit as a
@@ -283,6 +289,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
 | [`vt badges`](docs/cli/badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |
 | [`vt gate`](docs/cli/gate.md) | Evaluate quality policies against recorded evidence. |
+| [`vt release verify`](docs/cli/release-verify.md) | Assess a release candidate against the previous release. |
 | [`vt integrate`](docs/cli/integrate.md) | Install or update the project skill for coding agents. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |
 

@@ -63,7 +63,7 @@ A criterion that needs human judgment is mapped with `manual: true` and no tests
 
 - [Setup](references/setup.md): `vt init`, `vt scan`, importers, configuration, Docker isolation and the dependency graph.
 - [Runners](references/runners.md): profiles for Go, pytest, exit codes and JUnit XML tools.
-- [Release](references/release.md): `vt gate`, `vt badges`, `vt report`, signed evidence bundles and CI.
+- [Release](references/release.md): `vt gate`, `vt release verify`, `vt badges`, `vt report`, signed evidence bundles and CI.
 - [MCP](references/mcp.md): read-only queries when the vt MCP server is connected.
 
 `vt integrate --check` reports whether this skill matches the installed vt. `vt integrate` updates an unedited copy.

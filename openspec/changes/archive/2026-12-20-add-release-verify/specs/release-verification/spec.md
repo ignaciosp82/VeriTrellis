@@ -1,0 +1,29 @@
+## ADDED Requirements
+
+### Requirement: REL-001 Assess release candidates
+
+The CLI SHALL assess a checked-out release candidate against a previous release from recorded evidence, resolving both revisions to commits and reporting scope, verified counts, regressions, failures, missing evidence, the quality gate decision and links to the supporting evidence, without running, publishing or signing anything.
+
+#### Scenario: REL-001-01 Resolve revisions to commits
+
+- **GIVEN** a previous release tag and a candidate tag
+- **WHEN** the caller verifies the candidate from its checkout
+- **THEN** the assessment names both tags with their commits, and a missing base, a base that is not an ancestor or a target other than the checkout is a command error with exit 3
+
+#### Scenario: REL-001-02 Approve a verified candidate
+
+- **GIVEN** a candidate whose criteria all have current passing evidence and no confirmed regression
+- **WHEN** the release policy passes
+- **THEN** the decision is APPROVED with exit 0, and every listed evidence record belongs to the candidate commit and links to its report anchor
+
+#### Scenario: REL-001-03 Block approval on missing evidence
+
+- **GIVEN** a candidate with criteria that lack current evidence, or a project without requirements
+- **WHEN** no confirmed violation already rejects it
+- **THEN** the decision is INCOMPLETE with exit 2 and each missing check is listed with its reason, even when a policy rule is waived
+
+#### Scenario: REL-001-04 Reject regressions and failures
+
+- **GIVEN** a candidate with a confirmed regression or failures that keep the verified share below the minimum
+- **WHEN** the release policy is evaluated, with defaults of 100 percent verified and zero regressions for omitted rules
+- **THEN** the decision is REJECTED with exit 1, the regression lists its base and candidate evidence, and an active exception waives only its own rule

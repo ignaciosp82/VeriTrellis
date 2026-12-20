@@ -23,15 +23,15 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Getwd, os.Stdout)
 	stop()
-	if errors.Is(err, errGateIncomplete) {
+	if errors.Is(err, errGateIncomplete) || errors.Is(err, errReleaseIncomplete) {
 		os.Exit(2)
 	}
-	if errors.Is(err, errGateFailed) {
+	if errors.Is(err, errGateFailed) || errors.Is(err, errReleaseRejected) {
 		os.Exit(1)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "vt:", err)
-		if len(os.Args) > 1 && os.Args[1] == "gate" {
+		if len(os.Args) > 1 && (os.Args[1] == "gate" || os.Args[1] == "release") {
 			os.Exit(3)
 		}
 		os.Exit(1)
@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate [--agent <name>]... [--force] [--check] | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] [--explicit-only] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate [--agent <name>]... [--force] [--check] | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | "+releaseUsage+" | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] [--explicit-only] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -76,6 +76,8 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return showReport(ctx, root, args[1:], out)
 	case args[0] == "gate":
 		return showGate(ctx, root, args[1:], out)
+	case len(args) > 1 && args[0] == "release" && args[1] == "verify":
+		return verifyRelease(ctx, root, args[2:], out)
 	case args[0] == "history":
 		return showHistory(ctx, root, args[1:], out)
 	case args[0] == "diff":

@@ -44,3 +44,7 @@ Use the [gate command](cli/gate.md) after collecting evidence. Save the JSON and
 The [downstream templates](../examples/downstream-js/) do this for GitHub Actions and GitLab CI: they save `vt-gate.json` and the badges with the reports and pass the job only on `PASSED`. [scripts/template_gate_pilot.py](../scripts/template_gate_pilot.py) checks that the job, the gate JSON and the gate badge agree for a passing change, a regression, a recovery, a push, a missing baseline and a first commit.
 
 The [JavaScript pilot](../scripts/gate_pilot.py) uses a minimum of 100 percent and a maximum of zero regressions. Removing the negative-discount guard yields one regression. Restoring it produces full coverage and zero regressions. A run before verification returns exit 2.
+
+## Release candidates
+
+[vt release verify](cli/release-verify.md) applies the same policy to a release candidate and its previous release. Rules the policy omits default to 100 percent verified and zero regressions, and missing evidence at the candidate blocks approval even when a rule is waived.

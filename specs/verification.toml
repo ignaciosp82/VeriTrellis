@@ -38,6 +38,18 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestQualityGates$", "./i
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.release-decision]
+selector = "veritrellis/internal/project::TestReleaseDecision"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestReleaseDecision$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.release-verification]
+selector = "veritrellis/cmd/vt::TestReleaseVerification"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestReleaseVerification$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 180
+
 [profiles.osv-outcomes]
 selector = "veritrellis/internal/project::TestOSVOutcomes"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVOutcomes$", "./internal/project"]

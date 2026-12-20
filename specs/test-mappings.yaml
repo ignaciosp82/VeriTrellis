@@ -179,6 +179,16 @@ requirements:
         tests: ["veritrellis/internal/project::TestQualityGates"]
       - id: GAT-001-04
         tests: ["veritrellis/internal/project::TestQualityGates"]
+  - id: REL-001
+    criteria:
+      - id: REL-001-01
+        tests: ["veritrellis/cmd/vt::TestReleaseVerification"]
+      - id: REL-001-02
+        tests: ["veritrellis/cmd/vt::TestReleaseVerification", "veritrellis/internal/project::TestReleaseDecision"]
+      - id: REL-001-03
+        tests: ["veritrellis/cmd/vt::TestReleaseVerification", "veritrellis/internal/project::TestReleaseDecision"]
+      - id: REL-001-04
+        tests: ["veritrellis/cmd/vt::TestReleaseVerification"]
   - id: SEC-001
     criteria:
       - id: SEC-001-01
