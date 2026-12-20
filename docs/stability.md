@@ -42,6 +42,7 @@ The [CLI reference](cli/README.md) lists every command. From v1.0.0:
 | Command | Exit codes |
 | --- | --- |
 | `vt gate` | 0 passed, 1 failed, 2 indeterminate, 3 command error. |
+| `vt release verify` | 0 approved, 1 rejected, 2 incomplete, 3 command error. |
 | All other commands | 0 on success, 1 on error. |
 
 A minor release may give a new meaning to a new exit code only for a new command or flag. Treat any nonzero code as a failure in CI.
@@ -116,13 +117,12 @@ A surface is deprecated in a minor release before its removal. The release notes
 Features still in progress join these rules when they ship in a release. Until then they are not covered:
 
 - Detection of unreliable (flaky) tests ([#55](https://github.com/ignaciosp82/VeriTrellis/issues/55)).
-- `vt release verify` ([#56](https://github.com/ignaciosp82/VeriTrellis/issues/56)).
 
 ## Current inventory
 
 CI checks that this list matches the CLI, the MCP server, the database and the release script.
 
-- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt integrate`, `vt mcp serve`.
+- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`.
 - Database schema version: 9.
 - Evidence bundle schema: `veritrellis.evidence/v1`.
