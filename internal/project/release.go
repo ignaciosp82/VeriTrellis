@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strconv"
@@ -104,7 +105,64 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 	if target == "" {
 		target = "HEAD"
 	}
-	report, err := GenerateReport(ctx, root, base)
+	root, cfg, err := verificationConfiguration(root)
+	if err != nil {
+		return ReleaseAssessment{}, err
+	}
+	head, err := cleanRevision(ctx, root, cfg.Storage.Database)
+	if err != nil {
+		return ReleaseAssessment{}, fmt.Errorf("cannot verify a release: %w", err)
+	}
+	resolved, err := resolveCommit(ctx, root, target)
+	if err != nil {
+		return ReleaseAssessment{}, err
+	}
+	if resolved != head {
+		return ReleaseAssessment{}, fmt.Errorf("target %s resolves to %s but the worktree is at %s; check out the target before verifying it", target, resolved, head)
+	}
+	sources, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
+	if err != nil {
+		return ReleaseAssessment{}, err
+	}
+	stale := errors.New("requirements out of sync: review vt requirements import, resolve conflicts and run vt requirements import --apply")
+	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, func(conn *sql.Conn, version int) error {
+		plan, err := buildPlan(ctx, conn, sources, version)
+		if err != nil {
+			return err
+		}
+		for _, entry := range plan {
+			if entry.Action != "unchanged" {
+				return stale
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, stale) {
+		// Mappings may already reference new criteria. Do not evaluate them against stale rows.
+		previous, files, err := changedFiles(ctx, root, base, head)
+		if err != nil {
+			return ReleaseAssessment{}, err
+		}
+		if previous == head {
+			return ReleaseAssessment{}, errors.New("base and target resolve to the same commit")
+		}
+		a := ReleaseAssessment{
+			Project: cfg.Project.Name, Base: ReleaseRevision{base, previous}, Target: ReleaseRevision{target, head},
+			EvaluatedAt: now.UTC(), Decision: ReleaseIncomplete, Reasons: []string{stale.Error()},
+			Scope:       ReleaseScope{ChangedFiles: len(files), UnknownImpact: len(files), Requirements: len(sources), AffectedRequirements: []string{}},
+			Requirement: map[string]int{}, Criterion: map[string]int{},
+			Regressions: []ReleaseFinding{}, Failures: []ReleaseFinding{}, Missing: []ReleaseFinding{}, Evidence: []ReleaseEvidence{},
+			Gate: GateDecision{Revision: head, Base: previous, EvaluatedAt: now.UTC(), Result: "INDETERMINATE", Rules: []GateRule{}},
+		}
+		for _, r := range sources {
+			a.Scope.Criteria += len(r.Criteria)
+		}
+		return a, nil
+	}
+	if err != nil {
+		return ReleaseAssessment{}, err
+	}
+	report, err := reportFromRequirements(ctx, root, base, cfg, items)
 	if err != nil {
 		return ReleaseAssessment{}, err
 	}
@@ -114,12 +172,8 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 	if report.Comparison == nil {
 		return ReleaseAssessment{}, fmt.Errorf("cannot compare with %s: %s", base, report.ComparisonIssue)
 	}
-	resolved, err := resolveCommit(ctx, root, target)
-	if err != nil {
-		return ReleaseAssessment{}, err
-	}
-	if resolved != report.Revision {
-		return ReleaseAssessment{}, fmt.Errorf("target %s resolves to %s but the worktree is at %s; check out the target before verifying it", target, resolved, report.Revision)
+	if head != report.Revision {
+		return ReleaseAssessment{}, errors.New("Git worktree changed during release verification; retry")
 	}
 	if report.Comparison.Base == report.Revision {
 		return ReleaseAssessment{}, errors.New("base and target resolve to the same commit")
@@ -164,7 +218,7 @@ func assessRelease(report VerificationReport, base, target ReleaseRevision, poli
 			for _, review := range criterion.ManualHistory {
 				if review.Current {
 					a.Evidence = append(a.Evidence, ReleaseEvidence{Requirement: requirement.ID, Criterion: criterion.ID, Kind: "manual",
-						ID: review.ID, Result: review.Result, Revision: review.Revision, Author: review.Author, Anchor: review.Anchor, Link: link(review.Anchor)})
+						ID: review.ID, Result: review.Result, Revision: review.Revision, Author: review.Author, ImportedFrom: review.ImportedFrom, Anchor: review.Anchor, Link: link(review.Anchor)})
 				}
 			}
 			finding := ReleaseFinding{Requirement: requirement.ID, Criterion: criterion.ID}
@@ -190,13 +244,15 @@ func assessRelease(report VerificationReport, base, target ReleaseRevision, poli
 					}
 					a.Failures = append(a.Failures, f)
 				}
+			}
+			switch {
 			case criterion.State == statePending && criterion.Manual:
 				finding.State, finding.Reason = "MISSING_EVIDENCE", "no manual review recorded at the target"
 				a.Missing = append(a.Missing, finding)
 			case criterion.State == statePending && len(criterion.Checks) == 0:
 				finding.State, finding.Reason = "MISSING_EVIDENCE", "no mapped test"
 				a.Missing = append(a.Missing, finding)
-			case criterion.State == statePending:
+			case !criterion.Manual:
 				for _, check := range criterion.Checks {
 					if check.State != statePending {
 						continue

@@ -33,3 +33,23 @@ The CLI SHALL assess a checked-out release candidate against a previous release 
 - **GIVEN** a candidate with a confirmed regression or failures that keep the verified share below the minimum
 - **WHEN** the release policy is evaluated, with defaults of 100 percent verified and zero regressions for omitted rules
 - **THEN** the decision is REJECTED with exit 1, the regression lists its base and candidate evidence, and an active exception waives only its own rule
+
+### Requirement: REL-002 Verify candidate scope and preserve assessment details
+
+Release verification SHALL require synchronized sources for approval, report each missing check independently of failures and retain imported review provenance.
+
+#### Scenario: REL-002-01 Detect stale imports without writing
+
+- **WHEN** requirements or criteria have been added, edited or removed since import
+- **THEN** the assessment returns INCOMPLETE with exit 2 and refresh instructions without changing the database
+- **AND** applying the import allows reassessment on the same commit
+
+#### Scenario: REL-002-02 Report mixed outcomes
+
+- **WHEN** a criterion has a regression and a missing check
+- **THEN** the missing selector and reason remain visible even with a waiver and an unwaived violation still rejects the candidate
+
+#### Scenario: REL-002-03 Preserve imported manual reviews
+
+- **WHEN** a signed manual review is imported and assessed
+- **THEN** its author, commit, origin and anchor agree with the report and the text summary counts it as imported
