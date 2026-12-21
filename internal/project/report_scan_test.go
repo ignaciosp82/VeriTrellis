@@ -11,10 +11,11 @@ func TestDependencyScanSummary(t *testing.T) {
 		return ReportEvidence{Result: result, Selector: "web/package-lock.json", Current: current, Scan: summary}
 	}
 	check := func(state string) CheckStatus { return CheckStatus{Selector: "web/package-lock.json", State: state} }
-	lockfiles := map[string]lockfileScan{}
+	lockfiles := map[scanTarget]targetScan{}
 	add := func(name string, c CheckStatus, evidence []ReportEvidence, profile bool) {
-		if state, ok := scanCheck(c, evidence, profile); ok {
-			lockfiles[name] = lockfiles[name].worst(state)
+		if state, ok := scanCheck(c, evidence, "osv-scanner", profile); ok {
+			key := scanTarget{"osv-scanner", name}
+			lockfiles[key] = lockfiles[key].worst(state)
 		}
 	}
 	// One lockfile mapped to three criteria counts once, with its worst state.

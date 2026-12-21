@@ -92,6 +92,18 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVScannerEvidence$"
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.go-live]
+selector = "veritrellis"
+command = ["go", "-C", "examples/go-vulncheck/tools", "tool", "govulncheck", "-format", "json", "-C", "../../..", "./..."]
+result_format = "govulncheck"
+timeout_seconds = 300
+
+[profiles.go-native]
+selector = "veritrellis/internal/project::TestGoVulncheck"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestGoVulncheck$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 180
+
 [profiles.go-vulncheck]
 selector = "examples/go-vulncheck/policy.py::test_go_module"
 command = ["python"]

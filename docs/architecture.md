@@ -171,6 +171,10 @@ case whose `classname::name` equals the selector together with the exit status.
 See [JUnit XML reports](configuration.md#junit-xml-reports) for outcomes,
 limits and per-tool recipes.
 
+## govulncheck runner
+
+The [native Go runner](dependency-scanning.md#go-modules-with-govulncheck) validates the JSON stream against the selected module and stores call evidence and the database timestamp. Offline Docker runs need an image with a local database, toolchain and dependencies.
+
 ## OSV-Scanner runner
 
 Use `result_format = "osv-scanner"` for dependency policies. vt reads the
@@ -193,7 +197,7 @@ The approved command runs in `/work`, a temporary copy of the exact Git
 archive. Files excluded by Git's `export-ignore` are absent from this copy.
 The host workspace and repository metadata are outside the container.
 Image pulls are disabled during verification. The existing generic, Go,
-pytest, JUnit XML and OSV-Scanner result formats can run inside the container. A JUnit XML
+pytest, JUnit XML, govulncheck and OSV-Scanner result formats can run inside the container. A JUnit XML
 command writes to `/tmp/vt-junit`, and vt receives that directory as an archive
 on standard output while the command's own output goes to standard error.
 

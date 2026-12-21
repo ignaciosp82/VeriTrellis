@@ -93,7 +93,7 @@ type bundleAutomated struct {
 	EvidenceOrigin  string `json:"evidence_origin"`
 	ContextPortable string `json:"context_portable"`
 	ContextStrict   string `json:"context_strict"`
-	// Scan carries the findings of osv-scanner evidence.
+	// Scan carries the findings of native scanner evidence.
 	Scan *ScanSummary `json:"scan,omitempty"`
 }
 
@@ -609,7 +609,7 @@ func validateRecords(records bundleRecords, revision string) error {
 			return err
 		}
 		if !slices.Contains([]string{"PASSED", "FAILED", "SKIPPED", "TIMEOUT", "ERROR"}, record.Result) ||
-			!validFailureKind(record.Result, record.FailureKind) || !validScan(record.Scan, record.Result) ||
+			!validFailureKind(record.Result, record.FailureKind) || !validScan(record.Scan, record.Result) || (record.Scan != nil && record.Scan.Go != nil && record.Scan.Go.Module != record.Selector) ||
 			record.Selector == "" || record.Profile == "" || record.DurationMS < 0 ||
 			!contextHashHex.MatchString(record.ContextPortable) || !contextHashHex.MatchString(record.ContextStrict) {
 			return fmt.Errorf("evidence %s is malformed", record.UID)

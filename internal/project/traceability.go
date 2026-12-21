@@ -45,7 +45,7 @@ type HistoricalEvidence struct {
 	Recorded             string `json:"recorded_at"`
 	ImportedFrom         string `json:"imported_from,omitempty"`
 	FailureKind          string `json:"failure_kind,omitempty"`
-	// Scan is the normalized dependency scan behind osv-scanner evidence.
+	// Scan is the normalized dependency scan behind native scanner evidence.
 	Scan              *ScanSummary `json:"scan,omitempty"`
 	profile, planHash string
 	exitCode          *int

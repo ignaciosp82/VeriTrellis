@@ -36,14 +36,14 @@ Publish the directory alongside the report. Image paths are relative to the gene
 | `criteria.svg` | Verified acceptance criteria divided by all criteria | 115/115 |
 | `direct-tests.svg` | Verified criteria with at least one current passing direct test divided by all criteria | 99/115 = 86.1% |
 | `regressions.svg` | Confirmed regressions against the base. Missing comparison evidence prevents a green zero. | unavailable |
-| `security.svg` | Current [dependency scans](../dependency-scanning.md#show-it-as-a-badge): compliant, violations at or above the threshold, incomplete or unavailable | unavailable |
+| `security.svg` | Current [dependency scans](../dependency-scanning.md#show-it-as-a-badge): compliant, policy violations, incomplete or unavailable | unavailable |
 | `gate.svg` | Decision from the supplied policy, including any active exceptions | indeterminate |
 
-This repository has no `osv-scanner` profile, so its security badge is unavailable. The three new badge scenarios first appeared in this revision. Their current checks passed and their base results were missing. The [project policy](../../specs/badge-policy.toml) requires both 100% verified requirements and zero regressions. Only the first condition could be confirmed.
+The example predates the native Go scan, so security was unavailable in that run. Today the project scans its Go module with `govulncheck`. The three new badge scenarios first appeared in this revision. Their current checks passed and their base results were missing. The [project policy](../../specs/badge-policy.toml) requires both 100% verified requirements and zero regressions. Only the first condition could be confirmed.
 
 Verification passes when every requirement is verified, fails on confirmed failure and otherwise shows incomplete or unknown. Requirements and acceptance criteria use verified counts over all items in scope. Direct tests count verified criteria with passing direct tests over all criteria. This is criterion coverage, independent of line coverage.
 
-Green indicates success, red a confirmed failure, blue an informational percentage and grey incomplete or unavailable results. Missing comparisons and empty denominators show unavailable. The security badge counts each lockfile mapped to an `osv-scanner` profile once. It is green only when all of them have a current complete scan without violations, red with the number of violating findings when any current scan fails, and grey (incomplete) while a lockfile lacks a current scan or has only a broken one. The optional gate applies the same thresholds and exceptions as vt gate. Each file contains a label, value and color. The report link is optional.
+Green indicates success, red a confirmed failure, blue an informational percentage and grey incomplete or unavailable results. Missing comparisons and empty denominators show unavailable. The security badge counts each OSV lockfile and Go module once. It is green only when all of them have a current complete scan without violations, red with the number of violating findings when any current scan fails, and grey (incomplete) while a target lacks a current scan or has only a broken one. The optional gate applies the same thresholds and exceptions as vt gate. Each file contains a label, value and color. The report link is optional.
 
 ## Publishing badges in a README
 

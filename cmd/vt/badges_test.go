@@ -88,6 +88,9 @@ func TestSecurityBadge(t *testing.T) {
 		message, color string
 	}{
 		{project.DependencyScanSummary{}, true, "unavailable", greyBadge},
+		{project.DependencyScanSummary{Modules: 1, Compliant: 1}, true, "compliant", greenBadge},
+		{project.DependencyScanSummary{Modules: 1, Incomplete: 1}, true, "incomplete", greyBadge},
+		{project.DependencyScanSummary{Modules: 1, Violating: 1, Violations: 1}, true, "1 violation", redBadge},
 		{project.DependencyScanSummary{Lockfiles: 1, Violating: 1, Violations: 2}, false, "unavailable", greyBadge},
 		{project.DependencyScanSummary{Lockfiles: 2, Compliant: 1, Incomplete: 1}, true, "incomplete", greyBadge},
 		{project.DependencyScanSummary{Lockfiles: 2, Incomplete: 1, Violating: 1, Violations: 1}, true, "1 violation", redBadge},

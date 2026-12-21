@@ -145,6 +145,7 @@ See [test mappings](docs/test-mappings.md) and [profiles](docs/configuration.md#
 | `go-test-json` | One Go test from `go test -json`. |
 | `pytest` | One pytest node ID. |
 | `junit-xml` | One test case from a JUnit XML report: Jest, Vitest, Node, gotestsum, Maven, Gradle, pytest and more. See [JUnit XML reports](docs/configuration.md#junit-xml-reports). |
+| `govulncheck` | Check a Go module for calls to vulnerable symbols. See [Go dependency scans](docs/dependency-scanning.md#go-modules-with-govulncheck). |
 | `osv-scanner` | One lockfile scanned by OSV-Scanner, failing at `security.minimum_severity`. See [OSV-Scanner reports](docs/configuration.md#osv-scanner-reports). |
 
 Criteria that need human judgment are marked `manual: true` and recorded with
@@ -256,6 +257,9 @@ The server makes no network requests and collects no data. See
 [![Criteria with direct tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fdirect-tests.json&style=flat)][vt-report]
 [![Confirmed regressions](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fregressions.json&style=flat)][vt-report]
 [![Quality gate decision](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fgate.json&style=flat)][vt-report]
+[![Dependency security](https://img.shields.io/endpoint?url=https%3A%2F%2Fignaciosp82.github.io%2FVeriTrellis%2Fbadges%2Fsecurity.json&style=flat)][vt-report]
+
+The security badge reflects the last published scan of VeriTrellis against the public Go vulnerability database.
 
 Every push to `main` is verified with `vt` against its parent commit. CI
 publishes the badge JSON and the [HTML report][vt-report] to GitHub Pages, and

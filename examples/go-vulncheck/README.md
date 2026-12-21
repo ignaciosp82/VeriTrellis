@@ -3,7 +3,7 @@
 VeriTrellis checks its own Go module with
 [govulncheck](https://go.dev/doc/security/vuln/), the Go team's scanner, as part
 of [self-verification](../../docs/self-verification.md). It needs only Go and
-Python with pytest. From the repository root:
+Python with pytest. The native `go-live` profile (SEC-005-04) uses the public database and supplies the security badge. The following offline checks use committed advisories and run separately. From the repository root:
 
 ```sh
 python -m pytest examples/go-vulncheck/policy.py   # VeriTrellis's own module

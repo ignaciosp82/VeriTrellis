@@ -12,6 +12,8 @@
     "64748B": "muted",
   };
   const words = {
+    compliant: "cumple",
+    incomplete: "incompleta",
     passing: "superada",
     failing: "fallida",
     unavailable: "no disponible",
@@ -19,7 +21,11 @@
     passed: "aprobada",
     failed: "rechazada",
   };
-  const say = (text) => (spanish && words[text]) || text;
+  const say = (text) => {
+    if (!spanish) return text;
+    if (text === "1 violation") return "1 incumplimiento";
+    return words[text] || text.replace(/^(\d+) violations$/, "$1 incumplimientos");
+  };
 
   // Remember the language the visitor picked, so the root page does not
   // send them back to the other one.

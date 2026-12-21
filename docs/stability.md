@@ -66,7 +66,7 @@ The badge files written by [vt badges](cli/badges.md) keep their names. The `.js
 
 Because `veritrellis.toml` ignores unknown keys, an older release reading a newer configuration skips settings it does not know. Pin the vt version in CI, as the [downstream templates](../examples/downstream-js/) do, so every job reads the configuration the same way.
 
-Profiles keep their `result_format` values (`exit-code`, `go-test-json`, `pytest`, `junit-xml`, `osv-scanner`) and the way each one maps results to outcomes. The environment variables `VT_JUNIT_REPORT_DIR`, `VT_EVIDENCE_SIGNING_KEY` and the `{report_dir}` placeholder keep their meaning. Requirement importers keep reading the formats listed in [supported formats](architecture.md#select-an-importer). When an upstream format changes, vt may learn the new form in a minor release while it keeps reading the old one.
+Profiles keep their `result_format` values (`exit-code`, `go-test-json`, `pytest`, `junit-xml`, `osv-scanner`, `govulncheck`) and the way each one maps results to outcomes. The environment variables `VT_JUNIT_REPORT_DIR`, `VT_EVIDENCE_SIGNING_KEY` and the `{report_dir}` placeholder keep their meaning. Requirement importers keep reading the formats listed in [supported formats](architecture.md#select-an-importer). When an upstream format changes, vt may learn the new form in a minor release while it keeps reading the old one.
 
 ## Database schema and migrations
 

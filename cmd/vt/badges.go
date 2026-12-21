@@ -96,11 +96,11 @@ func verificationBadges(r project.VerificationReport, policy *project.GatePolicy
 }
 
 // securityBadge shows the current dependency scans. Green needs a current
-// complete scan of every lockfile with a scanner profile; any violation is red.
+// complete scan of every target with a scanner profile; any violation is red.
 func securityBadge(scans project.DependencyScanSummary, known bool) badge {
 	b := indicator("security", "security", "unavailable", greyBadge)
 	switch {
-	case !known || scans.Lockfiles == 0:
+	case !known || scans.Lockfiles+scans.Modules == 0:
 	case scans.Violating > 0:
 		b.Message, b.Color = strconv.Itoa(scans.Violations)+" violation", redBadge
 		if scans.Violations != 1 {

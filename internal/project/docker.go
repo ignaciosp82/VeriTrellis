@@ -133,11 +133,11 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	switch plan.ResultFormat {
 	case "junit-xml":
 		output.limit = junitReportLimit + 1<<20 // tar headers and padding
-	case "osv-scanner":
+	case "osv-scanner", "govulncheck":
 		output.limit = osvOutputLimit
 		cmd.Stderr = &diagnostics
 	}
-	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" || plan.ResultFormat == "junit-xml" || plan.ResultFormat == "osv-scanner" {
+	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" || plan.ResultFormat == "junit-xml" || isScanner(plan.ResultFormat) {
 		cmd.Stdout = &output
 		cmd.WaitDelay = time.Second
 	}
@@ -149,7 +149,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 		}
 		if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 			result.Outcome = "TIMEOUT"
-			if plan.ResultFormat == "osv-scanner" {
+			if isScanner(plan.ResultFormat) {
 				result.Outcome, result.Scan = scanOutcome(plan, result, output, diagnostics)
 			}
 			return result, nil
@@ -192,7 +192,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 		} else {
 			result.Outcome, result.FailureKind = junitOutcome(reports, plan.Selector, code)
 		}
-	case plan.ResultFormat == "osv-scanner":
+	case isScanner(plan.ResultFormat):
 		result.Outcome, result.Scan = scanOutcome(plan, result, output, diagnostics)
 	}
 	return result, nil

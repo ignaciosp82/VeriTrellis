@@ -125,7 +125,33 @@ def summarize(preview, results, passed, counts=None):
     )
 
 
+def check_live_scan(report, badge):
+    """Keep the published security metric tied to the real module scan."""
+    scans = [e.get("scan", {}) for req in report["requirements"] for c in req["criteria"]
+             if c["id"] == "SEC-005-04" for e in c["evidence_history"]
+             if e["current"] and e["profile"] == "go-live" and e["result"] == "PASSED"]
+    go = scans[0].get("go", {}) if len(scans) == 1 else {}
+    if (go.get("module") != "veritrellis" or go.get("database") != "https://vuln.go.dev"
+            or go.get("scanner_version") != "v1.11.0" or not go.get("db_last_modified")
+            or badge.get("message") != "compliant"):
+        raise RuntimeError("Missing current public govulncheck evidence or inconsistent security badge")
+
+
 class SelectionTest(unittest.TestCase):
+    def test_live_scan(self):
+        go = {"module": "veritrellis", "database": "https://vuln.go.dev",
+              "scanner_version": "v1.11.0", "db_last_modified": "2026-01-02T00:00:00Z"}
+        evidence = {"profile": "go-live", "current": True, "result": "PASSED", "scan": {"go": go}}
+        criterion = {"id": "SEC-005-04", "evidence_history": [evidence]}
+        report = {"requirements": [{"criteria": [criterion]}]}
+        badge = {"message": "compliant"}
+        check_live_scan(report, badge)
+        with self.assertRaises(RuntimeError):
+            check_live_scan(report, {"message": "unavailable"})
+        go["database"] = "file:///fixture"
+        with self.assertRaises(RuntimeError):
+            check_live_scan(report, badge)
+
     def test_container_junit_check_rejects_reports_in_the_worktree(self):
         script = Path(__file__).resolve().parents[1] / "examples/isolation/junit_check.py"
         with tempfile.TemporaryDirectory() as work, tempfile.TemporaryDirectory() as outside:
@@ -365,6 +391,8 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         if execution_error is not None:
             raise execution_error
         check_selected(checks, run_data["results"])
+        if compare_parent and not docker:
+            check_live_scan(report, json.loads((scratch / "badges/security.json").read_text(encoding="utf-8")))
         if not docker:
             retained = scratch / "missing-comparison"
             if retained.is_dir():
