@@ -106,6 +106,14 @@ func writeReleaseAssessment(out io.Writer, a project.ReleaseAssessment) error {
 			fmt.Fprintln(&b)
 		}
 	}
+	fmt.Fprintf(&b, "Verified scope changes: %d\n", len(a.ScopeChanges))
+	for _, c := range a.ScopeChanges {
+		fmt.Fprintf(&b, "  %s %s / %s %s [%s]", c.State, c.Requirement, c.Criterion, c.Selector, c.Profile)
+		if c.Base != nil {
+			fmt.Fprintf(&b, " base evidence %d", c.Base.ID)
+		}
+		fmt.Fprintf(&b, " target evidence %d\n", c.Head.ID)
+	}
 	section("Regressions", a.Regressions)
 	section("Failures", a.Failures)
 	section("Missing evidence", a.Missing)

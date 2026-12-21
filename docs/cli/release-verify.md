@@ -39,6 +39,17 @@ Without `--policy`, a release needs 100 percent verified requirements and no con
 
 The assessment lists the scope (changed files, files with unknown impact, potentially affected requirements), requirement and criterion counts, regressions with their base and target evidence, failing checks, missing evidence with its reason, the gate rules and every current evidence record with its commit, signer for imported bundles, report anchor and link.
 
+## Verified scope changes
+
+Run `vt requirements import --apply` on clean checkouts of both commits in the same database. This records the scope at each revision. Evidence bundles alone do not include the base import snapshot.
+
+The assessment lists passing automated checks separately under `scope_changes` in JSON and **Verified scope changes** in text. These checks do not count as regressions or gaps in the release comparison.
+
+- `ADDED` requires stable requirement and criterion IDs, a base import that omits that criterion and current passing evidence at the target. An extra check on an existing criterion still needs a baseline.
+- `REVISED` requires passes at both commits. VeriTrellis reads the original specification from Git at the same path (up to 16 MiB) and checks that restoring the criterion title and body alone makes the base evidence match the verification plan. Both evidence references are included.
+
+If the base import is unknown, the original definition cannot be established or the execution context also changed, the unresolved comparison still blocks approval. General `vt gate` and `vt report` output keeps the original comparison.
+
 ## Examples
 
 ```sh
@@ -56,6 +67,7 @@ Reason: maximum_regressions failed: observed 1, threshold 0
 Scope: 2 changed files, 2 with unknown impact, 0 potentially affected requirements
 Requirements: 1 (VERIFIED 0, FAILED 1, PARTIALLY_VERIFIED 0, NEEDS_REVIEW 0)
 Criteria: 2 (VERIFIED 1, FAILED 1, PENDING 0)
+Verified scope changes: 0
 Regressions: 1
   REGRESSION REQ-001 / SC-001 behavior [behavior] base evidence 1 PASSED target evidence 3 FAILED
 Failures: 1
