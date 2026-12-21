@@ -52,8 +52,8 @@ jobs:
           done
           vt report --format html --base v0.8.0 > "$out/report.html"
           vt release verify --base v0.8.0 --target v0.9.0-rc.1 --report-url report.html --format json > "$out/release.json" || { head -c 2000 "$out/release.json"; exit 1; }
-          jq '{decision,base,target,criterion_states,regressions}' "$out/release.json"
-          jq -e '.decision == "APPROVED" and .gate.result == "PASSED" and (.scope_changes|map(select(.state=="REVISED"))|length)==0 and (.scope_changes|map(select(.state=="ADDED"))|length)==27 and (.missing_evidence|length)==0 and (.failures|length)==0 and (.regressions|length)==0 and (.gate.rules|all(.waived == false))' "$out/release.json"
+          jq "{decision,base,target,criterion_states,regressions,gate:.gate,changes:(.scope_changes|map([.state,.criterion,.selector])),missing_evidence,failures}" "$out/release.json"
+          jq -e '.decision == "APPROVED" and .gate.result == "PASSED" and (.scope_changes|map(select(.state=="REVISED"))|length)==0 and (.scope_changes|map(select(.state=="ADDED"))|length)==28 and (.missing_evidence|length)==0 and (.failures|length)==0 and (.regressions|length)==0 and (.gate.rules|all(.waived == false))' "$out/release.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
