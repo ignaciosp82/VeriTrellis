@@ -193,6 +193,14 @@ requirements:
         tests: ["veritrellis/internal/project::TestQualityGates"]
       - id: GAT-001-04
         tests: ["veritrellis/internal/project::TestQualityGates"]
+  - id: REL-003
+    criteria:
+      - id: REL-003-01
+        tests: [release-assessment]
+      - id: REL-003-02
+        tests: [release-assessment]
+      - id: REL-003-03
+        tests: [release-assessment]
   - id: REL-002
     criteria:
       - id: REL-002-01

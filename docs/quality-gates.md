@@ -47,4 +47,4 @@ The [JavaScript pilot](../scripts/gate_pilot.py) uses a minimum of 100 percent a
 
 ## Release candidates
 
-[vt release verify](cli/release-verify.md) applies the same policy to a release candidate and its previous release. Rules the policy omits default to 100 percent verified and zero regressions, and missing evidence at the candidate blocks approval even when a rule is waived.
+[vt release verify](cli/release-verify.md) applies the same policy to a release candidate and its previous release. For a release, verified additions and revised criteria with matching historical evidence are [reported separately](cli/release-verify.md#verified-scope-changes) from regression gaps. Rules the policy omits default to 100 percent verified and zero regressions, and missing evidence at the candidate blocks approval even when a rule is waived.

@@ -60,6 +60,62 @@ class ReleaseAssessment(unittest.TestCase):
             run(root, "vt", "requirements", "import", "--apply")
         self.assertEqual(self.assess(2)["scope"]["requirements"], 0)
 
+    def test_verified_scope_changes(self):
+        root = self.root
+        prepare(root)
+        verify(root, 0)
+        self.spec.write_text(self.original.replace("Execute", "Revised") +
+                             "\n#### Scenario: SC-003 Added\n")
+        self.mapping.write_text(self.mapping.read_text().split("  - id: REQ-002")[0] +
+                                "      - id: SC-003\n        tests: [smoke]\n")
+        commit(root, "openspec", "mapping.yaml")
+        run(root, "vt", "requirements", "import", "--apply")
+        verify(root, 0)
+        self.assertEqual(self.assess(2)["missing_evidence"][0]["criterion"], "SC-003")
+        verify(root, 0, criterion="SC-003")
+        result = self.assess(0)
+        changes = {c["criterion"]: c for c in result["scope_changes"]}
+        self.assertEqual(changes["SC-003"]["state"], "ADDED")
+        self.assertNotIn("base_evidence", changes["SC-003"])
+        self.assertEqual(changes["SC-001"]["state"], "REVISED")
+        self.assertEqual(changes["SC-001"]["base_evidence"]["result"], "PASSED")
+        for change in changes.values():
+            self.assertEqual(change["head_evidence"]["result"], "PASSED")
+        text = run(root, "vt", "release", "verify", "--base", "HEAD^")
+        for state in ("ADDED", "REVISED"):
+            self.assertIn(state, text)
+        evolution = report(root, "--base", "HEAD^")["evolution"]
+        self.assertEqual(evolution["counts"], {"INCOMPARABLE": 1, "MISSING_EVIDENCE": 1})
+        policy = root.parent / "gate.toml"
+        policy.write_text("[quality_gates]\nmaximum_regressions=0\n")
+        run(root, "vt", "gate", "--base", "HEAD^", "--policy", str(policy), expected=2)
+        (root.parent / "fail").touch()
+        verify(root, 1, criterion="SC-003")
+        self.assertEqual(self.assess(1)["failures"][0]["criterion"], "SC-003")
+
+    def test_context_drift_with_edited_criterion(self):
+        root = self.root
+        prepare(root)
+        verify(root, 0)
+        self.spec.write_text(self.original.replace("Execute", "Revised"))
+        self.config.write_text(self.config.read_text().replace('"check.py"', '"check.py", "changed"'))
+        commit(root, "openspec", "veritrellis.toml")
+        run(root, "vt", "requirements", "import", "--apply")
+        verify(root, 0)
+        self.assertEqual(self.assess(2)["scope_changes"], [])
+
+    def test_missing_base_evidence_and_unknown_scope(self):
+        root = self.root
+        prepare(root)
+        for note in ("base import only", "no base import"):
+            (root / "note").write_text(note)
+            commit(root, "note")
+            verify(root, 0)
+            self.assertEqual(self.assess(2)["scope_changes"], [])
+            if note == "base import only":
+                (root / "note").write_text("unobserved")
+                commit(root, "note")
+
     def test_mixed_checks(self):
         root = self.root
         self.mapping.write_text(self.mapping.read_text().replace("[smoke]", "[smoke, second]", 1))
