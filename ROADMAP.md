@@ -6,7 +6,15 @@ Planned work lives in [GitHub milestones](https://github.com/ignaciosp82/VeriTre
 
 | Release | Focus |
 | --- | --- |
-| [v0.8.0](https://github.com/ignaciosp82/VeriTrellis/milestone/4) | Release verification: a consolidated `vt release verify` assessment, detection of unreliable tests and documented v1.0 stability commitments. |
+| [v0.9.0](https://github.com/ignaciosp82/VeriTrellis/milestone/5) | Improve performance and memory use on large projects and long verification histories. |
+
+### Planned improvements for v0.9.0
+
+- [#95](https://github.com/ignaciosp82/VeriTrellis/issues/95) Index SQLite evidence lookups by criterion and recording time.
+- [#96](https://github.com/ignaciosp82/VeriTrellis/issues/96) Bound memory use when changed files share impact graph modules.
+- [#97](https://github.com/ignaciosp82/VeriTrellis/issues/97) Avoid evaluating the whole project for every MCP requirements page.
+- [#98](https://github.com/ignaciosp82/VeriTrellis/issues/98) Reduce memory use and queries when looking for flaky checks.
+- [#99](https://github.com/ignaciosp82/VeriTrellis/issues/99) Read only the revisions and evidence needed for a release assessment.
 
 Issues without a milestone are [unscheduled](https://github.com/ignaciosp82/VeriTrellis/issues?q=is%3Aissue%20is%3Aopen%20no%3Amilestone). Released versions are listed in [DESIGN.md, Section 16](DESIGN.md#16-delivery-history) and on the [releases page](https://github.com/ignaciosp82/VeriTrellis/releases).
 
