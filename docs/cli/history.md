@@ -75,7 +75,8 @@ Inspect the attempts behind a requirement with vt history <id>.
 - Each flag lists the evidence IDs behind it in recording order. Read them with `vt history <id>`.
 - To collect samples, approve the same plan several times on a clean commit, for example `for i in 1 2 3 4 5; do vt verify --requirement DIS-001 --criterion DIS-001-01 --profile negative-discount --approve DIGEST; done`. The digest stays the same while the plan does.
 - Flags are informative: they do not change `vt status`, gates or badges, and no test is disabled.
-- MCP clients read the same JSON, without `--all`, through the `get_flaky_checks` tool of [vt mcp serve](mcp.md).
+- Without `--all`, vt counts every group from aggregated outcomes and reads attempts only for the listed checks. `--all` reads every attempt once.
+- MCP clients read the same JSON, without `--all`, through the `get_flaky_checks` tool of [vt mcp serve](mcp.md). It returns the listed checks in pages of up to 500 (100 by default) with all their evidence IDs, plus `total` and a `next_cursor` for the next page.
 
 ```sh
 vt history --flaky

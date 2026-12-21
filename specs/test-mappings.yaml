@@ -139,6 +139,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
       - id: EVD-010-04
         tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
+      - id: EVD-010-05
+        tests: ["veritrellis/internal/project::TestTestQualityListedAttempts"]
   - id: EXE-001
     criteria:
       - id: EXE-001-01
@@ -346,6 +348,8 @@ requirements:
     criteria:
       - id: MCP-005-01
         tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
+      - id: MCP-005-02
+        tests: ["veritrellis/internal/localmcp::TestFlakyChecksPages", "veritrellis/cmd/vt::TestFlakyChecks"]
   - id: AGT-001
     criteria:
       - id: AGT-001-01
