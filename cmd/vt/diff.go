@@ -145,7 +145,7 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 		return errors.New("BLOCKED: approval does not match the changed-check batch; run with --dry-run first")
 	}
 	var incomplete bool
-	shared := project.NewSharedRuns()
+	shared := project.NewSharedRuns(report.Plans)
 	for _, plan := range report.Plans {
 		result, err := shared.Execute(ctx, plan, plan.Approval)
 		if err != nil {

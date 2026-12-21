@@ -46,7 +46,7 @@ vt verify --requirement DIS-001 --criterion DIS-001-01 --profile negative-discou
 Result: PASSED DIS-001 / DIS-001-01 [negative-discount], evidence 1
 ```
 
-A batch (`--all` or `--changed`) runs each distinct check command once. Criteria that share a profile on the same snapshot, with the same command, environment, selector, result format and timeout, reuse that run's outcome, and each criterion still gets its own evidence record. The last line reports the shared runs:
+A batch (`--all` or `--changed`) runs each distinct check command once. Criteria that share a profile on the same snapshot, with the same command, environment, selector, result format and timeout, reuse that run's outcome, and each criterion still gets its own evidence record. Before a shared command starts, VeriTrellis prepares every check that shares it again from one snapshot of the project; if any of them changed after approval, the command does not start and nothing is recorded. Afterwards the whole group is recorded in one transaction, so the cost of a batch grows with its checks, not with their square. The last line reports the shared runs:
 
 ```text
 Ran 61 distinct check commands for 157 checks.

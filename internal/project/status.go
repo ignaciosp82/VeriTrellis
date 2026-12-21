@@ -247,30 +247,9 @@ func readCheckedRequirements(ctx context.Context, root, database string, include
 		if version < 2 {
 			return nil
 		}
-		activeOnly := version >= 6 && !includeRetired
-		rows, err := conn.QueryContext(ctx, `
-			SELECT coalesce(external_id, 'local:' || id) FROM requirement WHERE 1=1`+activeFilter(activeOnly)+` ORDER BY source, line, id`)
+		items, err = readRequirementList(ctx, conn, version >= 6 && !includeRetired)
 		if err != nil {
 			return err
-		}
-		defer rows.Close()
-		var ids []string
-		for rows.Next() {
-			var id string
-			if err := rows.Scan(&id); err != nil {
-				return err
-			}
-			ids = append(ids, id)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		for _, id := range ids {
-			item, err := readRequirement(ctx, conn, id, activeOnly)
-			if err != nil {
-				return err
-			}
-			items = append(items, item)
 		}
 		var criteria []*CriterionDetails
 		for i := range items {
@@ -281,4 +260,53 @@ func readCheckedRequirements(ctx context.Context, root, database string, include
 		return readHistories(ctx, conn, version, criteria, revisions...)
 	})
 	return items, err
+}
+
+// readActiveRequirements reads the active requirements and criteria without
+// their evidence history, which verification planning does not need.
+func readActiveRequirements(ctx context.Context, root, database string) ([]RequirementDetails, error) {
+	db, err := openReadOnlyDatabase(root, database)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	var items []RequirementDetails
+	err = databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
+		version, err := databaseVersion(ctx, conn, false)
+		if err != nil || version < 2 {
+			return err
+		}
+		items, err = readRequirementList(ctx, conn, version >= 6)
+		return err
+	})
+	return items, err
+}
+
+func readRequirementList(ctx context.Context, conn *sql.Conn, activeOnly bool) ([]RequirementDetails, error) {
+	rows, err := conn.QueryContext(ctx, `
+		SELECT coalesce(external_id, 'local:' || id) FROM requirement WHERE 1=1`+activeFilter(activeOnly)+` ORDER BY source, line, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var items []RequirementDetails
+	for _, id := range ids {
+		item, err := readRequirement(ctx, conn, id, activeOnly)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
 }

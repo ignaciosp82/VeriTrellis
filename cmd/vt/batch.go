@@ -28,7 +28,7 @@ func verifyAll(ctx context.Context, root, approval string, dryRun bool, format s
 		return errors.New("BLOCKED: approval does not match the full batch; run with --dry-run first")
 	}
 	failed := 0
-	shared := project.NewSharedRuns()
+	shared := project.NewSharedRuns(batch.Plans)
 	for _, plan := range batch.Plans {
 		result, err := shared.Execute(ctx, plan, plan.Approval)
 		if err != nil {

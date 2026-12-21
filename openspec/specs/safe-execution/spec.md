@@ -118,6 +118,12 @@ VeriTrellis SHALL preview and execute all criterion checks with configured profi
 - **WHEN** the operator executes the batch twice
 - **THEN** each distinct command runs once per batch, every criterion gets its own evidence record with the shared outcome, and the output reports the distinct runs
 
+#### Scenario: EXE-007-04 Check and record a shared run together
+
+- **GIVEN** an approved batch where several criteria share a check command and one of them changes after approval
+- **WHEN** the operator executes the batch
+- **THEN** VeriTrellis prepares every plan of the shared run again before its command starts, starts no command and records nothing when any of them changed, and otherwise runs the command once and records every plan of the run together with the same context as a single check
+
 ### Requirement: EXE-008 Verify the exact JUnit XML test case
 
 VeriTrellis SHALL use JUnit XML reports written during an approved execution to normalize the outcome of the exact test case selected by the profile.
