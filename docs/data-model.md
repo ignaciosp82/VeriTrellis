@@ -32,4 +32,4 @@ other result formats and evidence recorded before the upgrade.
 Version 9 adds `scan_json` to automated evidence: the normalized dependency
 scan of an `osv-scanner` profile (threshold, package count, findings with
 package, version, advisory and severity, violations, or the reason it could
-not be judged). It is empty for other result formats and older evidence.
+not be judged). The same column stores a native `govulncheck` scan with a `go` object for the scanner version, database, modification time, module inventory and uncalled advisories. Findings carry symbol, caller and optional fixed version. Other formats and older evidence leave the column empty.

@@ -74,12 +74,16 @@ func TestOSVScannerEvidence(t *testing.T) {
 		}
 		write(root, "fixtures/"+name, string(data))
 	}
+	write(root, "fixtures/go.json", `{"config":{"scanner_name":"govulncheck","scanner_version":"v1.11.0","scan_level":"symbol","scan_mode":"source","db":"https://vuln.go.dev","db_last_modified":"2026-01-02T00:00:00Z"}}
+{"SBOM":{"roots":["app/cmd"],"modules":[{"path":"app"},{"path":"lib","version":"v1.0.0"}]}}
+{"osv":{"id":"GO-TEST"}}
+{"finding":{"osv":"GO-TEST","fixed_version":"v1.1.0","trace":[{"module":"lib","version":"v1.0.0","package":"lib","function":"Parse"},{"package":"app/cmd","function":"main"}]}}`)
 	write(root, "openspec/specs/deps/spec.md", "## Requirements\n\n### Requirement: DEP-001 Locked dependencies\n\n"+
-		"#### Scenario: DEP-001-01 Fixed release\n\n#### Scenario: DEP-001-02 Affected release\n\n#### Scenario: DEP-001-03 Broken scan\n")
+		"#### Scenario: DEP-001-01 Fixed release\n\n#### Scenario: DEP-001-02 Affected release\n\n#### Scenario: DEP-001-03 Broken scan\n\n#### Scenario: DEP-001-04 Go module\n")
 	write(root, "mapping.yaml", "requirements:\n  - id: DEP-001\n    criteria:\n"+
 		"      - id: DEP-001-01\n        tests: [compliant/package-lock.json]\n"+
 		"      - id: DEP-001-02\n        tests: [violation/package-lock.json]\n"+
-		"      - id: DEP-001-03\n        tests: [broken/package-lock.json]\n")
+		"      - id: DEP-001-03\n        tests: [broken/package-lock.json]\n      - id: DEP-001-04\n        tests: [app]\n")
 	profile := func(name, selector, fixture string, exit int) string {
 		return fmt.Sprintf(`
 [profiles.%s]
@@ -111,7 +115,8 @@ ci = %q
 `, portabilityProjectID, severity, strings.Trim(strings.TrimSpace(public), `"`)) +
 			profile("compliant", "compliant/package-lock.json", "fixtures/osv-compliant.json", 0) +
 			profile("violation", "violation/package-lock.json", "fixtures/osv-violation.json", 1) +
-			profile("broken", "broken/package-lock.json", "fixtures/osv-violation.json", 127)
+			profile("broken", "broken/package-lock.json", "fixtures/osv-violation.json", 127) +
+			strings.Replace(profile("go", "app", "fixtures/go.json", 0), `result_format = "osv-scanner"`, `result_format = "govulncheck"`, 1)
 	}
 	write(root, "veritrellis.toml", config("high"))
 	git(root, "init", "--quiet")
@@ -134,7 +139,7 @@ ci = %q
 	if err := json.Unmarshal([]byte(okIn(root, "verify", "--all", "--dry-run", "--format", "json")), &batch); err != nil {
 		t.Fatal(err)
 	}
-	if len(batch.Checks) != 3 || batch.Checks[0].MinimumSeverity != "high" {
+	if len(batch.Checks) != 4 || batch.Checks[0].MinimumSeverity != "high" {
 		t.Fatalf("unexpected batch preview: %+v", batch)
 	}
 	output, err := vtIn(root, "verify", "--all", "--approve", batch.Approval)
@@ -173,6 +178,9 @@ ci = %q
 	if scan := scans["broken"]; scan.Error != "osv-scanner exited 127" || len(scan.Findings) != 0 {
 		t.Fatalf("broken scan: %+v", scan)
 	}
+	if scan := scans["go"]; scan == nil || scan.Go == nil || scan.Go.Module != "app" || scan.Violations != 1 || scan.Findings[0].Symbol != "lib.Parse" {
+		t.Fatalf("Go scan: %+v", scan)
+	}
 	security := func(want project.DependencyScanSummary, message, color string) {
 		t.Helper()
 		var report project.VerificationReport
@@ -192,11 +200,11 @@ ci = %q
 			t.Fatalf("security badge %+v, want %s %s", b, message, color)
 		}
 	}
-	security(project.DependencyScanSummary{Lockfiles: 3, Compliant: 1, Violating: 1, Incomplete: 1, Violations: 1}, "1 violation", redBadge)
+	security(project.DependencyScanSummary{Lockfiles: 3, Modules: 1, Compliant: 1, Violating: 2, Incomplete: 1, Violations: 2}, "2 violations", redBadge)
 	markdown := okIn(root, "report", "--format", "markdown")
 	html := okIn(root, "report", "--format", "html")
 	for _, text := range []string{markdown, html} {
-		if !strings.Contains(text, "lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)") || !strings.Contains(text, "Scan error: osv-scanner exited 127") {
+		if !strings.Contains(text, "lib.Parse called from app/cmd.main, fixed in v1.1.0") || !strings.Contains(text, "2026-01-02T00:00:00Z") || !strings.Contains(text, "lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)") || !strings.Contains(text, "Scan error: osv-scanner exited 127") {
 			t.Fatalf("the report does not show the scan:\n%s", text)
 		}
 	}
@@ -209,10 +217,10 @@ ci = %q
 	git(filepath.Dir(target), "-c", "core.autocrlf=false", "clone", "--quiet", root, target)
 	okIn(target, "init")
 	okIn(target, "requirements", "import", "--apply")
-	if imported := okIn(target, "evidence", "import", bundle); !strings.Contains(imported, "Imported automated evidence: 3") {
+	if imported := okIn(target, "evidence", "import", bundle); !strings.Contains(imported, "Imported automated evidence: 4") {
 		t.Fatalf("unexpected import:\n%s", imported)
 	}
-	if again := okIn(target, "evidence", "import", bundle); !strings.Contains(again, "Already present: 3") {
+	if again := okIn(target, "evidence", "import", bundle); !strings.Contains(again, "Already present: 4") {
 		t.Fatalf("reimport:\n%s", again)
 	}
 	var copied project.VerificationReport
@@ -237,7 +245,7 @@ ci = %q
 		t.Fatalf("critical threshold:\n%s", result)
 	}
 	// Scans of the previous revision are not current.
-	security(project.DependencyScanSummary{Lockfiles: 3, Compliant: 1, Incomplete: 2}, "incomplete", greyBadge)
+	security(project.DependencyScanSummary{Lockfiles: 3, Modules: 1, Compliant: 1, Incomplete: 3}, "incomplete", greyBadge)
 
 	// Green needs a current complete scan of every mapped lockfile.
 	write(root, "mapping.yaml", "requirements:\n  - id: DEP-001\n    criteria:\n"+

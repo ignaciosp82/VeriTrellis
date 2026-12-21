@@ -610,6 +610,18 @@ requirements:
           - "veritrellis/cmd/vt::TestSecurityBadge"
       - id: BDG-002-02
         tests: ["veritrellis/cmd/vt::TestOSVScannerEvidence"]
+      - id: BDG-002-03
+        tests: ["veritrellis/cmd/vt::TestOSVScannerEvidence", "veritrellis/cmd/vt::TestSecurityBadge"]
+  - id: SEC-005
+    criteria:
+      - id: SEC-005-01
+        tests: ["veritrellis/internal/project::TestGoVulncheck"]
+      - id: SEC-005-02
+        tests: ["veritrellis/internal/project::TestGoVulncheck"]
+      - id: SEC-005-03
+        tests: ["veritrellis/cmd/vt::TestOSVScannerEvidence", "veritrellis/internal/project::TestGoVulncheck"]
+      - id: SEC-005-04
+        tests: [veritrellis, ci-check-selection]
   - id: SEC-004
     criteria:
       - id: SEC-004-01

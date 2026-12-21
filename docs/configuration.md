@@ -60,6 +60,7 @@ Each named profile has a selector matching a mapped test, an argument array and 
 | `go-test-json` | Use `package::TestName` and a matching `go test -json -count=1 -run ...` invocation. See [project profiles](../specs/verification.toml). |
 | `pytest` | Use an exact node such as `tests/test_views.py::test_restore[compact]`. Set `command = ["python"]`. The interpreter must have pytest installed. |
 | `junit-xml` | Use `classname::name` from the report. The command writes JUnit XML to `{report_dir}` or `VT_JUNIT_REPORT_DIR`. See [JUnit XML reports](#junit-xml-reports). |
+| `govulncheck` | Use the module path from `go.mod` and run a [source scan](dependency-scanning.md#go-modules-with-govulncheck) at symbol level with JSON output. |
 | `osv-scanner` | Use the scanned lockfile's path, such as `web/package-lock.json`. The command runs OSV-Scanner with `--format json --all-packages -L` on that file. See [OSV-Scanner reports](#osv-scanner-reports). |
 
 ## Dependency graph

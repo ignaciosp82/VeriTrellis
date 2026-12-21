@@ -58,7 +58,7 @@ type VerificationResult struct {
 	FailureKind string
 	ExitCode    *int
 	Duration    time.Duration
-	// Scan is the normalized dependency scan of an osv-scanner profile.
+	// Scan is the normalized dependency scan of a native scanner profile.
 	Scan *ScanSummary
 }
 
@@ -159,6 +159,10 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 	case "junit-xml":
 		if err := validateJUnitProfile(profile); err != nil {
 			return resolvedProfile{}, err
+		}
+	case "govulncheck":
+		if !validModule(profile.Selector) {
+			return resolvedProfile{}, errors.New("govulncheck selector must be the Go module path declared in go.mod")
 		}
 	case "osv-scanner":
 		if err := validateOSVProfile(profile); err != nil {
@@ -468,8 +472,8 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 	}
 	var output goTestOutput
 	var diagnostics stderrTail
-	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "osv-scanner" {
-		if plan.ResultFormat == "osv-scanner" {
+	if plan.ResultFormat == "go-test-json" || isScanner(plan.ResultFormat) {
+		if isScanner(plan.ResultFormat) {
 			output.limit = osvOutputLimit
 			cmd.Stderr = &diagnostics
 		}
@@ -506,15 +510,18 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 			result.Outcome, result.FailureKind = junitOutcome(reports, plan.Selector, *result.ExitCode)
 		}
 	}
-	if plan.ResultFormat == "osv-scanner" {
+	if isScanner(plan.ResultFormat) {
 		result.Outcome, result.Scan = scanOutcome(plan, result, output, diagnostics)
 	}
 	return result
 }
 
-// scanOutcome judges an OSV-Scanner run. Without an exit status, such as after
+// scanOutcome judges a native dependency scan. Without an exit status, such as after
 // a timeout or a failed start, the run keeps its outcome and the summary says why.
 func scanOutcome(plan VerificationPlan, result VerificationResult, output goTestOutput, diagnostics stderrTail) (string, *ScanSummary) {
+	if plan.ResultFormat == "govulncheck" {
+		return goScanOutcome(plan.Selector, result, output, diagnostics)
+	}
 	switch {
 	case result.ExitCode != nil:
 		root := plan.Root

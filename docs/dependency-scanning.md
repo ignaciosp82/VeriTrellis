@@ -22,13 +22,13 @@ treat it like any other check.
 ## Show it as a badge
 
 [`vt badges`](cli/badges.md) writes a `security` badge from the current scans.
-It is green (`compliant`) only when every lockfile with an `osv-scanner`
-profile has a current complete scan with no violation, red (`2 violations`)
-when any current scan fails the threshold, and grey otherwise: `incomplete`
-when a lockfile has no current scan or only a broken one, `unavailable` when
-the project has no scanner profile. The JSON report counts the same lockfiles
-under `summary.dependency_scans`. govulncheck checks go through a pytest
-wrapper and are not part of the badge.
+The badge is green (`compliant`) when every mapped OSV lockfile and Go module has
+a current, complete passing scan. A confirmed violation takes precedence and
+turns the badge red. Missing or broken scans are grey (`incomplete`), as is
+the absence of scan targets (`unavailable`). The JSON report counts
+`lockfiles` and `modules` separately under `summary.dependency_scans`. Each
+target contributes its worst current state once, even across several criteria.
+The badge describes the published revision and its advisory snapshot.
 
 ## Configure the check
 
@@ -178,23 +178,42 @@ advisory, GHSA-r5fr-rjxr-66jc.
 
 ## Go modules with govulncheck
 
-For a Go module, [govulncheck](https://go.dev/doc/security/vuln/) also tells
-whether your code calls the vulnerable function. VeriTrellis checks its own
-module this way; [examples/go-vulncheck](../examples/go-vulncheck/) has a
-pytest wrapper that turns its JSON into `PASSED`, `FAILED` or `ERROR`, because
-vt has no native govulncheck format. Two things differ from OSV-Scanner:
+Use the exact module path declared by `go.mod` as the selector and map it to
+a criterion. For example, with a pinned govulncheck on PATH:
 
-- govulncheck exits 0 in JSON mode, with or without findings. Decide from the
-  `finding` messages: one whose first trace frame has a `function` is a called
-  vulnerability.
-- An empty or unreadable `-db file://` directory scans as clean. Check the
-  `db_last_modified` value in the `config` message. Without `-db` it uses
-  vuln.go.dev, always current.
+```toml
+[profiles.go-live]
+selector = "example.org/myapp"
+command = ["govulncheck", "-format", "json", "./..."]
+result_format = "govulncheck"
+timeout_seconds = 300
+```
 
-The Go database has no severity labels, so the policy is every called
-vulnerability.
+By default [govulncheck](https://go.dev/doc/security/vuln/) queries the public
+Go vulnerability database. The approved command controls the package pattern
+and advisory source. Use `./...` for the whole module. For an offline scan,
+pass `-db file:///path/to/db` before the package pattern. Keep a versioned
+snapshot and check the recorded date. vt cannot tell whether a snapshot is
+the newest available.
 
-## Accept a known advisory
+- A zero exit permits evaluation. vt requires a source scan at symbol level,
+  a scanner version, database identity and modification time, and an SBOM
+  containing the selected module with roots inside it.
+- A finding with a function in the first trace frame fails the policy.
+  vt counts each advisory, module and symbol combination once and shows the
+  caller and available fix. Module and package findings without a call are
+  informational. OSV severity settings do not apply.
+- A failed process or incoherent stream yields `ERROR`. A timeout yields
+  `TIMEOUT`. Neither supplies confirmed findings.
+- Reports and signed bundles retain `scan.go` with the module inventory,
+  database metadata and `not_called` IDs. The inventory includes the root
+  module and the standard library when listed in the SBOM.
+
+[VeriTrellis's profile](../specs/verification.toml) invokes the pinned tool
+from a separate Go module. Its [offline fixtures](../examples/go-vulncheck/)
+exercise known outcomes independently of live advisories.
+
+## Accept a known OSV-Scanner advisory
 
 To accept a finding for a while, add an `osv-scanner.toml` next to the
 lockfile. It applies to that directory only:
@@ -209,7 +228,7 @@ reason = "template() never receives untrusted input"
 The scanner drops the advisory from its output until that date. Commit the file
 so the exception is reviewed and tied to a revision.
 
-## Limits
+## OSV-Scanner limits
 
 - vt requires a GitHub severity label. Advisories without one, which can
   happen outside GitHub-reviewed ecosystems, end as `ERROR` until you accept

@@ -8,6 +8,7 @@ A profile in `veritrellis.toml` has a `selector` that matches a mapped test exac
 | `go-test-json` | `package::TestName` | `go test -json -count=1 -run ^TestName$ ./pkg` |
 | `pytest` | Exact pytest node, such as `tests/test_views.py::test_restore[compact]` | `command = ["python"]`; the interpreter needs pytest |
 | `junit-xml` | `classname::name` from the report | Any tool that writes JUnit XML to `{report_dir}` |
+| `govulncheck` | Module path from `go.mod` | `govulncheck -format json ./...` fails policy for called vulnerable symbols |
 | `osv-scanner` | The scanned lockfile's path, such as `web/package-lock.json` | `osv-scanner scan source --all-packages --format json -L web/package-lock.json`; `security.minimum_severity` decides `FAILED` |
 
 ```toml
@@ -43,4 +44,4 @@ Pitfalls:
 
 ## Other checks as profiles
 
-Anything that exits 0 on success can be a check: an HTTP contract test against an OpenAPI document or a mutation test that must kill a mutant. For a dependency policy use the `osv-scanner` format, which records `ERROR` for a broken scan instead of `FAILED`. Map each check to the criterion it proves, like any test.
+Anything that exits 0 on success can be a check: an HTTP contract test against an OpenAPI document or a mutation test that must kill a mutant. For a dependency policy use `govulncheck` for Go calls or `osv-scanner` for severity. Each records `ERROR` for a broken scan instead of `FAILED`. Map each check to the criterion it proves, like any test.

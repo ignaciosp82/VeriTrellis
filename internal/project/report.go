@@ -34,24 +34,24 @@ type ReportSummary struct {
 	LastEvidence             string         `json:"last_evidence,omitempty"`
 	ConfirmedRegressions     int            `json:"confirmed_regressions"`
 	BlockedChecks            int            `json:"blocked_checks"`
-	// DependencyScans summarizes the current osv-scanner evidence by lockfile.
+	// DependencyScans summarizes the current dependency evidence by target.
 	DependencyScans DependencyScanSummary `json:"dependency_scans"`
 }
 
-// DependencyScanSummary counts the lockfiles checked by osv-scanner profiles
-// at the report revision. A lockfile mapped to several criteria counts once,
+// DependencyScanSummary counts the targets checked by native scanner profiles
+// at the report revision. A target mapped to several criteria counts once,
 // with its worst state: violating, then incomplete, then compliant.
 type DependencyScanSummary struct {
 	Lockfiles int `json:"lockfiles"`
-	// Compliant lockfiles have a current complete scan with no violation.
+	Modules   int `json:"modules"`
+	// Compliant targets have a current complete scan with no violation.
 	Compliant int `json:"compliant"`
-	// Violating lockfiles have a current scan with a finding at or above the
-	// minimum severity.
+	// Violating targets have a confirmed policy violation.
 	Violating int `json:"violating"`
-	// Incomplete lockfiles have no current scan or only one that could not be
+	// Incomplete targets have no current scan or only one that could not be
 	// judged.
 	Incomplete int `json:"incomplete"`
-	// Violations adds up the violating findings of each violating lockfile.
+	// Violations adds up the violating findings of each violating target.
 	Violations int `json:"violations"`
 }
 
@@ -92,7 +92,7 @@ type ReportEvidence struct {
 	Current     bool   `json:"current"`
 	// ImportedFrom names the trusted signer and bundle of imported evidence.
 	ImportedFrom string `json:"imported_from,omitempty"`
-	// Scan is the normalized dependency scan behind osv-scanner evidence.
+	// Scan is the normalized dependency scan behind native scanner evidence.
 	Scan *ScanSummary `json:"scan,omitempty"`
 }
 
@@ -158,14 +158,14 @@ func reportFromRequirements(ctx context.Context, root, base string, cfg configur
 	}
 	var pendingManual bool
 	configured := make(map[string]bool)
-	scanned := make(map[string]bool)
+	scanned := make(map[scanTarget]bool)
 	for _, profile := range cfg.Profiles {
 		configured[profile.Selector] = true
-		if profile.ResultFormat == "osv-scanner" {
-			scanned[profile.Selector] = true
+		if isScanner(profile.ResultFormat) {
+			scanned[scanTarget{profile.ResultFormat, profile.Selector}] = true
 		}
 	}
-	lockfiles := make(map[string]lockfileScan)
+	scans := make(map[scanTarget]targetScan)
 	for i, requirement := range status.Requirements {
 		item := items[i]
 		row := ReportRequirement{ID: requirement.ID, Title: requirement.Title, State: requirement.State,
@@ -178,8 +178,11 @@ func reportFromRequirements(ctx context.Context, root, base string, cfg configur
 				if !configured[check.Selector] {
 					entry.MissingProfile = true
 				}
-				if state, ok := scanCheck(check, entry.Evidence, scanned[check.Selector]); ok {
-					lockfiles[check.Selector] = lockfiles[check.Selector].worst(state)
+				for _, scanner := range []string{"osv-scanner", "govulncheck"} {
+					target := scanTarget{scanner, check.Selector}
+					if state, ok := scanCheck(check, entry.Evidence, scanner, scanned[target]); ok {
+						scans[target] = scans[target].worst(state)
+					}
 				}
 			}
 			row.Criteria = append(row.Criteria, entry)
@@ -187,7 +190,7 @@ func reportFromRequirements(ctx context.Context, root, base string, cfg configur
 		}
 		report.Requirements = append(report.Requirements, row)
 	}
-	report.Summary.DependencyScans = summarizeScans(lockfiles)
+	report.Summary.DependencyScans = summarizeScans(scans)
 	if report.Comparison != nil {
 		report.Evolution = summarizeEvolution(report.Comparison, report.Requirements)
 	}
@@ -206,11 +209,13 @@ func reportFromRequirements(ctx context.Context, root, base string, cfg configur
 	return report, nil
 }
 
-// lockfileScan is the state of one scanned lockfile: 0 compliant,
-// 1 incomplete, 2 violating.
-type lockfileScan struct{ rank, violations int }
+type scanTarget struct{ scanner, selector string }
 
-func (a lockfileScan) worst(b lockfileScan) lockfileScan {
+// targetScan is the state of one scanned target: 0 compliant,
+// 1 incomplete, 2 violating.
+type targetScan struct{ rank, violations int }
+
+func (a targetScan) worst(b targetScan) targetScan {
 	if b.rank > a.rank {
 		return b
 	}
@@ -220,36 +225,41 @@ func (a lockfileScan) worst(b lockfileScan) lockfileScan {
 	return a
 }
 
-// scanCheck classifies a check as a dependency scan when an osv-scanner
+// scanCheck classifies a check as a dependency scan when a native scanner
 // profile handles its selector or it has current scan evidence. Only a current
 // complete scan decides compliance; anything else is incomplete.
-func scanCheck(check CheckStatus, evidence []ReportEvidence, profile bool) (lockfileScan, bool) {
-	state := lockfileScan{rank: 1}
+func scanCheck(check CheckStatus, evidence []ReportEvidence, scanner string, profile bool) (targetScan, bool) {
+	state := targetScan{rank: 1}
 	found, passed := false, false
 	for _, item := range evidence {
-		if !item.Current || item.Scan == nil || item.Selector != check.Selector {
+		if !item.Current || item.Scan == nil || item.Scan.Scanner != scanner || item.Selector != check.Selector {
 			continue
 		}
 		found = true
 		switch {
 		case item.Result == "FAILED" && item.Scan.Error == "" && item.Scan.Violations > 0:
-			state = state.worst(lockfileScan{rank: 2, violations: item.Scan.Violations})
+			state = state.worst(targetScan{rank: 2, violations: item.Scan.Violations})
 		case item.Result == "PASSED" && item.Scan.Error == "":
 			passed = true
 		}
 	}
 	if !found && !profile {
-		return lockfileScan{}, false
+		return targetScan{}, false
 	}
 	if state.rank < 2 && passed && check.State == stateVerified {
-		state = lockfileScan{}
+		state = targetScan{}
 	}
 	return state, true
 }
 
-func summarizeScans(lockfiles map[string]lockfileScan) DependencyScanSummary {
-	summary := DependencyScanSummary{Lockfiles: len(lockfiles)}
-	for _, scan := range lockfiles {
+func summarizeScans(scans map[scanTarget]targetScan) DependencyScanSummary {
+	var summary DependencyScanSummary
+	for target, scan := range scans {
+		if target.scanner == "govulncheck" {
+			summary.Modules++
+		} else {
+			summary.Lockfiles++
+		}
 		switch scan.rank {
 		case 0:
 			summary.Compliant++

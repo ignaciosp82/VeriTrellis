@@ -23,17 +23,21 @@ type ScanFinding struct {
 	Package  string `json:"package"`
 	Version  string `json:"version"`
 	Advisory string `json:"advisory"`
-	Severity string `json:"severity"`
+	Severity string `json:"severity,omitempty"`
+	Symbol   string `json:"symbol,omitempty"`
+	Caller   string `json:"caller,omitempty"`
+	Fixed    string `json:"fixed_version,omitempty"`
 }
 
 // ScanSummary is the normalized dependency scan kept with the evidence. A
 // scan that could not be judged has an Error and no findings.
 type ScanSummary struct {
 	Scanner         string        `json:"scanner"`
-	MinimumSeverity string        `json:"minimum_severity"`
+	MinimumSeverity string        `json:"minimum_severity,omitempty"`
+	Go              *GoScan       `json:"go,omitempty"`
 	Packages        int           `json:"packages"`
 	Findings        []ScanFinding `json:"findings"`
-	// Violations counts the findings at or above the minimum severity.
+	// Violations counts findings that violate the scanner policy.
 	Violations int    `json:"violations"`
 	Error      string `json:"error,omitempty"`
 }
@@ -130,7 +134,10 @@ func normalizeOSV(output []byte, truncated bool, root, selector string, exitCode
 				Vulnerabilities []struct {
 					ID               string `json:"id"`
 					DatabaseSpecific struct {
-						Severity any `json:"severity"`
+						Severity any    `json:"severity,omitempty"`
+						Symbol   string `json:"symbol,omitempty"`
+						Caller   string `json:"caller,omitempty"`
+						Fixed    string `json:"fixed_version,omitempty"`
 					} `json:"database_specific"`
 				} `json:"vulnerabilities"`
 			} `json:"packages"`
@@ -217,13 +224,16 @@ func validScan(scan *ScanSummary, result string) bool {
 	if scan == nil {
 		return true
 	}
-	if scan.Scanner != "osv-scanner" || severityRank(scan.MinimumSeverity) < 0 || scan.Findings == nil || scan.Packages < 0 {
+	if scan.Scanner == "govulncheck" {
+		return validGoScan(scan, result)
+	}
+	if scan.Go != nil || scan.Scanner != "osv-scanner" || severityRank(scan.MinimumSeverity) < 0 || scan.Findings == nil || scan.Packages < 0 {
 		return false
 	}
 	violations := 0
 	for _, finding := range scan.Findings {
 		if strings.TrimSpace(finding.Package) == "" || strings.TrimSpace(finding.Version) == "" ||
-			strings.TrimSpace(finding.Advisory) == "" || severityRank(finding.Severity) < 0 {
+			strings.TrimSpace(finding.Advisory) == "" || finding.Symbol != "" || finding.Caller != "" || finding.Fixed != "" || severityRank(finding.Severity) < 0 {
 			return false
 		}
 		if severityRank(finding.Severity) >= severityRank(scan.MinimumSeverity) {
@@ -252,6 +262,9 @@ func ScanLines(scan *ScanSummary) []string {
 	}
 	if scan.Error != "" {
 		return []string{"Scan error: " + scan.Error}
+	}
+	if scan.Go != nil {
+		return goScanLines(scan)
 	}
 	lines := []string{fmt.Sprintf("Scan: %s, %s, %d at or above %s",
 		plural(scan.Packages, "package"), plural(len(scan.Findings), "finding"), scan.Violations, scan.MinimumSeverity)}

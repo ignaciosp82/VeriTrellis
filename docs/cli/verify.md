@@ -52,6 +52,8 @@ A batch (`--all` or `--changed`) runs each distinct check command once. Criteria
 Ran 61 distinct check commands for 157 checks.
 ```
 
+A [`govulncheck`](../dependency-scanning.md#go-modules-with-govulncheck) result lists the database timestamp, called symbols, callers and available fixes. Uncalled advisories are informational.
+
 An [`osv-scanner`](../configuration.md#osv-scanner-reports) check prints its scan under the result, highest severity first, or the reason it could not be judged:
 
 ```text

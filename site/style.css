@@ -139,6 +139,7 @@ section { padding: 4.5rem 0 1rem; }
   flex-direction: column;
   gap: 0.3rem;
 }
+.badges [data-badge="security"] { grid-column: 1 / -1; }
 .stat-label { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
 .stat-value { font-family: var(--mono); font-size: clamp(1rem, 3.2vw, 1.35rem); font-weight: 700; overflow-wrap: anywhere; }
 .stat.ok { border-top-color: var(--ok); }
