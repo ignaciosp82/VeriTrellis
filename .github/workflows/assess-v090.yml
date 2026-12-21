@@ -1,0 +1,62 @@
+name: Assess v0.9.0-rc.1
+on:
+  push:
+    branches: [claude/assess-v090-rc1]
+permissions:
+  contents: read
+jobs:
+  assess:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.9.0-rc.1
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate the official binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "98702284e0d97662f55ff5e0b0e8eec63a7ac7bd"
+          python -m pip install pytest -r examples/http-contract/requirements.txt
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/dist"
+          gh release download v0.9.0-rc.1 -D "$RUNNER_TEMP/dist"
+          python scripts/release.py verify v0.9.0-rc.1 "$RUNNER_TEMP/dist"
+          tar -xf "$RUNNER_TEMP/dist/vt_0.9.0-rc.1_linux_amd64.tar.gz" -C "$RUNNER_TEMP" vt
+          "$RUNNER_TEMP/vt" --version
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Collect evidence at both tags and assess the release
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          echo /veritrellis.toml >> .git/info/exclude
+          for tag in v0.8.0 v0.9.0-rc.1; do
+            git checkout --detach "$tag"
+            cp specs/verification.toml veritrellis.toml
+            vt init
+            vt requirements import --apply
+            vt verify --all --dry-run --format json > "$out/$tag-plan.json"
+            vt verify --all --approve "$(jq -er .approval "$out/$tag-plan.json")" || test $? = 1
+            vt report --format json > "$out/$tag-report.json"
+            jq .summary.criterion_states "$out/$tag-report.json"
+          done
+          vt report --format html --base v0.8.0 > "$out/report.html"
+          vt release verify --base v0.8.0 --target v0.9.0-rc.1 --report-url report.html --format json > "$out/release.json" || { head -c 2000 "$out/release.json"; exit 1; }
+          jq '{decision,base,target,criterion_states,regressions}' "$out/release.json"
+          jq -e '.decision == "APPROVED" and .gate.result == "PASSED" and (.scope_changes|map(select(.state=="REVISED"))|length)==0 and (.scope_changes|map(select(.state=="ADDED"))|length)==27 and (.missing_evidence|length)==0 and (.failures|length)==0 and (.regressions|length)==0 and (.gate.rules|all(.waived == false))' "$out/release.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-assessment
+          path: ${{ runner.temp }}/out
+
