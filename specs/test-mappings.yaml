@@ -290,6 +290,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestChangedVerificationReportsRegression"]
       - id: EXE-007-03
         tests: ["veritrellis/cmd/vt::TestSharedBatchRuns"]
+      - id: EXE-007-04
+        tests: ["veritrellis/cmd/vt::TestBatchRunGroups"]
   - id: CI-003
     criteria:
       - id: CI-003-01
