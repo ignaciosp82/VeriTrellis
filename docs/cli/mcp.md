@@ -42,6 +42,9 @@ counts, gaps, scope changes, regressions and recoveries.
 checks that both passed and failed on one revision and execution context, mixed
 checks below `quality.minimum_attempts`, and checks with timeouts or execution
 errors, each with its evidence IDs. Consistent checks are only counted.
+Listed checks come in pages of up to `limit` (100 by default, at most 500)
+with `total` and `next_cursor`, like `list_requirements`; each check keeps
+all its evidence IDs.
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 

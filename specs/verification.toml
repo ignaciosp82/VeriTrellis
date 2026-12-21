@@ -561,3 +561,15 @@ selector = "veritrellis/internal/project::TestEvidenceIntegrity"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceIntegrity$", "./internal/project"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.flaky-listed-attempts]
+selector = "veritrellis/internal/project::TestTestQualityListedAttempts"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestTestQualityListedAttempts$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.flaky-pages]
+selector = "veritrellis/internal/localmcp::TestFlakyChecksPages"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestFlakyChecksPages$", "./internal/localmcp"]
+result_format = "go-test-json"
+timeout_seconds = 120
