@@ -31,7 +31,10 @@ The server waits for a client handshake. A tools/list response includes get_proj
 without criteria. `list_requirements` is paginated: it returns up to `limit`
 requirements (50 by default, at most 200), the `total` that match, and a
 `next_cursor` to pass back for the next page. A cursor from another revision or
-filter is rejected.
+filter is rejected. The server evaluates the project once for the first page and
+reuses that result for later pages while the commit, configuration, mappings,
+imported requirements, recorded evidence and profile executables stay the same.
+Any change makes the next page evaluate the project again.
 With a [dependency graph](../configuration.md#dependency-graph), `get_affected_requirements`
 also returns `inferred` criteria with their dependency path and `unknown_reasons`, read from the graph at HEAD.
 `get_verification_trend` returns the same data as `vt history --trend --format json`
@@ -42,6 +45,9 @@ counts, gaps, scope changes, regressions and recoveries.
 checks that both passed and failed on one revision and execution context, mixed
 checks below `quality.minimum_attempts`, and checks with timeouts or execution
 errors, each with its evidence IDs. Consistent checks are only counted.
+Listed checks come in pages of up to `limit` (100 by default, at most 500)
+with `total` and `next_cursor`, like `list_requirements`; each check keeps
+all its evidence IDs.
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 

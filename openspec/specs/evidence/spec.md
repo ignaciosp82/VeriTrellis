@@ -226,6 +226,12 @@ VeriTrellis SHALL export the evidence of one commit as a signed bundle and impor
 - **WHEN** the user runs `vt history --flaky --all`
 - **THEN** the attempts form two consistent groups with different contexts, each reporting two contexts, and neither is flagged
 
+#### Scenario: EVD-010-05 Read attempts only for listed checks
+
+- **GIVEN** a long history where most groups are consistent and a few are flaky or have execution errors
+- **WHEN** the user runs `vt history --flaky` without `--all`
+- **THEN** every group is counted from aggregated outcomes, attempts are read only for the listed groups, and the listed checks, their order, counts and evidence IDs equal those of `--all` restricted to the listed groups
+
 ### Requirement: EVD-011 Preserve historical scope and comparable outcomes
 
 VeriTrellis SHALL preserve historical evidence and distinguish missing context from comparable observations.

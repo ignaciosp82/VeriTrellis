@@ -139,6 +139,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
       - id: EVD-010-04
         tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
+      - id: EVD-010-05
+        tests: ["veritrellis/internal/project::TestTestQualityListedAttempts"]
   - id: EXE-001
     criteria:
       - id: EXE-001-01
@@ -337,10 +339,19 @@ requirements:
       - id: MCP-004-02
         tests:
           - "veritrellis/internal/localmcp::TestPageRequirementsRejectsForeignCursors"
+      - id: MCP-004-03
+        tests:
+          - "veritrellis/internal/localmcp::TestStatusPagesEvaluateOncePerSnapshot"
+          - "veritrellis/internal/localmcp::TestStatusPagesReevaluateChangedInputs"
+          - "veritrellis/internal/localmcp::TestStatusPagesWithoutToken"
+          - "veritrellis/internal/localmcp::TestStatusPagesBoundSnapshots"
+          - "veritrellis/internal/project::TestReadOnlyStatusToken"
   - id: MCP-005
     criteria:
       - id: MCP-005-01
         tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
+      - id: MCP-005-02
+        tests: ["veritrellis/internal/localmcp::TestFlakyChecksPages", "veritrellis/cmd/vt::TestFlakyChecks"]
   - id: AGT-001
     criteria:
       - id: AGT-001-01

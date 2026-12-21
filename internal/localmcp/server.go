@@ -131,6 +131,7 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		unavailable = fmt.Errorf("%w; start the server with --project <path> pointing to a project initialized with vt init", unavailable)
 	}
 	status := func(ctx context.Context) (project.Status, error) { return project.ReadOnlyStatus(ctx, root) }
+	pages := newStatusPages(status, func(ctx context.Context) (string, error) { return project.ReadOnlyStatusToken(ctx, root) })
 	inspect := func(ctx context.Context, id string) (project.RequirementDetails, error) {
 		if strings.TrimSpace(id) == "" || len(id) > 256 {
 			return project.RequirementDetails{}, errors.New("id must be a nonempty requirement ID of at most 256 bytes")
@@ -147,11 +148,7 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		default:
 			return requirementList{}, fmt.Errorf("unknown requirement state %q", in.State)
 		}
-		data, err := status(ctx)
-		if err != nil {
-			return requirementList{}, err
-		}
-		return pageRequirements(data, in.State, in.Limit, in.Cursor, in.Summary)
+		return pages.list(ctx, in)
 	})
 	addQuery(server, unavailable, "get_requirement_details", "Requirement details", "Read an imported requirement, its criteria, links and historical evidence.", func(ctx context.Context, in requirementInput) (project.RequirementDetails, error) {
 		return inspect(ctx, in.ID)
@@ -202,8 +199,12 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		}
 		return trendView(trend, in.Summary), nil
 	})
-	addQuery(server, unavailable, "get_flaky_checks", "Flaky checks", "Flag checks that both passed and failed on the same revision and execution context, once quality.minimum_attempts passing or failing attempts exist, with the evidence IDs behind each flag. Mixed checks with fewer attempts are UNCONFIRMED; timeouts and execution errors are listed separately and never count as failures. Consistent checks without execution errors are only counted.", func(ctx context.Context, _ emptyInput) (project.TestQuality, error) {
-		return project.ReadTestQuality(ctx, root, false)
+	addQuery(server, unavailable, "get_flaky_checks", "Flaky checks", "Flag checks that both passed and failed on the same revision and execution context, once quality.minimum_attempts passing or failing attempts exist, with the evidence IDs behind each flag. Mixed checks with fewer attempts are UNCONFIRMED; timeouts and execution errors are listed separately and never count as failures. Consistent checks without execution errors are only counted. Listed checks come in pages of up to 500 (100 by default) with all their evidence IDs; pass next_cursor for the next page.", func(ctx context.Context, in flakyInput) (flakyResult, error) {
+		quality, err := project.ReadTestQuality(ctx, root, false)
+		if err != nil {
+			return flakyResult{}, err
+		}
+		return pageFlaky(quality, in.Limit, in.Cursor)
 	})
 	return server
 }

@@ -70,12 +70,24 @@ VeriTrellis SHALL provide a project-scoped MCP server over stdio with typed quer
 - **WHEN** a client passes it after the revision, the state filter or the requirement list changed
 - **THEN** the server rejects the request and asks for the first page
 
+#### Scenario: MCP-004-03 Evaluate the project once per listing
+
+- **GIVEN** a clean worktree and a client that follows `next_cursor` through a listing, with or without a state filter
+- **WHEN** nothing that status reads changes between pages
+- **THEN** the server evaluates project status once for the whole listing, and new evidence, a reimport, a new commit or a changed configuration, mapping or profile executable makes the next page evaluate status again, with the same order and cursor checks
+
 ### Requirement: MCP-005 Expose flaky checks
 
-`get_flaky_checks` SHALL return the same analysis as `vt history --flaky --format json` without executing checks or changing the project database.
+`get_flaky_checks` SHALL return the same analysis as `vt history --flaky --format json`, with the listed checks in pages that keep every evidence ID, without executing checks or changing the project database.
 
 #### Scenario: MCP-005-01 Match the CLI flaky analysis through MCP
 
 - **GIVEN** a project with a flaky check, a timeout-only check and consistent checks
 - **WHEN** an MCP client calls `get_flaky_checks`
 - **THEN** the result equals the CLI JSON and the database is unchanged
+
+#### Scenario: MCP-005-02 Page flaky checks without dropping evidence
+
+- **GIVEN** more listed checks than one page
+- **WHEN** an MCP client follows `next_cursor` from the first `get_flaky_checks` page until it is absent
+- **THEN** every listed check appears once with all its evidence IDs, each page carries the counts and the `total` of listed checks, and a cursor issued before the listed checks changed is rejected
