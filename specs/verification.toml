@@ -374,6 +374,36 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestPageRequirementsReje
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.mcp-page-snapshots]
+selector = "veritrellis/internal/localmcp::TestStatusPagesEvaluateOncePerSnapshot"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesEvaluateOncePerSnapshot$", "./internal/localmcp"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-page-reevaluation]
+selector = "veritrellis/internal/localmcp::TestStatusPagesReevaluateChangedInputs"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesReevaluateChangedInputs$", "./internal/localmcp"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-page-without-token]
+selector = "veritrellis/internal/localmcp::TestStatusPagesWithoutToken"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesWithoutToken$", "./internal/localmcp"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-page-bounds]
+selector = "veritrellis/internal/localmcp::TestStatusPagesBoundSnapshots"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesBoundSnapshots$", "./internal/localmcp"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.status-token]
+selector = "veritrellis/internal/project::TestReadOnlyStatusToken"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestReadOnlyStatusToken$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.verification-history]
 selector = "veritrellis/cmd/vt::TestVerificationHistory"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationHistory$", "./cmd/vt"]

@@ -335,6 +335,13 @@ requirements:
       - id: MCP-004-02
         tests:
           - "veritrellis/internal/localmcp::TestPageRequirementsRejectsForeignCursors"
+      - id: MCP-004-03
+        tests:
+          - "veritrellis/internal/localmcp::TestStatusPagesEvaluateOncePerSnapshot"
+          - "veritrellis/internal/localmcp::TestStatusPagesReevaluateChangedInputs"
+          - "veritrellis/internal/localmcp::TestStatusPagesWithoutToken"
+          - "veritrellis/internal/localmcp::TestStatusPagesBoundSnapshots"
+          - "veritrellis/internal/project::TestReadOnlyStatusToken"
   - id: MCP-005
     criteria:
       - id: MCP-005-01

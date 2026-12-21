@@ -131,6 +131,7 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		unavailable = fmt.Errorf("%w; start the server with --project <path> pointing to a project initialized with vt init", unavailable)
 	}
 	status := func(ctx context.Context) (project.Status, error) { return project.ReadOnlyStatus(ctx, root) }
+	pages := newStatusPages(status, func(ctx context.Context) (string, error) { return project.ReadOnlyStatusToken(ctx, root) })
 	inspect := func(ctx context.Context, id string) (project.RequirementDetails, error) {
 		if strings.TrimSpace(id) == "" || len(id) > 256 {
 			return project.RequirementDetails{}, errors.New("id must be a nonempty requirement ID of at most 256 bytes")
@@ -147,11 +148,7 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		default:
 			return requirementList{}, fmt.Errorf("unknown requirement state %q", in.State)
 		}
-		data, err := status(ctx)
-		if err != nil {
-			return requirementList{}, err
-		}
-		return pageRequirements(data, in.State, in.Limit, in.Cursor, in.Summary)
+		return pages.list(ctx, in)
 	})
 	addQuery(server, unavailable, "get_requirement_details", "Requirement details", "Read an imported requirement, its criteria, links and historical evidence.", func(ctx context.Context, in requirementInput) (project.RequirementDetails, error) {
 		return inspect(ctx, in.ID)
