@@ -72,3 +72,10 @@ When `impact.graph` is configured, VeriTrellis SHALL trace changed files through
 - **GIVEN** a graph that is invalid at the base revision and valid at the head revision
 - **WHEN** the operator runs `vt diff` or previews `vt verify --changed`
 - **THEN** the head graph is used, the base graph is ignored with a warning, and the command succeeds
+
+#### Scenario: REG-003-08 Share traversals of files in the same modules
+
+- **GIVEN** many changed files, some in the same modules, some in overlapping modules, on a graph with cycles
+- **WHEN** vt traces them through reverse dependencies
+- **THEN** files in the same modules share one traversal, each traversal keeps only the modules it reached, and every predecessor and distance equals that of a separate full traversal per file
+
