@@ -75,7 +75,7 @@ The SQLite database records its schema version in `PRAGMA user_version` and its 
 - **Forward only, automatic.** A command that writes, such as `vt init`, `vt requirements import`, `vt verify`, `vt evidence add-manual` or `vt evidence import`, upgrades an older database in one transaction. A failed upgrade leaves the database unchanged.
 - **Reads do not upgrade.** `vt status`, `vt report`, `vt history`, `vt gate`, `vt badges` and MCP open the database read-only and read older schemas as they are.
 - **No downgrade.** A release refuses a database written by a newer schema with `unsupported schema version`. Keep a copy of the database before you try a newer release if you may go back.
-- **Evidence is kept.** Migrations add tables and columns and fill new columns with defaults. They never delete or rewrite recorded outcomes. Evidence recorded before an upgrade keeps unknown values for data that did not exist then, such as provenance or failure kind.
+- **Evidence is kept.** Migrations add tables, columns and indexes and fill new columns with defaults. They never delete or rewrite recorded outcomes. Evidence recorded before an upgrade keeps unknown values for data that did not exist then, such as provenance or failure kind.
 - **Every 1.x release reads every earlier 1.x database.** A major release may drop the upgrade path from schemas older than the previous major release. Its notes say which.
 
 The database is local state, not an exchange format. Do not commit it or share it between machines. Move evidence with [evidence bundles](#evidence-bundles) instead. Its tables and columns may change in any release, so do not query it directly: use JSON output or MCP.
@@ -122,6 +122,6 @@ CI checks that this list matches the CLI, the MCP server, the database and the r
 
 - Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
-- Database schema version: 9.
+- Database schema version: 10.
 - Evidence bundle schema: `veritrellis.evidence/v1`.
 - Release targets: `windows/amd64`, `windows/arm64`, `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`.

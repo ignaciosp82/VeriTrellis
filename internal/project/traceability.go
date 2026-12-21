@@ -121,6 +121,16 @@ func readRequirementHistory(ctx context.Context, root, database, id string, incl
 }
 
 func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, criteria []CriterionDetails) error {
+	pointers := make([]*CriterionDetails, len(criteria))
+	for i := range criteria {
+		pointers[i] = &criteria[i]
+	}
+	return readHistories(ctx, conn, version, pointers)
+}
+
+// readHistories reads the automated and manual evidence of many criteria with a few
+// queries instead of two per criterion.
+func readHistories(ctx context.Context, conn *sql.Conn, version int, criteria []*CriterionDetails) error {
 	if version >= 3 {
 		if err := readEvidence(ctx, conn, criteria, version); err != nil {
 			return err
@@ -130,6 +140,31 @@ func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, crit
 		return readManualEvidence(ctx, conn, criteria, version)
 	}
 	return nil
+}
+
+// historyBatch bounds the criteria of one evidence query below SQLite's parameter limit.
+const historyBatch = 500
+
+// historyBatches splits criteria into groups for one IN query each. Every group maps the
+// row IDs it queries, in its parameter order, to the criteria that receive their evidence.
+func historyBatches(criteria []*CriterionDetails) []map[int64][]*CriterionDetails {
+	var batches []map[int64][]*CriterionDetails
+	for start := 0; start < len(criteria); start += historyBatch {
+		batch := make(map[int64][]*CriterionDetails)
+		for _, criterion := range criteria[start:min(start+historyBatch, len(criteria))] {
+			batch[criterion.rowID] = append(batch[criterion.rowID], criterion)
+		}
+		batches = append(batches, batch)
+	}
+	return batches
+}
+
+func batchIDs(batch map[int64][]*CriterionDetails) []any {
+	ids := make([]any, 0, len(batch))
+	for id := range batch {
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly bool) (RequirementDetails, error) {
@@ -165,7 +200,8 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly 
 
 // readEvidence lists evidence newest first by recording time. Imported records keep the
 // exporter's time, so row IDs alone would let an older bundle override a newer local run.
-func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
+// Schema 10 indexes criterion, time and ID, so each batch is read in index order without a sort.
+func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDetails, version int) error {
 	columns := "'unclassified', 'unknown', '', '', '', '', '', ''"
 	if version >= 9 {
 		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json"
@@ -176,17 +212,20 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetai
 	} else if version >= 5 {
 		columns = "evidence_type, evidence_origin, '', '', '', '', '', ''"
 	}
-	for i := range criteria {
+	for _, batch := range historyBatches(criteria) {
+		ids := batchIDs(batch)
 		rows, err := conn.QueryContext(ctx, `
-			SELECT id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms, `+columns+` FROM verification_evidence
-			WHERE criterion_id = ? ORDER BY recorded_at DESC, id DESC`, criteria[i].rowID)
+			SELECT criterion_id, id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms, `+columns+`
+			FROM verification_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)
+			ORDER BY criterion_id, recorded_at DESC, id DESC`, ids...)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
+			var criterion int64
 			var evidence HistoricalEvidence
 			var scan string
-			if err := rows.Scan(&evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
+			if err := rows.Scan(&criterion, &evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
 				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS, &evidence.evidenceType, &evidence.origin,
 				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom, &evidence.FailureKind, &scan); err != nil {
 				rows.Close()
@@ -197,7 +236,9 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetai
 				rows.Close()
 				return fmt.Errorf("evidence %d has an unreadable scan summary: %w", evidence.ID, err)
 			}
-			criteria[i].Evidence = append(criteria[i].Evidence, evidence)
+			for _, target := range batch[criterion] {
+				target.Evidence = append(target.Evidence, evidence)
+			}
 		}
 		if err := rows.Err(); err != nil {
 			return err

@@ -269,12 +269,15 @@ func readCheckedRequirements(ctx context.Context, root, database string, include
 			if err != nil {
 				return err
 			}
-			if err := readCriterionHistory(ctx, conn, version, item.Criteria); err != nil {
-				return err
-			}
 			items = append(items, item)
 		}
-		return nil
+		var criteria []*CriterionDetails
+		for i := range items {
+			for j := range items[i].Criteria {
+				criteria = append(criteria, &items[i].Criteria[j])
+			}
+		}
+		return readHistories(ctx, conn, version, criteria)
 	})
 	return items, err
 }
