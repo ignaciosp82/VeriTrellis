@@ -48,7 +48,7 @@ The assessment lists passing automated checks separately under `scope_changes` i
 - `ADDED` requires stable requirement and criterion IDs, a base import that omits that criterion and current passing evidence at the target. An extra check on an existing criterion still needs a baseline.
 - `REVISED` requires passes at both commits. VeriTrellis reads the original specification from Git at the same path (up to 16 MiB) and checks that restoring the criterion title and body alone makes the base evidence match the verification plan. Both evidence references are included.
 
-If the base import is unknown, the original definition cannot be established or the execution context also changed, the unresolved comparison still blocks approval. General `vt gate` and `vt report` output keeps the original comparison.
+If the base import is unknown, the original definition cannot be established or the execution context also changed, the unresolved comparison still blocks approval. The [gate and badges](../quality-gates.md#changes-in-scope) use the same proof. `vt report` preserves the original comparison.
 
 ## Examples
 

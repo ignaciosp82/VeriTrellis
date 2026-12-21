@@ -20,9 +20,9 @@ type releaseCriterion struct {
 	criterion CriterionDetails
 }
 
-// Partition only the release assessment's private copy of the evolution.
-// Other consumers, including vt gate, still see every unresolved comparison.
-func separateReleaseScope(ctx context.Context, root string, cfg configuration, items []RequirementDetails, membership map[trendKey]bool, report *VerificationReport) ([]ReleaseScopeChange, error) {
+// Partition a private policy report. Return proven changes for the release
+// assessment and leave every unresolved comparison in the gate input.
+func separateVerifiedScope(ctx context.Context, root string, cfg configuration, items []RequirementDetails, membership map[trendKey]bool, report *VerificationReport) ([]ReleaseScopeChange, error) {
 	changes := []ReleaseScopeChange{}
 	if membership == nil || report.Evolution == nil || len(report.Evolution.Requirements) == 0 {
 		return changes, nil

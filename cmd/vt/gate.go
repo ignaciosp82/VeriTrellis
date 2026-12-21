@@ -37,7 +37,7 @@ func showGate(ctx context.Context, root string, args []string, out io.Writer) er
 	if err != nil {
 		return err
 	}
-	report, err := project.GenerateReport(ctx, root, *base)
+	report, err := project.GenerateGateReport(ctx, root, *base)
 	if err != nil {
 		return err
 	}

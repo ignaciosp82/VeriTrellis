@@ -29,6 +29,21 @@ class ReleaseAssessment(unittest.TestCase):
         self.assertEqual(decision["decision"], ["APPROVED", "REJECTED", "INCOMPLETE"][code])
         return decision
 
+    def check_policy(self, code, regressions="unavailable"):
+        policy = self.root.parent / "gate.toml"
+        policy.write_text("[quality_gates]\nminimum_verified_percentage=100\nmaximum_regressions=0\n")
+        args = ("--base", "HEAD^", "--policy", str(policy))
+        decision = ["passed", "failed", "indeterminate"][code]
+        output = run(self.root, "vt", "gate", *args, "--format", "json", expected=code)
+        self.assertEqual(json.JSONDecoder().raw_decode(output)[0]["result"], decision.upper())
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = str(Path(tmp) / "badges")
+            run(self.root, "vt", "badges", *args, "--format", "json", "--output", dest)
+            for name, message in [("regressions", regressions), ("gate", decision)]:
+                badge = json.loads((Path(dest) / (name + ".json")).read_text())
+                color = {"passed": "2E8540", "0": "2E8540", "failed": "C53030", "1": "C53030"}
+                self.assertEqual((badge["message"], badge["color"]), (message, color.get(message, "64748B")))
+
     def test_scope(self):
         root = self.root
         prepare(root)
@@ -86,12 +101,22 @@ class ReleaseAssessment(unittest.TestCase):
             self.assertIn(state, text)
         evolution = report(root, "--base", "HEAD^")["evolution"]
         self.assertEqual(evolution["counts"], {"INCOMPARABLE": 1, "MISSING_EVIDENCE": 1})
-        policy = root.parent / "gate.toml"
-        policy.write_text("[quality_gates]\nmaximum_regressions=0\n")
-        run(root, "vt", "gate", "--base", "HEAD^", "--policy", str(policy), expected=2)
+        self.check_policy(0, "0")
         (root.parent / "fail").touch()
         verify(root, 1, criterion="SC-003")
         self.assertEqual(self.assess(1)["failures"][0]["criterion"], "SC-003")
+        self.check_policy(1)
+
+    def test_removed_criterion(self):
+        root = self.root
+        self.spec.write_text(self.original + "\n#### Scenario: SC-003 Temporary\n")
+        prepare(root)
+        verify(root, 0)
+        self.spec.write_text(self.original)
+        commit(root, "openspec")
+        run(root, "vt", "requirements", "import", "--apply")
+        verify(root, 0)
+        self.check_policy(2)
 
     def test_context_drift_with_edited_criterion(self):
         root = self.root
@@ -103,6 +128,7 @@ class ReleaseAssessment(unittest.TestCase):
         run(root, "vt", "requirements", "import", "--apply")
         verify(root, 0)
         self.assertEqual(self.assess(2)["scope_changes"], [])
+        self.check_policy(2)
 
     def test_missing_base_evidence_and_unknown_scope(self):
         root = self.root
@@ -112,6 +138,7 @@ class ReleaseAssessment(unittest.TestCase):
             commit(root, "note")
             verify(root, 0)
             self.assertEqual(self.assess(2)["scope_changes"], [])
+            self.check_policy(2)
             if note == "base import only":
                 (root / "note").write_text("unobserved")
                 commit(root, "note")
@@ -127,6 +154,7 @@ class ReleaseAssessment(unittest.TestCase):
         (root / "check.py").write_text("raise SystemExit(1)")
         commit(root, "check.py")
         verify(root, 1)
+        self.check_policy(1, "1")
         policy = root.parent / "waiver.toml"
         policy.write_text('[quality_gates]\nmaximum_regressions=0\n[[exceptions]]\n'
                           'rule="maximum_regressions"\nowner="qa"\nreason="known"\nexpires=2999-01-01T00:00:00Z\n')

@@ -1,6 +1,9 @@
 package project
 
 import (
+	"cmp"
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +17,35 @@ const (
 	minimumVerified    = "minimum_verified_percentage"
 	maximumRegressions = "maximum_regressions"
 )
+
+// GenerateGateReport leaves ordinary report evolution untouched. Only policy
+// consumers can disregard proven changes to the comparison scope.
+func GenerateGateReport(ctx context.Context, root, base string) (VerificationReport, error) {
+	root, cfg, err := verificationConfiguration(root)
+	if err != nil {
+		return VerificationReport{}, err
+	}
+	commit, err := resolveCommit(ctx, root, cmp.Or(base, cfg.Git.BaseRevision, "HEAD^"))
+	if err != nil {
+		// Preserve report handling of optional bases and initial commits.
+		return GenerateReport(ctx, root, base)
+	}
+	var membership map[trendKey]bool
+	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, false, func(conn *sql.Conn, version int) error {
+		snapshots, err := readSnapshots(ctx, conn, version, []string{commit})
+		membership = snapshots[commit]
+		return err
+	})
+	if err != nil {
+		return VerificationReport{}, err
+	}
+	report, err := reportFromRequirements(ctx, root, base, cfg, items)
+	if err != nil || report.Comparison == nil || report.Comparison.Base != commit {
+		return report, err
+	}
+	_, err = separateVerifiedScope(ctx, root, cfg, items, membership, &report)
+	return report, err
+}
 
 type GatePolicy struct {
 	Rules struct {
@@ -108,6 +140,9 @@ func (p GatePolicy) Evaluate(report VerificationReport, explicitBase bool, now t
 			rule.Observed = &count
 			if report.Summary.ConfirmedRegressions > *limit {
 				rule.Result = "FAILED"
+			}
+			if len(report.Comparison.Removed) > 0 {
+				rule.Reason = "incomplete comparison: " + report.Comparison.Removed[0].String()
 			}
 			for _, group := range report.Evolution.Requirements {
 				for _, change := range group.Changes {
