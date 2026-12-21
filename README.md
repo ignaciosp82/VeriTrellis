@@ -185,12 +185,12 @@ one time-limited exception with an owner and a reason.
 
 See [quality gates](docs/quality-gates.md).
 
-`vt release verify --base v0.7.0 --target v0.8.0-rc.2` evaluates the
+`vt release verify --base v0.8.0 --target v0.9.0-rc.1` evaluates the
 candidate against the previous release using recorded evidence. It lists
 verified additions and revised criteria separately from regression gaps.
 Missing required evidence keeps the decision `INCOMPLETE`.
 See [vt release verify](docs/cli/release-verify.md) and the
-[assessment for v0.8.0](https://github.com/ignaciosp82/VeriTrellis/actions/runs/50783155807).
+[assessment for v0.9.0](https://github.com/ignaciosp82/VeriTrellis/actions/runs/50897308391).
 
 ### Share evidence between jobs
 
