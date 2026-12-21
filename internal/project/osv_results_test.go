@@ -305,7 +305,7 @@ func TestScanMigration(t *testing.T) {
 	read := func(version int) []HistoricalEvidence {
 		t.Helper()
 		rows := []CriterionDetails{{rowID: 1}}
-		if err := readEvidence(ctx, conn, rows, version); err != nil {
+		if err := readEvidence(ctx, conn, []*CriterionDetails{&rows[0]}, version); err != nil {
 			t.Fatal(err)
 		}
 		return rows[0].Evidence
@@ -316,7 +316,7 @@ func TestScanMigration(t *testing.T) {
 	if err = migrate(ctx, conn, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	if version, err := databaseVersion(ctx, conn, false); err != nil || version != 9 {
+	if version, err := databaseVersion(ctx, conn, false); err != nil || version != schemaVersion {
 		t.Fatalf("version %d, err %v", version, err)
 	}
 	scan := osvIncomplete("high", "osv-scanner exited 127")

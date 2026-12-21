@@ -326,6 +326,18 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestFailureKindMigration
 result_format = "go-test-json"
 timeout_seconds = 120
 
+[profiles.evidence-lookup-index]
+selector = "veritrellis/internal/project::TestEvidenceLookupIndex"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceLookupIndex$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.batched-history]
+selector = "veritrellis/internal/project::TestBatchedHistory"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestBatchedHistory$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
 [profiles.junit-failure-kind]
 selector = "veritrellis/cmd/vt::TestJUnitFailureKind"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitFailureKind$", "./cmd/vt"]

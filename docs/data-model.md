@@ -33,3 +33,8 @@ Version 9 adds `scan_json` to automated evidence: the normalized dependency
 scan of an `osv-scanner` profile (threshold, package count, findings with
 package, version, advisory and severity, violations, or the reason it could
 not be judged). The same column stores a native `govulncheck` scan with a `go` object for the scanner version, database, modification time, module inventory and uncalled advisories. Findings carry symbol, caller and optional fixed version. Other formats and older evidence leave the column empty.
+Version 10 adds indexes on automated and manual evidence by criterion,
+recording time and row ID, the order in which every command reads a
+criterion's history. Upgrading builds them from existing records and changes
+no data. Read-only commands give the same results on an older database
+without them, more slowly on long histories.

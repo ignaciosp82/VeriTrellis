@@ -50,7 +50,7 @@ func TestLegacyEvidenceClassification(t *testing.T) {
 			}
 		}
 		rows := []CriterionDetails{{rowID: 1}}
-		if err = readEvidence(ctx, conn, rows, version); err != nil {
+		if err = readEvidence(ctx, conn, []*CriterionDetails{&rows[0]}, version); err != nil {
 			t.Fatal(err)
 		}
 		e := rows[0].Evidence[0]

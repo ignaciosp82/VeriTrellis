@@ -103,7 +103,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 9
+const schemaVersion = 10
 
 func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
 	var version, owner int
@@ -277,6 +277,17 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 		_, err := conn.ExecContext(ctx, `
         ALTER TABLE verification_evidence ADD COLUMN scan_json TEXT NOT NULL DEFAULT '';
         PRAGMA user_version = 9`)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 10 {
+		// Readers list each criterion's evidence newest first. These indexes serve that
+		// order directly instead of scanning the table and sorting it per criterion.
+		_, err := conn.ExecContext(ctx, `
+        CREATE INDEX IF NOT EXISTS verification_evidence_criterion_time ON verification_evidence(criterion_id, recorded_at DESC, id DESC);
+        CREATE INDEX IF NOT EXISTS manual_evidence_criterion_time ON manual_evidence(criterion_id, recorded_at DESC, id DESC);
+        PRAGMA user_version = 10`)
 		return err
 	}
 	return nil

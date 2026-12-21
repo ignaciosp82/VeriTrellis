@@ -93,6 +93,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EVD-006-02
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-006-04
+        tests: ["veritrellis/internal/project::TestEvidenceLookupIndex", "veritrellis/internal/project::TestBatchedHistory"]
   - id: EVD-007
     criteria:
       - id: EVD-007-01

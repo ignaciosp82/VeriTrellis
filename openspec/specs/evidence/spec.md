@@ -96,6 +96,12 @@ VeriTrellis SHALL return the same states and metrics for identical verification 
 - **WHEN** the user queries status
 - **THEN** the current failure is reflected in the requirement state
 
+#### Scenario: EVD-006-04 Read long histories through an index
+
+- **GIVEN** a schema 9 database with many automated and manual records per criterion
+- **WHEN** a command that writes upgrades it and the user then queries status
+- **THEN** the database is at schema 10, evidence is looked up by criterion, recording time and ID without a full scan or sort, and status lists the same evidence in the same newest-first order as before the upgrade, also when a read-only command opens the database before the upgrade
+
 ### Requirement: EVD-007 Record revision-bound manual reviews
 
 VeriTrellis SHALL store the author, description, outcome, and timestamp of an explicit review of a configured manual criterion on a clean Git revision.

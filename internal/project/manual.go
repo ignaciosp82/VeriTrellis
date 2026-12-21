@@ -116,26 +116,31 @@ func manualFingerprint(item RequirementDetails, criterion CriterionDetails) stri
 	})
 }
 
-func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []CriterionDetails, version int) error {
+func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDetails, version int) error {
 	columns := "'', ''"
 	if version >= 7 {
 		columns = "evidence_uid, imported_from"
 	}
-	for i := range criteria {
+	for _, batch := range historyBatches(criteria) {
+		ids := batchIDs(batch)
 		rows, err := conn.QueryContext(ctx, `
-			SELECT id, revision, context_hash, author, description, result, recorded_at, `+columns+`
-			FROM manual_evidence WHERE criterion_id = ? ORDER BY recorded_at DESC, id DESC`, criteria[i].rowID)
+			SELECT criterion_id, id, revision, context_hash, author, description, result, recorded_at, `+columns+`
+			FROM manual_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)
+			ORDER BY criterion_id, recorded_at DESC, id DESC`, ids...)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
+			var criterion int64
 			var evidence ManualEvidence
-			if err := rows.Scan(&evidence.ID, &evidence.Revision, &evidence.contextHash, &evidence.Author,
+			if err := rows.Scan(&criterion, &evidence.ID, &evidence.Revision, &evidence.contextHash, &evidence.Author,
 				&evidence.Description, &evidence.Result, &evidence.Recorded, &evidence.uid, &evidence.ImportedFrom); err != nil {
 				rows.Close()
 				return err
 			}
-			criteria[i].ManualEvidence = append(criteria[i].ManualEvidence, evidence)
+			for _, target := range batch[criterion] {
+				target.ManualEvidence = append(target.ManualEvidence, evidence)
+			}
 		}
 		if err := rows.Err(); err != nil {
 			return err
