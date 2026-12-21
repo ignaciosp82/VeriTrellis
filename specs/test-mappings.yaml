@@ -481,6 +481,10 @@ requirements:
       - id: REG-003-07
         tests:
           - "veritrellis/cmd/vt::TestIndirectImpact"
+      - id: REG-003-08
+        tests:
+          - "veritrellis/internal/project::TestSharedImpactReach"
+          - "veritrellis/internal/project::TestImpactGraphTraversal"
   - id: RPT-001
     criteria:
       - id: RPT-001-01

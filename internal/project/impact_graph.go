@@ -285,6 +285,7 @@ func (index impactIndex) containing(file string) []int32 {
 }
 
 // impactReach records, for each changed file, the modules reached through reverse dependencies.
+// Files whose paths fall in the same modules share one traversal.
 type impactReach struct {
 	index   impactIndex
 	files   []string
@@ -294,41 +295,69 @@ type impactReach struct {
 	anchors map[string][]string
 }
 
-// fileReach holds the breadth-first predecessor (-1 unreached, -2 seed) and distance of each module.
+// fileReach lists the modules one traversal reached, in module order, with the
+// breadth-first predecessor of each (-2 for a seed) and its distance from the seeds.
+// Only reached modules are kept, so memory follows the reached part of the graph.
 type fileReach struct {
-	previous, distance []int32
+	modules, previous, distance []int32
+}
+
+// lookup returns the predecessor and distance of module, or false if it was not reached.
+func (state *fileReach) lookup(module int32) (previous, distance int32, ok bool) {
+	at, found := slices.BinarySearch(state.modules, module)
+	if !found {
+		return 0, 0, false
+	}
+	return state.previous[at], state.distance[at], true
 }
 
 func newImpactReach(graph impactGraph, files []string) *impactReach {
 	index := newImpactIndex(graph)
 	reach := &impactReach{index: index, files: files, covered: map[string]bool{},
 		reached: map[string]*fileReach{}, linked: map[string]bool{}, anchors: map[string][]string{}}
+	// One dense working pair serves every traversal; each result is copied out compactly.
+	previous := make([]int32, len(index.names))
+	distance := make([]int32, len(index.names))
+	for i := range previous {
+		previous[i] = -1
+	}
+	traversals := map[string]*fileReach{}
+	var seen []int32
 	for _, file := range files {
 		seeds := index.containing(file)
 		reach.covered[file] = len(seeds) != 0
 		if len(seeds) == 0 || reach.reached[file] != nil {
 			continue
 		}
-		state := &fileReach{previous: make([]int32, len(index.names)), distance: make([]int32, len(index.names))}
-		for i := range state.previous {
-			state.previous[i] = -1
+		key := fmt.Sprint(seeds)
+		if state := traversals[key]; state != nil {
+			reach.reached[file] = state
+			continue
 		}
-		queue := slices.Clone(seeds)
+		seen = append(seen[:0], seeds...)
 		for _, seed := range seeds {
-			state.previous[seed] = -2
+			previous[seed], distance[seed] = -2, 0
 		}
 		// Breadth-first order gives each module its shortest chain; visited modules end cycles.
-		for len(queue) != 0 {
-			current := queue[0]
-			queue = queue[1:]
-			for _, next := range index.dependents[current] {
-				if state.previous[next] != -1 {
+		for next := 0; next < len(seen); next++ {
+			current := seen[next]
+			for _, dependent := range index.dependents[current] {
+				if previous[dependent] != -1 {
 					continue
 				}
-				state.previous[next], state.distance[next] = current, state.distance[current]+1
-				queue = append(queue, next)
+				previous[dependent], distance[dependent] = current, distance[current]+1
+				seen = append(seen, dependent)
 			}
 		}
+		state := &fileReach{modules: slices.Clone(seen)}
+		slices.Sort(state.modules)
+		state.previous = make([]int32, len(state.modules))
+		state.distance = make([]int32, len(state.modules))
+		for i, module := range state.modules {
+			state.previous[i], state.distance[i] = previous[module], distance[module]
+			previous[module] = -1
+		}
+		traversals[key] = state
 		reach.reached[file] = state
 	}
 	return reach
@@ -366,17 +395,19 @@ func (reach *impactReach) resolve(anchor string) []string {
 			continue
 		}
 		for _, module := range modules {
-			if state.previous[module] == -1 {
+			_, distance, ok := state.lookup(module)
+			if !ok {
 				continue
 			}
 			reach.linked[file] = true
 			// The explanation holds the changed file, distance+1 modules and the anchor.
-			if result != nil && int(state.distance[module])+3 > len(result) {
+			if result != nil && int(distance)+3 > len(result) {
 				continue
 			}
-			chain := make([]string, 0, state.distance[module]+1)
-			for current := module; current >= 0; current = state.previous[current] {
+			chain := make([]string, 0, distance+1)
+			for current := module; current >= 0; {
 				chain = append(chain, reach.index.names[current])
+				current, _, _ = state.lookup(current)
 			}
 			slices.Reverse(chain)
 			candidate := append(append([]string{file}, chain...), anchor)

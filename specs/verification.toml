@@ -164,6 +164,12 @@ command = ["go", "test", "-json", "-count=1", "-run", "^TestImpactGraphTraversal
 result_format = "go-test-json"
 timeout_seconds = 60
 
+[profiles.shared-impact-reach]
+selector = "veritrellis/internal/project::TestSharedImpactReach"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestSharedImpactReach$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 60
+
 [profiles.read-git-blob-limit]
 selector = "veritrellis/internal/project::TestReadGitBlobLimit"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestReadGitBlobLimit$", "./internal/project"]
