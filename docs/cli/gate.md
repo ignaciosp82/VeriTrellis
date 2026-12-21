@@ -18,7 +18,7 @@ vt gate --policy <file> [--base <revision>] [--format text|json]
 
 ## Prerequisites
 
-Build a version with gate support. Commit the [policy](../quality-gates.md) and record both revisions in the same database. Evaluation reads existing evidence.
+Build a version with gate support. Commit the [policy](../quality-gates.md) and record both revisions in the same database. Evaluation reads existing evidence. See [changes in scope](../quality-gates.md#changes-in-scope) for new, revised or removed criteria.
 
 ## Examples
 

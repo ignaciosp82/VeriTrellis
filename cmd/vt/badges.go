@@ -222,7 +222,7 @@ func showBadges(ctx context.Context, root string, args []string, out io.Writer) 
 		}
 		policy = &parsed
 	}
-	report, err := project.GenerateReport(ctx, root, *base)
+	report, err := project.GenerateGateReport(ctx, root, *base)
 	if err != nil {
 		return err
 	}

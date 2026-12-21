@@ -15,6 +15,17 @@ Pending criteria or an empty scope make this metric unavailable.
 an explicit base. Missing or incomparable evidence makes that comparison
 incomplete. A confirmed excess still fails the rule.
 
+## Changes in scope
+
+The regression rule and both badges use the [release verification proof](cli/release-verify.md#verified-scope-changes).
+Import the requirements at the exact base commit before verifying the target in the same database.
+
+- A passing check on a stable criterion absent from the base import is an addition. A missing test result alone cannot establish this.
+- A revised criterion needs two passes. Restoring the original criterion definition must reproduce the base evidence context.
+- Missing evidence on existing checks, incompatible execution contexts and unexplained removals keep the comparison incomplete. A confirmed unwaived violation still wins.
+
+For example, adding five criteria with eight passing checks to a fully passing comparison yields green `0` and `passed` under the [project policy](../specs/badge-policy.toml). The raw report still shows which checks had no base evidence.
+
 | Exit | Decision |
 | --- | --- |
 | 0 | PASSED, all rules satisfied or waived |

@@ -186,7 +186,7 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 	if report.Comparison.Base == report.Revision {
 		return ReleaseAssessment{}, errors.New("base and target resolve to the same commit")
 	}
-	changes, err := separateReleaseScope(ctx, root, cfg, items, membership, &report)
+	changes, err := separateVerifiedScope(ctx, root, cfg, items, membership, &report)
 	if err != nil {
 		return ReleaseAssessment{}, err
 	}

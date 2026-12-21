@@ -56,7 +56,7 @@ Release verification SHALL require synchronized sources for approval, report eac
 
 ### Requirement: REL-003 Distinguish release scope changes from missing evidence
 
-Release verification SHALL list verified scope changes in text and JSON and exclude only proven scope changes from regression completeness. Standalone gate and report behavior SHALL remain unchanged.
+Release verification SHALL list verified scope changes in text and JSON and exclude only proven scope changes from regression completeness. Standalone gates and badges SHALL use the same proof while reports retain raw evolution.
 
 #### Scenario: REL-003-01 Verify a new criterion
 
