@@ -222,7 +222,7 @@ func validGoScan(s *ScanSummary, result string) bool {
 
 func goScanLines(scan *ScanSummary) []string {
 	g := scan.Go
-	lines := []string{fmt.Sprintf("govulncheck %s: %s, %s, %d called symbols, database updated %s", g.Version, g.Module, plural(len(g.Modules), "module"), scan.Violations, g.Modified.Format(time.RFC3339))}
+	lines := []string{fmt.Sprintf("govulncheck %s: %s, %s, %s, database updated %s", g.Version, g.Module, plural(len(g.Modules), "module"), plural(scan.Violations, "called symbol"), g.Modified.Format(time.RFC3339))}
 	for _, f := range scan.Findings {
 		line := fmt.Sprintf("%s %s: %s, %s called from %s", f.Package, f.Version, f.Advisory, f.Symbol, f.Caller)
 		if f.Fixed != "" {

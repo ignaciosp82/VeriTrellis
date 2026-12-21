@@ -204,7 +204,7 @@ ci = %q
 	markdown := okIn(root, "report", "--format", "markdown")
 	html := okIn(root, "report", "--format", "html")
 	for _, text := range []string{markdown, html} {
-		if !strings.Contains(text, "lib.Parse called from app/cmd.main, fixed in v1.1.0") || !strings.Contains(text, "2026-01-02T00:00:00Z") || !strings.Contains(text, "lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)") || !strings.Contains(text, "Scan error: osv-scanner exited 127") {
+		if !strings.Contains(text, "lib.Parse called from app/cmd.main, fixed in v1.1.0") || !strings.Contains(text, "app, 2 modules, 1 called symbol, database") || !strings.Contains(text, "2026-01-02T00:00:00Z") || !strings.Contains(text, "lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)") || !strings.Contains(text, "Scan error: osv-scanner exited 127") {
 			t.Fatalf("the report does not show the scan:\n%s", text)
 		}
 	}
