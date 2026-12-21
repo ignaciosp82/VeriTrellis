@@ -134,10 +134,7 @@ func normalizeOSV(output []byte, truncated bool, root, selector string, exitCode
 				Vulnerabilities []struct {
 					ID               string `json:"id"`
 					DatabaseSpecific struct {
-						Severity any    `json:"severity,omitempty"`
-						Symbol   string `json:"symbol,omitempty"`
-						Caller   string `json:"caller,omitempty"`
-						Fixed    string `json:"fixed_version,omitempty"`
+						Severity any `json:"severity"`
 					} `json:"database_specific"`
 				} `json:"vulnerabilities"`
 			} `json:"packages"`

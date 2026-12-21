@@ -69,6 +69,19 @@ func TestOSVOutcomes(t *testing.T) {
 	}
 }
 
+// TestOSVIgnoresOtherAdvisoryMetadata reads only the severity from
+// database_specific, whose other fields each advisory database defines freely.
+func TestOSVIgnoresOtherAdvisoryMetadata(t *testing.T) {
+	report := editOSVFixture(t, "osv-violation.json", func(report map[string]any) {
+		vulnerability := firstOSVPackage(report)["vulnerabilities"].([]any)[0].(map[string]any)
+		metadata := vulnerability["database_specific"].(map[string]any)
+		metadata["symbol"], metadata["caller"], metadata["fixed_version"] = []string{"template"}, 1, map[string]any{}
+	})
+	if got, scan := osvOutcome(report, false, "/project", "violation/package-lock.json", 1, "low", ""); got != "FAILED" || scan.Violations != 1 {
+		t.Fatalf("got %s %+v", got, *scan)
+	}
+}
+
 // TestOSVRejectsIncoherentReports gives ERROR, with a reason and no findings,
 // whenever the scanner's exit code and JSON report do not add up.
 func TestOSVRejectsIncoherentReports(t *testing.T) {

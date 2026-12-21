@@ -200,6 +200,12 @@
   function scanDetail(scan) {
     if (scan.error) return html`<p>Escaneo incompleto · ${scan.error}</p>`;
     const count = (n, one, many) => n + " " + (n === 1 ? one : many);
+    if (scan.go) {
+      const uncalled = scan.go.not_called || [];
+      return html`<p>govulncheck ${scan.go.scanner_version} · ${scan.go.module} · ${count(scan.packages, "módulo", "módulos")} · ${count(scan.violations, "símbolo vulnerable llamado", "símbolos vulnerables llamados")} · base de datos del ${scan.go.db_last_modified}</p>
+      <ul>${scan.findings.map((f) => html`<li>${f.package} ${f.version} · ${f.advisory} · ${f.symbol} llamado desde ${f.caller}${f.fixed_version ? " · corregido en " + f.fixed_version : ""}</li>`)}</ul>
+      ${uncalled.length ? html`<p>Sin llamadas · ${uncalled.join(", ")}</p>` : ""}`;
+    }
     return html`<p>Escaneo · ${count(scan.packages, "paquete", "paquetes")} · ${count(scan.findings.length, "hallazgo", "hallazgos")} · ${scan.violations} desde ${scan.minimum_severity}</p>
       <ul>${scan.findings.map((f) => html`<li>${f.package} ${f.version} · ${f.advisory} · ${f.severity}</li>`)}</ul>`;
   }
