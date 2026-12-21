@@ -20,20 +20,21 @@ const (
 // ReleaseAssessment is the consolidated verdict on a release candidate. It is
 // derived from recorded evidence only: nothing is executed, published or signed.
 type ReleaseAssessment struct {
-	Project     string            `json:"project"`
-	Base        ReleaseRevision   `json:"base"`
-	Target      ReleaseRevision   `json:"target"`
-	EvaluatedAt time.Time         `json:"evaluated_at"`
-	Decision    string            `json:"decision"`
-	Reasons     []string          `json:"reasons"`
-	Scope       ReleaseScope      `json:"scope"`
-	Requirement map[string]int    `json:"requirement_states"`
-	Criterion   map[string]int    `json:"criterion_states"`
-	Regressions []ReleaseFinding  `json:"regressions"`
-	Failures    []ReleaseFinding  `json:"failures"`
-	Missing     []ReleaseFinding  `json:"missing_evidence"`
-	Gate        GateDecision      `json:"gate"`
-	Evidence    []ReleaseEvidence `json:"evidence"`
+	Project      string               `json:"project"`
+	Base         ReleaseRevision      `json:"base"`
+	Target       ReleaseRevision      `json:"target"`
+	EvaluatedAt  time.Time            `json:"evaluated_at"`
+	Decision     string               `json:"decision"`
+	Reasons      []string             `json:"reasons"`
+	Scope        ReleaseScope         `json:"scope"`
+	Requirement  map[string]int       `json:"requirement_states"`
+	Criterion    map[string]int       `json:"criterion_states"`
+	ScopeChanges []ReleaseScopeChange `json:"scope_changes"`
+	Regressions  []ReleaseFinding     `json:"regressions"`
+	Failures     []ReleaseFinding     `json:"failures"`
+	Missing      []ReleaseFinding     `json:"missing_evidence"`
+	Gate         GateDecision         `json:"gate"`
+	Evidence     []ReleaseEvidence    `json:"evidence"`
 }
 
 // ReleaseRevision keeps the name the caller gave next to the commit it resolved to.
@@ -125,6 +126,11 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 		return ReleaseAssessment{}, err
 	}
 	stale := errors.New("requirements out of sync: review vt requirements import, resolve conflicts and run vt requirements import --apply")
+	baseCommit, err := resolveCommit(ctx, root, base)
+	if err != nil {
+		return ReleaseAssessment{}, err
+	}
+	var membership map[trendKey]bool
 	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, false, func(conn *sql.Conn, version int) error {
 		plan, err := buildPlan(ctx, conn, sources, version)
 		if err != nil {
@@ -135,7 +141,9 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 				return stale
 			}
 		}
-		return nil
+		snapshots, err := readSnapshots(ctx, conn, version, []string{baseCommit})
+		membership = snapshots[baseCommit]
+		return err
 	})
 	if errors.Is(err, stale) {
 		// Mappings may already reference new criteria. Do not evaluate them against stale rows.
@@ -148,7 +156,7 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 		}
 		a := ReleaseAssessment{
 			Project: cfg.Project.Name, Base: ReleaseRevision{base, previous}, Target: ReleaseRevision{target, head},
-			EvaluatedAt: now.UTC(), Decision: ReleaseIncomplete, Reasons: []string{stale.Error()},
+			EvaluatedAt: now.UTC(), Decision: ReleaseIncomplete, ScopeChanges: []ReleaseScopeChange{}, Reasons: []string{stale.Error()},
 			Scope:       ReleaseScope{ChangedFiles: len(files), UnknownImpact: len(files), Requirements: len(sources), AffectedRequirements: []string{}},
 			Requirement: map[string]int{}, Criterion: map[string]int{},
 			Regressions: []ReleaseFinding{}, Failures: []ReleaseFinding{}, Missing: []ReleaseFinding{}, Evidence: []ReleaseEvidence{},
@@ -162,7 +170,7 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 	if err != nil {
 		return ReleaseAssessment{}, err
 	}
-	report, err := reportFromRequirements(ctx, root, base, cfg, items)
+	report, err := reportFromRequirements(ctx, root, baseCommit, cfg, items)
 	if err != nil {
 		return ReleaseAssessment{}, err
 	}
@@ -178,8 +186,14 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 	if report.Comparison.Base == report.Revision {
 		return ReleaseAssessment{}, errors.New("base and target resolve to the same commit")
 	}
-	return assessRelease(report, ReleaseRevision{base, report.Comparison.Base}, ReleaseRevision{target, report.Revision},
-		ReleasePolicy(policy), reportURL, now), nil
+	changes, err := separateReleaseScope(ctx, root, cfg, items, membership, &report)
+	if err != nil {
+		return ReleaseAssessment{}, err
+	}
+	assessment := assessRelease(report, ReleaseRevision{base, report.Comparison.Base}, ReleaseRevision{target, report.Revision},
+		ReleasePolicy(policy), reportURL, now)
+	assessment.ScopeChanges = changes
+	return assessment, nil
 }
 
 func assessRelease(report VerificationReport, base, target ReleaseRevision, policy GatePolicy, reportURL string, now time.Time) ReleaseAssessment {
