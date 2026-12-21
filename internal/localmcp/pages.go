@@ -52,6 +52,9 @@ type pageCursor struct {
 	State    string `json:"s,omitempty"`
 	Offset   int    `json:"o"`
 	Seen     string `json:"h"`
+	// Snapshot names the evaluated status that later pages may reuse while its inputs
+	// are unchanged. Cursors without it are still accepted.
+	Snapshot string `json:"k,omitempty"`
 }
 
 func view(item project.RequirementStatus, summary bool) requirementView {
@@ -91,6 +94,12 @@ func decodeCursor(text string) (pageCursor, error) {
 // pageRequirements filters requirements by state in their stable status order
 // (source, line, ID) and returns one page with a cursor for the next one.
 func pageRequirements(data project.Status, state string, limit int, cursorText string, summary bool) (requirementList, error) {
+	return pageSnapshot(data, "", state, limit, cursorText, summary)
+}
+
+// pageSnapshot pages a status that the server keeps as snapshot, which the next
+// cursor names. An empty snapshot means the status was not kept.
+func pageSnapshot(data project.Status, snapshot, state string, limit int, cursorText string, summary bool) (requirementList, error) {
 	if limit < 0 || limit > maxPageSize {
 		return requirementList{}, fmt.Errorf("limit must be between 1 and %d", maxPageSize)
 	}
@@ -126,7 +135,7 @@ func pageRequirements(data project.Status, state string, limit int, cursorText s
 		result.Requirements = append(result.Requirements, view(item, summary))
 	}
 	if end < len(matching) {
-		result.NextCursor = encodeCursor(pageCursor{1, data.Revision, state, end, seenHash(matching[:end])})
+		result.NextCursor = encodeCursor(pageCursor{1, data.Revision, state, end, seenHash(matching[:end]), snapshot})
 	}
 	return result, nil
 }
