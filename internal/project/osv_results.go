@@ -87,8 +87,8 @@ func (tail *stderrTail) lastLine() string {
 // osvOutcome normalizes an OSV-Scanner JSON report for the lockfile named by
 // the selector. Only a coherent, complete report can pass or fail; anything
 // else is ERROR with the reason kept in the summary.
-func osvOutcome(output []byte, truncated bool, selector string, exitCode int, minimum, diagnostic string) (string, *ScanSummary) {
-	scan, err := normalizeOSV(output, truncated, selector, exitCode, minimum)
+func osvOutcome(output []byte, truncated bool, root, selector string, exitCode int, minimum, diagnostic string) (string, *ScanSummary) {
+	scan, err := normalizeOSV(output, truncated, root, selector, exitCode, minimum)
 	if err != nil {
 		reason := err.Error()
 		if exitCode != 0 && exitCode != 1 && diagnostic != "" {
@@ -107,7 +107,7 @@ func osvIncomplete(minimum, reason string) *ScanSummary {
 	return &ScanSummary{Scanner: "osv-scanner", MinimumSeverity: minimum, Findings: []ScanFinding{}, Error: reason}
 }
 
-func normalizeOSV(output []byte, truncated bool, selector string, exitCode int, minimum string) (*ScanSummary, error) {
+func normalizeOSV(output []byte, truncated bool, root, selector string, exitCode int, minimum string) (*ScanSummary, error) {
 	switch {
 	case exitCode == 128:
 		return nil, errors.New("osv-scanner exited 128: no packages found")
@@ -143,7 +143,7 @@ func normalizeOSV(output []byte, truncated bool, selector string, exitCode int, 
 		return nil, errors.New("the scanner report has no results")
 	}
 	results := *report.Results
-	if len(results) != 1 || !scannedPath(results[0].Source.Path, selector) || results[0].Source.Type != "lockfile" {
+	if len(results) != 1 || !scannedPath(results[0].Source.Path, root, selector) || results[0].Source.Type != "lockfile" {
 		return nil, fmt.Errorf("the report must cover exactly the lockfile %s", selector)
 	}
 	scan := &ScanSummary{Scanner: "osv-scanner", MinimumSeverity: minimum, Findings: []ScanFinding{}}
@@ -180,9 +180,11 @@ func normalizeOSV(output []byte, truncated bool, selector string, exitCode int, 
 
 // scannedPath reports whether the scanner's absolute source path names the
 // selected lockfile. Docker paths start at /work; Windows paths use backslashes.
-func scannedPath(source, selector string) bool {
+func scannedPath(source, root, selector string) bool {
 	source = strings.ReplaceAll(source, `\`, "/")
-	return source == selector || strings.HasSuffix(source, "/"+selector)
+	root = strings.TrimSuffix(strings.ReplaceAll(root, `\`, "/"), "/")
+	selector = strings.ReplaceAll(selector, `\`, "/")
+	return source == selector || source == root+"/"+selector
 }
 
 // encodeScan returns the stored form of a scan summary: empty for evidence

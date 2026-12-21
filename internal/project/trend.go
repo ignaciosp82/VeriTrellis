@@ -151,10 +151,10 @@ func ReadVerificationTrend(ctx context.Context, root string, limit int) (Verific
 			case i == 0 || !seen:
 			case before == trendNoEvidence || requirement.State == trendNoEvidence:
 				// No outcome is inferred across missing evidence.
-			case before != stateFailed && requirement.State == stateFailed:
+			case before == stateVerified && requirement.State == stateFailed:
 				requirement.Transition = "REGRESSION"
 				entry.Regressions = append(entry.Regressions, requirement.ID)
-			case before == stateFailed && requirement.State != stateFailed:
+			case before == stateFailed && requirement.State == stateVerified:
 				requirement.Transition = "RECOVERY"
 				entry.Recoveries = append(entry.Recoveries, requirement.ID)
 			}
@@ -248,7 +248,9 @@ func readSnapshots(ctx context.Context, conn *sql.Conn, version int, revisions [
 		if snapshots[revision] == nil {
 			snapshots[revision] = map[trendKey]bool{}
 		}
-		snapshots[revision][key] = true
+		if key != (trendKey{}) {
+			snapshots[revision][key] = true
+		}
 	}
 	return snapshots, rows.Err()
 }
@@ -357,7 +359,7 @@ func evaluateTrendRevision(commit trendCommit, source string, scope map[trendKey
 	}
 	slices.SortFunc(entry.Requirements, func(a, b TrendRequirement) int { return cmp.Compare(a.ID, b.ID) })
 	entry.Total = len(entry.Requirements)
-	entry.Gap = entry.Counts[trendNoEvidence] == entry.Total
+	entry.Gap = entry.Total > 0 && entry.Counts[trendNoEvidence] == entry.Total
 	return entry
 }
 

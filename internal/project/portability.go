@@ -168,5 +168,5 @@ func declaredProfile(cfg configuration, name string) (resolvedProfile, bool) {
 	if profile.ResultFormat == "" {
 		profile.ResultFormat = "exit-code"
 	}
-	return resolvedProfile{verificationProfile: profile, command: profile.Command}, true
+	return baseProfile(cfg, profile), true
 }

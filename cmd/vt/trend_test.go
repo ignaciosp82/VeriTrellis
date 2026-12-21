@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -183,6 +184,38 @@ timeout_seconds = 10
 		if !strings.Contains(text, detail) {
 			t.Fatalf("text trend missing %q:\n%s", detail, text)
 		}
+	}
+	// An inconclusive observation between two failures is neither a recovery nor a regression.
+	db, err := sql.Open("sqlite", filepath.Join(root, ".veritrellis", "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, outcome := range []string{"TIMEOUT", "ERROR", "SKIPPED"} {
+		if _, err := db.Exec("UPDATE verification_evidence SET result=? WHERE revision=?", outcome, recovered); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec("UPDATE verification_evidence SET result=? WHERE revision=?", outcome, pass); err != nil {
+			t.Fatal(err)
+		}
+		changed := trend()
+		for _, i := range []int{0, 2} {
+			if changed.Revisions[i].Counts["PARTIALLY_VERIFIED"] != 1 {
+				t.Fatalf("%s should leave partial evidence", outcome)
+			}
+		}
+		for _, r := range changed.Revisions {
+			if len(r.Regressions)+len(r.Recoveries) != 0 {
+				t.Fatalf("%s produced a transition: %+v", outcome, r)
+			}
+		}
+		_, tail, _ := strings.Cut(ok("report", "--format", "html", "--trend", "10"), `<script type="application/json" id="data">`)
+		raw, _, _ := strings.Cut(tail, "</script>")
+		var pageData htmlData
+		if err := json.Unmarshal([]byte(raw), &pageData); err != nil || !reflect.DeepEqual(pageData.Trend, &changed) {
+			t.Fatalf("HTML trend mismatch for %s: %v", outcome, err)
+		}
+		checkTrendMCP(t, root, executable, map[int]project.VerificationTrend{0: changed})
 	}
 	for _, args := range [][]string{{"history", "--trend", "REQ-001"}, {"history", "--limit", "3", "REQ-001"}, {"history", "--trend", "--limit", "0"}} {
 		if _, err := vt(args...); err == nil {

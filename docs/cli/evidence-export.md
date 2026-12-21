@@ -1,6 +1,6 @@
 # vt evidence export
 
-Write a signed bundle with the evidence recorded for one commit.
+Write a signed bundle with the evidence recorded for one commit. This includes evidence for requirements and criteria retired in later revisions. Export fails before writing the destination if any uncompressed entry exceeds 32 MiB or the ZIP exceeds 64 MiB.
 
 ## Usage
 

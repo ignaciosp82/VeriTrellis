@@ -602,3 +602,23 @@ requirements:
           - "veritrellis/cmd/vt::TestSecurityBadge"
       - id: BDG-002-02
         tests: ["veritrellis/cmd/vt::TestOSVScannerEvidence"]
+  - id: SEC-004
+    criteria:
+      - id: SEC-004-01
+        tests: ["veritrellis/internal/project::TestEvidenceIntegrity"]
+      - id: SEC-004-02
+        tests: ["veritrellis/internal/project::TestEvidenceIntegrity", "evidence-integrity"]
+  - id: EVD-011
+    criteria:
+      - id: EVD-011-01
+        tests: ["veritrellis/cmd/vt::TestVerificationTrend"]
+      - id: EVD-011-02
+        tests: ["evidence-integrity"]
+      - id: EVD-011-03
+        tests: ["evidence-integrity"]
+      - id: EVD-011-04
+        tests: ["veritrellis/internal/project::TestEvidenceIntegrity"]
+      - id: EVD-011-05
+        tests: ["evidence-integrity"]
+      - id: EVD-011-06
+        tests: ["veritrellis/internal/project::TestEvidenceIntegrity"]

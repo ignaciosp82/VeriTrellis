@@ -125,7 +125,7 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 		return ReleaseAssessment{}, err
 	}
 	stale := errors.New("requirements out of sync: review vt requirements import, resolve conflicts and run vt requirements import --apply")
-	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, func(conn *sql.Conn, version int) error {
+	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, false, func(conn *sql.Conn, version int) error {
 		plan, err := buildPlan(ctx, conn, sources, version)
 		if err != nil {
 			return err
