@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -152,6 +154,33 @@ timeout_seconds = 10
 		rejected.Regressions[0].Base == nil || rejected.Regressions[0].Base.Revision != previous ||
 		rejected.Regressions[0].Head == nil || rejected.Regressions[0].Head.Revision != regressed || len(rejected.Failures) != 1 {
 		t.Fatalf("a regression must reject the candidate: %+v", rejected)
+	}
+
+	// Evidence recorded at unrelated revisions, older and newer, passing and failing,
+	// automated and manual, does not change the assessment.
+	before, _ := vt("release", "verify", "--format", "json", "--base", "v1.0.0", "--target", "v1.1.0-rc.2", "--report-url", "report.html")
+	db, err := sql.Open("sqlite", filepath.Join(root, ".veritrellis", "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 200 {
+		stamp := fmt.Sprintf("20%02d-01-01T00:00:00.000Z", 10+i%80)
+		if _, err := db.Exec(`INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms,recorded_at,evidence_uid)
+			SELECT criterion_id,?,selector,profile,plan_hash,environment_hash,command_json,?,1,?,lower(hex(randomblob(16))) FROM verification_evidence LIMIT 1`,
+			fmt.Sprintf("%040d", i), []string{"PASSED", "FAILED"}[i%2], stamp); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO manual_evidence(criterion_id,revision,context_hash,author,description,result,recorded_at,evidence_uid)
+			SELECT criterion_id,?,context_hash,'Other','Unrelated',?,?,lower(hex(randomblob(16))) FROM manual_evidence LIMIT 1`,
+			fmt.Sprintf("%040d", i), []string{"PASSED", "FAILED"}[i%2], stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	after, _ := vt("release", "verify", "--format", "json", "--base", "v1.0.0", "--target", "v1.1.0-rc.2", "--report-url", "report.html")
+	withoutTime := regexp.MustCompile(`"evaluated_at":\s*"[^"]*"`)
+	if withoutTime.ReplaceAllString(before, "") != withoutTime.ReplaceAllString(after, "") {
+		t.Fatalf("unrelated history changed the assessment:\n%s\n%s", before, after)
 	}
 
 	policy := filepath.Join(t.TempDir(), "release.toml")

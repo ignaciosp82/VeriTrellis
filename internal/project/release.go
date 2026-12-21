@@ -131,7 +131,10 @@ func VerifyRelease(ctx context.Context, root, base, target string, policy *GateP
 		return ReleaseAssessment{}, err
 	}
 	var membership map[trendKey]bool
-	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, false, func(conn *sql.Conn, version int) error {
+	// The assessment only uses evidence recorded at the base and the target: current
+	// evidence, the comparison and verified scope changes all match one of the two
+	// revisions. Reading the rest of the history would not change it.
+	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, false, []string{baseCommit, head}, func(conn *sql.Conn, version int) error {
 		plan, err := buildPlan(ctx, conn, sources, version)
 		if err != nil {
 			return err

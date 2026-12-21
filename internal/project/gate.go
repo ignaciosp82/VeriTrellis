@@ -31,7 +31,7 @@ func GenerateGateReport(ctx context.Context, root, base string) (VerificationRep
 		return GenerateReport(ctx, root, base)
 	}
 	var membership map[trendKey]bool
-	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, false, func(conn *sql.Conn, version int) error {
+	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, false, nil, func(conn *sql.Conn, version int) error {
 		snapshots, err := readSnapshots(ctx, conn, version, []string{commit})
 		membership = snapshots[commit]
 		return err

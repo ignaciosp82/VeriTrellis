@@ -222,11 +222,12 @@ func evaluateCriterion(criterion CriterionDetails, current func(CriterionDetails
 }
 
 func readProjectRequirements(ctx context.Context, root, database string) ([]RequirementDetails, error) {
-	return readCheckedRequirements(ctx, root, database, false, nil)
+	return readCheckedRequirements(ctx, root, database, false, nil, nil)
 }
 
 // Run the optional scope check in the same read transaction as the evidence lookup.
-func readCheckedRequirements(ctx context.Context, root, database string, includeRetired bool, check func(*sql.Conn, int) error) ([]RequirementDetails, error) {
+// With revisions, only evidence recorded at those revisions is read.
+func readCheckedRequirements(ctx context.Context, root, database string, includeRetired bool, revisions []string, check func(*sql.Conn, int) error) ([]RequirementDetails, error) {
 	db, err := openReadOnlyDatabase(root, database)
 	if err != nil {
 		return nil, err
@@ -277,7 +278,7 @@ func readCheckedRequirements(ctx context.Context, root, database string, include
 				criteria = append(criteria, &items[i].Criteria[j])
 			}
 		}
-		return readHistories(ctx, conn, version, criteria)
+		return readHistories(ctx, conn, version, criteria, revisions...)
 	})
 	return items, err
 }
