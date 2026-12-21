@@ -175,7 +175,7 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 	if err := upgradeDatabase(ctx, root, cfg); err != nil {
 		return ExportResult{}, err
 	}
-	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, true, nil)
+	items, err := readCheckedRequirements(ctx, root, cfg.Storage.Database, true, nil, nil)
 	if err != nil {
 		return ExportResult{}, err
 	}

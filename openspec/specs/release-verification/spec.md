@@ -34,6 +34,12 @@ The CLI SHALL assess a checked-out release candidate against a previous release 
 - **WHEN** the release policy is evaluated, with defaults of 100 percent verified and zero regressions for omitted rules
 - **THEN** the decision is REJECTED with exit 1, the regression lists its base and candidate evidence, and an active exception waives only its own rule
 
+#### Scenario: REL-001-05 Read only the evidence of the two revisions
+
+- **GIVEN** a base and a candidate with automated and manual evidence, and other evidence recorded at unrelated revisions before and after them
+- **WHEN** the caller verifies the candidate
+- **THEN** vt reads only the evidence recorded at the base and the candidate, and the assessment and exit code equal those without the unrelated evidence
+
 ### Requirement: REL-002 Verify candidate scope and preserve assessment details
 
 Release verification SHALL require synchronized sources for approval, report each missing check independently of failures and retain imported review provenance.

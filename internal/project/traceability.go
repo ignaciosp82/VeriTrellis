@@ -129,15 +129,16 @@ func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, crit
 }
 
 // readHistories reads the automated and manual evidence of many criteria with a few
-// queries instead of two per criterion.
-func readHistories(ctx context.Context, conn *sql.Conn, version int, criteria []*CriterionDetails) error {
+// queries instead of two per criterion. With revisions, only evidence recorded at
+// one of them is read.
+func readHistories(ctx context.Context, conn *sql.Conn, version int, criteria []*CriterionDetails, revisions ...string) error {
 	if version >= 3 {
-		if err := readEvidence(ctx, conn, criteria, version); err != nil {
+		if err := readEvidence(ctx, conn, criteria, version, revisions...); err != nil {
 			return err
 		}
 	}
 	if version >= 4 {
-		return readManualEvidence(ctx, conn, criteria, version)
+		return readManualEvidence(ctx, conn, criteria, version, revisions...)
 	}
 	return nil
 }
@@ -157,6 +158,15 @@ func historyBatches(criteria []*CriterionDetails) []map[int64][]*CriterionDetail
 		batches = append(batches, batch)
 	}
 	return batches
+}
+
+// revisionFilter restricts an evidence query to revisions, when any are given, and
+// returns the query arguments: the criterion IDs, then the revisions.
+func revisionFilter(ids []any, revisions []string) (string, []any) {
+	if len(revisions) == 0 {
+		return "", ids
+	}
+	return " AND revision IN (" + placeholders(len(revisions)) + ")", append(ids, anySlice(revisions)...)
 }
 
 func batchIDs(batch map[int64][]*CriterionDetails) []any {
@@ -201,7 +211,7 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly 
 // readEvidence lists evidence newest first by recording time. Imported records keep the
 // exporter's time, so row IDs alone would let an older bundle override a newer local run.
 // Schema 10 indexes criterion, time and ID, so each batch is read in index order without a sort.
-func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDetails, version int) error {
+func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDetails, version int, revisions ...string) error {
 	columns := "'unclassified', 'unknown', '', '', '', '', '', ''"
 	if version >= 9 {
 		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json"
@@ -214,10 +224,11 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDeta
 	}
 	for _, batch := range historyBatches(criteria) {
 		ids := batchIDs(batch)
+		filter, args := revisionFilter(ids, revisions)
 		rows, err := conn.QueryContext(ctx, `
 			SELECT criterion_id, id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms, `+columns+`
-			FROM verification_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)
-			ORDER BY criterion_id, recorded_at DESC, id DESC`, ids...)
+			FROM verification_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)`+filter+`
+			ORDER BY criterion_id, recorded_at DESC, id DESC`, args...)
 		if err != nil {
 			return err
 		}

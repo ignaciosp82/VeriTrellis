@@ -116,17 +116,18 @@ func manualFingerprint(item RequirementDetails, criterion CriterionDetails) stri
 	})
 }
 
-func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDetails, version int) error {
+func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDetails, version int, revisions ...string) error {
 	columns := "'', ''"
 	if version >= 7 {
 		columns = "evidence_uid, imported_from"
 	}
 	for _, batch := range historyBatches(criteria) {
 		ids := batchIDs(batch)
+		filter, args := revisionFilter(ids, revisions)
 		rows, err := conn.QueryContext(ctx, `
 			SELECT criterion_id, id, revision, context_hash, author, description, result, recorded_at, `+columns+`
-			FROM manual_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)
-			ORDER BY criterion_id, recorded_at DESC, id DESC`, ids...)
+			FROM manual_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)`+filter+`
+			ORDER BY criterion_id, recorded_at DESC, id DESC`, args...)
 		if err != nil {
 			return err
 		}

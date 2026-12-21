@@ -235,6 +235,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestReleaseVerification", "veritrellis/internal/project::TestReleaseDecision"]
       - id: REL-001-04
         tests: ["veritrellis/cmd/vt::TestReleaseVerification"]
+      - id: REL-001-05
+        tests: ["veritrellis/cmd/vt::TestReleaseVerification", "veritrellis/internal/project::TestReleaseHistoryReads"]
   - id: SEC-001
     criteria:
       - id: SEC-001-01
