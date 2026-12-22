@@ -44,7 +44,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Install vt and the test toolchain here.
       - run: |
           vt init
@@ -54,7 +54,7 @@ jobs:
           vt evidence export --output evidence.zip
         env:
           VT_EVIDENCE_SIGNING_KEY: ${{ secrets.VT_EVIDENCE_SIGNING_KEY }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vt-evidence
           path: evidence.zip
@@ -63,9 +63,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Install vt and the same test toolchain here.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vt-evidence
       - run: |
