@@ -868,7 +868,9 @@ Publish verification results in project READMEs. `vt badges` renders SVG, Shield
 
 **Security indicator.** A `security` badge summarizes the current `osv-scanner` and `govulncheck` evidence ([13.2](#132-security-testing)) per lockfile and Go module: green `compliant` when every target with a scanner profile has a current complete scan without violations, red with the number of violating findings, grey `incomplete` while a target lacks a current complete scan and `unavailable` without scanner profiles. The JSON report exposes the counts as `summary.dependency_scans`.
 
-**Dependencies.** Revision reports and a CI publication location. The mutation indicator depends on Section 13.1.
+**Mutation indicator.** A `mutation` badge shows killed / (killed + survived) over the current `mutation-json` evidence ([13.1](#131-mutation-testing)): green when every mutated target meets the minimum score, red with the score when one does not, grey `incomplete` while a target lacks a current complete report and `unavailable` without mutation profiles. The JSON report exposes the counts as `summary.mutation_scores`.
+
+**Dependencies.** Revision reports and a CI publication location.
 
 **Acceptance and verification.** Compare labels with JSON reports for pass, regression and recovery. Use green for success, red for confirmed failure and grey for unknown. Show unavailable for an empty denominator or absent comparison. Check links and escape SVG text.
 

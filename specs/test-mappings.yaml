@@ -542,6 +542,12 @@ requirements:
         tests: [http-mutation-outcomes]
       - id: MUT-001-02
         tests: [http-mutation-outcomes]
+  - id: BDG-004
+    criteria:
+      - id: BDG-004-01
+        tests: ["veritrellis/internal/project::TestMutationScoreSummary", "veritrellis/cmd/vt::TestMutationBadge"]
+      - id: BDG-004-02
+        tests: ["veritrellis/cmd/vt::TestMutationReportEvidence"]
   - id: MUT-002
     criteria:
       - id: MUT-002-01

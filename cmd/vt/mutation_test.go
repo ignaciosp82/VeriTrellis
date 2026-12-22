@@ -174,6 +174,32 @@ ci = %q
 	if m := original[1].Mutation; m.Survived != 3 || m.Mutants[0].File != "weak/discount.mjs" || original[2].Mutation.Score != nil {
 		t.Fatalf("unexpected mutation summary %+v", m)
 	}
+	// The badge and the JSON report agree with the recorded reports.
+	score := func(want project.MutationScoreSummary, percent float64, message, color string) {
+		t.Helper()
+		var report project.VerificationReport
+		if err := json.Unmarshal([]byte(okIn(root, "report", "--format", "json")), &report); err != nil {
+			t.Fatal(err)
+		}
+		got := report.Summary.MutationScores
+		if (got.Score == nil) != (percent < 0) || got.Score != nil && *got.Score != percent {
+			t.Fatalf("score %v, want %v", got.Score, percent)
+		}
+		got.Score = nil
+		if got != want {
+			t.Fatalf("mutation scores %+v, want %+v", got, want)
+		}
+		dest := filepath.Join(t.TempDir(), "badges")
+		okIn(root, "badges", "--format", "json", "--output", dest)
+		var b badge
+		if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dest, "mutation.json"))), &b); err != nil {
+			t.Fatal(err)
+		}
+		if b.Label != "mutation score" || b.Message != message || b.Color != color {
+			t.Fatalf("mutation badge %+v, want %s %s", b, message, color)
+		}
+	}
+	score(project.MutationScoreSummary{Targets: 3, Passing: 1, Failing: 1, Incomplete: 1, Killed: 9, Survived: 4}, 69.23, "69.2%", redBadge)
 	markdown := okIn(root, "report", "--format", "markdown")
 	if !strings.Contains(markdown, "- "+strings.ReplaceAll(survivor, ">", "&gt;")) {
 		t.Fatalf("the Markdown report does not list the survivor:\n%s", markdown)
@@ -214,6 +240,19 @@ ci = %q
 	if result := okIn(root, append(slices.Clone(weak), "--approve", strings.TrimSpace(approval))...); !strings.Contains(result, "Result: PASSED") || !strings.Contains(result, "50.00% (minimum 50%)") {
 		t.Fatalf("lower threshold:\n%s", result)
 	}
+
+	// Reports of the previous revision are not current.
+	score(project.MutationScoreSummary{Targets: 3, Passing: 1, Incomplete: 2, Killed: 3, Survived: 3}, 50, "incomplete", greyBadge)
+
+	// Green needs a current passing report of every mapped target.
+	mapping := readFile(t, filepath.Join(root, "mapping.yaml"))
+	write(root, "mapping.yaml", mapping[:strings.Index(mapping, "      - id: DSC-001-03")])
+	git(root, "commit", "-qam", "Stop checking the missing report")
+	if err := json.Unmarshal([]byte(okIn(root, "verify", "--all", "--dry-run", "--format", "json")), &batch); err != nil {
+		t.Fatal(err)
+	}
+	okIn(root, "verify", "--all", "--approve", batch.Approval)
+	score(project.MutationScoreSummary{Targets: 2, Passing: 2, Killed: 9, Survived: 4}, 69.23, "69.2%", greenBadge)
 
 	// Without a threshold there is nothing to judge the score against.
 	write(root, "veritrellis.toml", config(""))

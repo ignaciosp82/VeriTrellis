@@ -175,7 +175,7 @@ The score is killed / (killed + survived), rounded down to two decimals for disp
 | Score at or above the minimum, nonzero exit | `ERROR` |
 | No report, several reports, more than 32 MiB, or an invalid report | `ERROR` |
 
-The evidence keeps the tool and its version, every count, and up to 100 mutants that survived, had no coverage or have no verdict, with file, line, column, mutator, replacement and up to 5 covering tests. `omitted` counts the rest. Reports, JSON output, MCP and [evidence bundles](#evidence-portability) carry the same summary under `mutation`. Its evidence type is `analysis`, so it does not count as a direct test.
+The evidence keeps the tool and its version, every count, and up to 100 mutants that survived, had no coverage or have no verdict, with file, line, column, mutator, replacement and up to 5 covering tests. `omitted` counts the rest. Reports, JSON output, MCP and [evidence bundles](#evidence-portability) carry the same summary under `mutation`. Its evidence type is `analysis`, so it does not count as a direct test. [`vt badges`](cli/badges.md) shows the score of the revision.
 
 Add the tool's temporary files, such as `.stryker-tmp/`, to `.gitignore`, because vt requires a clean worktree. In Docker, the report directory is `/tmp/vt-report`. See the [StrykerJS example](../examples/mutation-report/).
 

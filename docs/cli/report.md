@@ -85,6 +85,10 @@ The Evidence tab counts selected records by type.
 `dependency_scans` counts OSV `lockfiles` and govulncheck `modules` separately. Each target contributes once to the combined totals for
 `compliant`, `violating` (with the sum of their `violations`) and `incomplete`
 (no current scan, or only an `ERROR` or `TIMEOUT`). The security badge reads it.
+`mutation_scores` counts each file or directory with a [`mutation-json`](../configuration.md#mutation-reports)
+profile once as `passing`, `failing` or `incomplete`, and adds up the `killed`
+and `survived` mutants of the judged ones. `score` is their percentage, or null
+when unknown. The mutation badge reads it.
 Historical records and superseded results on the same revision (stale) contribute
 to neither metric. Older databases retain unknown provenance after migration.
 
