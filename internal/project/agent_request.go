@@ -225,7 +225,9 @@ func recordRequest(ctx context.Context, root string, cfg configuration, request 
 				return nil
 			}
 		}
-		if len(pending) >= maxPendingRequests {
+		// The cap bounds what agents leave waiting, not decisions that a person
+		// makes right now with vt suggest.
+		if request.Kind != RequestKindSuggestion && len(pending) >= maxPendingRequests {
 			return fmt.Errorf("%d requests are already pending; a person must decide them first with vt requests", len(pending))
 		}
 		request.ID = fmt.Sprintf("%x", id)

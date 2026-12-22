@@ -1,0 +1,3 @@
+- [x] 1.1 Exempt decisions of `vt suggest` from the limit
+- [x] 1.2 Drop control characters from report text
+- [x] 1.3 Verify with the full suite

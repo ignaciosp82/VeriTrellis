@@ -20,7 +20,7 @@ The CLI SHALL rank existing local tests for criteria without tests with a determ
 
 - **GIVEN** a listed suggestion
 - **WHEN** a person dismisses it
-- **THEN** no mapping changes, the decision is recorded and the test is not suggested again for the same criterion text
+- **THEN** no mapping changes, the decision is recorded and the test is not suggested again for the same criterion text, even when agents left the maximum number of requests waiting
 
 #### Scenario: SUG-001-03 Accept a suggestion
 

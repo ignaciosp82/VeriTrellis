@@ -1,8 +1,11 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -71,6 +74,9 @@ func TestSuggestionDecisions(t *testing.T) {
 		t.Fatalf("a refused decision was recorded:\n%s", output)
 	}
 
+	// Requests that agents left waiting never block a person's own decision.
+	fillPendingRequests(t, p.root)
+
 	// A dismissal is remembered and changes no mapping.
 	if output := p.ok(target(total, "--dismiss")...); !strings.Contains(output, "Dismissed: ORD-001 / ORD-001-03") || mapping() != original {
 		t.Fatalf("unexpected dismissal:\n%s", output)
@@ -137,4 +143,25 @@ func TestSuggestionDecisions(t *testing.T) {
 	// No remote provider exists, so asking for one is refused.
 	p.write("veritrellis.toml", strings.Replace(string(config), `provider = "local"`, `provider = "https://example.test"`, 1))
 	p.blocked("no project data leaves this machine", "suggest")
+}
+
+// fillPendingRequests leaves as many requests waiting as agents can.
+func fillPendingRequests(t *testing.T, root string) {
+	t.Helper()
+	ctx := t.Context()
+	revision, err := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(root, ".veritrellis", "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for i := range 50 {
+		if _, err := db.ExecContext(ctx, `INSERT INTO agent_request (request_uid, kind, state, revision, requirement, reason, payload_json)
+			VALUES (?, 'verification', 'PENDING', ?, 'ORD-001', 'Check', '{}')`, fmt.Sprintf("pending-%d", i), strings.TrimSpace(string(revision))); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

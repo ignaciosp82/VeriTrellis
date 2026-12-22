@@ -274,3 +274,10 @@ func TestMutationMigration(t *testing.T) {
 		t.Fatalf("an unknown score must be null: %s %v", encoded, err)
 	}
 }
+
+// TestReportText keeps text from other tools printable on one line.
+func TestReportText(t *testing.T) {
+	if got := clip("a\x1b[2J  b\r\nc\u009b1m\xff"); got != "a[2J b c1m" {
+		t.Fatalf("unexpected text: %q", got)
+	}
+}

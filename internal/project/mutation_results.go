@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Mutation reports follow the mutation-testing-elements JSON schema that
@@ -278,9 +279,16 @@ func normalizeMutation(data []byte, root, selector string) (*MutationSummary, er
 	return summary, nil
 }
 
-// clip shortens text taken from a report and keeps it on one line.
+// clip shortens text taken from a report, keeps it on one line and drops
+// control characters, which could change what a terminal shows.
 func clip(text string) string {
 	text = strings.Join(strings.Fields(strings.ToValidUTF8(text, "")), " ")
+	text = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, text)
 	if len(text) > mutantTextLimit {
 		text = strings.ToValidUTF8(text[:mutantTextLimit], "") + "…"
 	}
