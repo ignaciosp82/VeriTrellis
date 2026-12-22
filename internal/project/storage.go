@@ -103,7 +103,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 10
+const schemaVersion = 11
 
 func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
 	var version, owner int
@@ -288,6 +288,15 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
         CREATE INDEX IF NOT EXISTS verification_evidence_criterion_time ON verification_evidence(criterion_id, recorded_at DESC, id DESC);
         CREATE INDEX IF NOT EXISTS manual_evidence_criterion_time ON manual_evidence(criterion_id, recorded_at DESC, id DESC);
         PRAGMA user_version = 10`)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 11 {
+		// Evidence without a mutation report keeps an empty summary.
+		_, err := conn.ExecContext(ctx, `
+        ALTER TABLE verification_evidence ADD COLUMN mutation_json TEXT NOT NULL DEFAULT '';
+        PRAGMA user_version = 11`)
 		return err
 	}
 	return nil

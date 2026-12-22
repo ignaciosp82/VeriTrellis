@@ -13,13 +13,13 @@ import (
 	"testing"
 )
 
-func readJUnitFixture(t *testing.T, name string) []junitReport {
+func readJUnitFixture(t *testing.T, name string) []reportFile {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "junit", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []junitReport{{name, data}}
+	return []reportFile{{name, data}}
 }
 
 // TestJUnitOutcomes normalizes reports captured from pytest, Node, Vitest,
@@ -86,7 +86,7 @@ func TestJUnitOutcomes(t *testing.T) {
 
 func TestJUnitRejectsAmbiguousAndUnsafeReports(t *testing.T) {
 	valid := `<testsuite><testcase classname="a" name="b"/></testsuite>`
-	for name, reports := range map[string][]junitReport{
+	for name, reports := range map[string][]reportFile{
 		"no report":         nil,
 		"duplicate file":    {{"one.xml", []byte(valid)}, {"two.xml", []byte(valid)}},
 		"duplicate case":    {{"r.xml", []byte(`<testsuites><testsuite><testcase classname="a" name="b"/></testsuite><testsuite><testcase classname="a" name="b"/></testsuite></testsuites>`)}},
@@ -110,7 +110,7 @@ func TestJUnitRejectsAmbiguousAndUnsafeReports(t *testing.T) {
 		}
 	}
 	// A nested element with the same name is not a case outcome.
-	nested := []junitReport{{"r.xml", []byte(`<testsuite><testcase classname="a" name="b"><system-out><failure/></system-out></testcase></testsuite>`)}}
+	nested := []reportFile{{"r.xml", []byte(`<testsuite><testcase classname="a" name="b"><system-out><failure/></system-out></testcase></testsuite>`)}}
 	if got, _ := junitOutcome(nested, "a::b", 0); got != "PASSED" {
 		t.Errorf("nested element: got %s, want PASSED", got)
 	}
@@ -125,12 +125,12 @@ func TestJUnitReportDirectory(t *testing.T) {
 	}
 	write("a.xml", `<testsuite><testcase classname="a" name="b"/></testsuite>`)
 	write("notes.txt", "ignored")
-	reports, err := readJUnitDirectory(dir)
+	reports, err := reportKinds["junit-xml"].readDirectory(dir)
 	if err != nil || len(reports) != 1 || ResultLabel(junitOutcome(reports, "a::b", 0)) != "PASSED" {
 		t.Fatalf("reports %v, err %v", reports, err)
 	}
 	write("big.xml", strings.Repeat(" ", junitReportLimit))
-	if _, err := readJUnitDirectory(dir); err == nil {
+	if _, err := reportKinds["junit-xml"].readDirectory(dir); err == nil {
 		t.Fatal("oversized reports were accepted")
 	}
 	os.Remove(filepath.Join(dir, "big.xml"))
@@ -138,7 +138,7 @@ func TestJUnitReportDirectory(t *testing.T) {
 		if err := os.Symlink(filepath.Join(dir, "a.xml"), filepath.Join(dir, "link.xml")); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := readJUnitDirectory(dir); err == nil {
+		if _, err := reportKinds["junit-xml"].readDirectory(dir); err == nil {
 			t.Fatal("a symbolic link was accepted as a report")
 		}
 	}
@@ -160,7 +160,7 @@ func TestJUnitReportArchive(t *testing.T) {
 	add(&tar.Header{Name: "./r.xml", Typeflag: tar.TypeReg, Mode: 0o644}, `<testsuite><testcase classname="a" name="b"/></testsuite>`)
 	add(&tar.Header{Name: "./sub/other.xml", Typeflag: tar.TypeReg, Mode: 0o644}, `<testsuite><testcase classname="a" name="b"/></testsuite>`)
 	writer.Close()
-	reports, err := readJUnitArchive(buffer.Bytes())
+	reports, err := reportKinds["junit-xml"].readArchive(buffer.Bytes())
 	if err != nil || len(reports) != 1 || ResultLabel(junitOutcome(reports, "a::b", 0)) != "PASSED" {
 		t.Fatalf("reports %v, err %v", reports, err)
 	}
@@ -168,7 +168,7 @@ func TestJUnitReportArchive(t *testing.T) {
 	writer = tar.NewWriter(&buffer)
 	add(&tar.Header{Name: "./r.xml", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"}, "")
 	writer.Close()
-	if _, err := readJUnitArchive(buffer.Bytes()); err == nil {
+	if _, err := reportKinds["junit-xml"].readArchive(buffer.Bytes()); err == nil {
 		t.Fatal("a symbolic link was accepted from the archive")
 	}
 }
@@ -180,7 +180,7 @@ func TestJUnitProfileValidation(t *testing.T) {
 			t.Errorf("selector %q: err %v", selector, err)
 		}
 	}
-	got := junitCommand([]string{"pytest", "--junitxml={report_dir}/r.xml", "-q"}, "/tmp/x")
+	got := reportCommand([]string{"pytest", "--junitxml={report_dir}/r.xml", "-q"}, "/tmp/x")
 	if strings.Join(got, " ") != "pytest --junitxml=/tmp/x/r.xml -q" {
 		t.Fatalf("command %v", got)
 	}
@@ -248,7 +248,7 @@ func TestJUnitDockerBootstrap(t *testing.T) {
 		t.Skip("the bootstrap runs in a Linux container")
 	}
 	work, reports := t.TempDir(), filepath.Join(t.TempDir(), "vt-junit")
-	bootstrap := strings.NewReplacer("/work", work, junitDockerReportDir, reports).Replace(junitDockerBootstrap)
+	bootstrap := strings.NewReplacer("/work", work, junitDockerReportDir, reports).Replace(reportKinds["junit-xml"].dockerBootstrap())
 	var snapshot bytes.Buffer
 	writer := tar.NewWriter(&snapshot)
 	script := `echo "noise on stdout"; printf '<testsuite><testcase classname="a" name="b"><failure/></testcase></testsuite>' > "$1/r.xml"; exit 3`
@@ -266,7 +266,7 @@ func TestJUnitDockerBootstrap(t *testing.T) {
 	if !ok || exit.ExitCode() != 3 {
 		t.Fatalf("exit status: %v", err)
 	}
-	parsed, err := readJUnitArchive(stdout.Bytes())
+	parsed, err := reportKinds["junit-xml"].readArchive(stdout.Bytes())
 	if err != nil || ResultLabel(junitOutcome(parsed, "a::b", 3)) != "FAILED (failure)" {
 		t.Fatalf("reports %v, err %v", parsed, err)
 	}
@@ -291,6 +291,7 @@ func TestFailureKindMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = conn.ExecContext(ctx, `
+	ALTER TABLE verification_evidence DROP COLUMN mutation_json;
 	ALTER TABLE verification_evidence DROP COLUMN scan_json;
 	ALTER TABLE verification_evidence DROP COLUMN failure_kind;
 	PRAGMA user_version=7;

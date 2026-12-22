@@ -542,6 +542,16 @@ requirements:
         tests: [http-mutation-outcomes]
       - id: MUT-001-02
         tests: [http-mutation-outcomes]
+  - id: MUT-002
+    criteria:
+      - id: MUT-002-01
+        tests: ["veritrellis/internal/project::TestMutationOutcomes"]
+      - id: MUT-002-02
+        tests: ["veritrellis/internal/project::TestMutationRejectsReports"]
+      - id: MUT-002-03
+        tests: ["veritrellis/cmd/vt::TestMutationReportEvidence"]
+      - id: MUT-002-04
+        tests: ["veritrellis/internal/project::TestMutationSummaryBounds", "veritrellis/internal/project::TestMutationMigration"]
   - id: TRC-004
     tasks: [TASK-TRACEABILITY]
     criteria:

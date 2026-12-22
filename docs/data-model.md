@@ -38,3 +38,8 @@ recording time and row ID, the order in which every command reads a
 criterion's history. Upgrading builds them from existing records and changes
 no data. Read-only commands give the same results on an older database
 without them, more slowly on long histories.
+Version 11 adds `mutation_json` to automated evidence: the normalized report of
+a `mutation-json` profile (tool and version, minimum score, score, one count
+per mutant status, up to 100 mutants without a kill with their location and
+covering tests, or the reason it could not be judged). Other formats and older
+evidence leave the column empty.

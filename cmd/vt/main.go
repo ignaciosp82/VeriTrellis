@@ -239,6 +239,9 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 		if plan.MinimumSeverity != "" {
 			format += " (fails at " + plan.MinimumSeverity + " or above)"
 		}
+		if plan.MinimumScore != 0 {
+			format += fmt.Sprintf(" (passes at a score of %d%% or more)", plan.MinimumScore)
+		}
 		_, err := fmt.Fprintf(out, "Project: %s\nCommit: %s\nCriterion: %s / %s\nProfile: %s\nTest: %s\nCommand: %q\nResult format: %s\nTimeout: %d seconds\nExecution: %s\nApproval: %s\n",
 			plan.Root, plan.Revision, plan.Requirement, plan.Criterion, plan.Profile, plan.Selector, plan.DisplayCommand(), format, plan.TimeoutSeconds, executionDescription(plan), plan.Approval)
 		return err
@@ -250,7 +253,7 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	if _, err := fmt.Fprintf(out, "Result: %s\nCommit: %s\nEvidence: %d\n", project.ResultLabel(result.Outcome, result.FailureKind), plan.Revision, result.ID); err != nil {
 		return err
 	}
-	if err := writeScan(out, result.Scan, ""); err != nil {
+	if err := writeFindings(out, result, ""); err != nil {
 		return err
 	}
 	if result.Outcome != "PASSED" {

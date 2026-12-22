@@ -621,3 +621,33 @@ selector = "veritrellis/cmd/vt::TestBatchRunGroups"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestBatchRunGroups$", "./cmd/vt"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.mutation-outcomes]
+selector = "veritrellis/internal/project::TestMutationOutcomes"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationOutcomes$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mutation-rejections]
+selector = "veritrellis/internal/project::TestMutationRejectsReports"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationRejectsReports$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mutation-bounds]
+selector = "veritrellis/internal/project::TestMutationSummaryBounds"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationSummaryBounds$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mutation-migration]
+selector = "veritrellis/internal/project::TestMutationMigration"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationMigration$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mutation-evidence]
+selector = "veritrellis/cmd/vt::TestMutationReportEvidence"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationReportEvidence$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120

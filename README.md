@@ -145,6 +145,7 @@ See [test mappings](docs/test-mappings.md) and [profiles](docs/configuration.md#
 | `go-test-json` | One Go test from `go test -json`. |
 | `pytest` | One pytest node ID. |
 | `junit-xml` | One test case from a JUnit XML report: Jest, Vitest, Node, gotestsum, Maven, Gradle, pytest and more. See [JUnit XML reports](docs/configuration.md#junit-xml-reports). |
+| `mutation-json` | Mutation score of a file or directory from a Stryker-compatible JSON report, passing at `mutation.minimum_score`. See [Mutation reports](docs/configuration.md#mutation-reports). |
 | `govulncheck` | Check a Go module for calls to vulnerable symbols. See [Go dependency scans](docs/dependency-scanning.md#go-modules-with-govulncheck). |
 | `osv-scanner` | One lockfile scanned by OSV-Scanner, failing at `security.minimum_severity`. See [OSV-Scanner reports](docs/configuration.md#osv-scanner-reports). |
 
@@ -311,6 +312,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [go-vulncheck](examples/go-vulncheck/) | A pinned govulncheck policy for VeriTrellis's own Go module |
 | [pytest](examples/pytest/) | Parametrized pytest node IDs as selectors |
 | [junit-xml](examples/junit-xml/) | Node tests verified case by case from JUnit XML, then a regression |
+| [mutation-report](examples/mutation-report/) | A StrykerJS mutation score read natively by vt, with the mutants that survived |
 | [badges](examples/badges/) | Publishing badges from GitLab CI |
 | [evidence-portability](examples/evidence-portability/) | Verify in one CI job and gate another with a signed evidence bundle |
 | [spec-kit](examples/spec-kit/), [spec-kitty](examples/spec-kitty/), [kiro](examples/kiro/), [bmad](examples/bmad/), [zeespec](examples/zeespec/), [spectorque](examples/spectorque/), [YAML](examples/requirements.vt.yaml) | Minimal inputs for each importer |

@@ -66,7 +66,7 @@ func historyDatabase(tb testing.TB, path string, criteria, automated, manual int
 func dropEvidenceIndexes(tb testing.TB, db *sql.DB) {
 	tb.Helper()
 	if _, err := db.Exec(`DROP INDEX verification_evidence_criterion_time;
-		DROP INDEX manual_evidence_criterion_time; PRAGMA user_version = 9`); err != nil {
+		DROP INDEX manual_evidence_criterion_time; ALTER TABLE verification_evidence DROP COLUMN mutation_json; PRAGMA user_version = 9`); err != nil {
 		tb.Fatal(err)
 	}
 }
