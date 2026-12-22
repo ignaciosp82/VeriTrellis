@@ -87,6 +87,11 @@ only if you checked them yourself, with `--author` and your name. It then become
 same record as [vt evidence add-manual](evidence.md), and the request keeps its ID.
 To change the draft, reject it and record your own review.
 
+### Suggestions
+
+Decisions made with [vt suggest](suggest.md) appear with the kind `suggestion`:
+`COMPLETED` when the test was linked and `REJECTED` when it was dismissed.
+
 ### States
 
 | State | Meaning |

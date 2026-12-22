@@ -812,17 +812,13 @@ Detect API incompatibilities. The [HTTP pilot](examples/http-contract/) checks a
 
 ### 13.4. AI-Assisted Verification
 
-Help reviewers find tests for uncovered criteria. Current mappings require explicit links.
+Help reviewers find tests for uncovered criteria.
 
-**Proposed approach.** Offer ranked selectors from a local test inventory with a rationale. Preview the mapping diff. Require consent before sending project data to a remote provider and record the reviewer decision.
+**Implemented behavior.** [`vt suggest`](docs/cli/suggest.md) ranks tests from a local inventory (profile selectors, Go tests and pytest functions) for each criterion without tests. The deterministic `local` provider weighs shared words by rarity, prefers names over sources and explains each candidate. `--selector` shows the diff of the mapping file with an approval digest. Accepting writes that diff, dismissing hides the candidate until the criterion changes, and both decisions are recorded with the agent requests of Section 13.9. A decision is never evidence: only a separate approved run is.
 
-**Example.** `suggestions.provider = "local"`
+**Providers.** `suggestions.provider = "local"` is the default and the only value, and any other value is blocked. A remote provider would need explicit consent before it sends project data. Agents that read the code can already propose links through `propose_mapping` (Section 10.8).
 
-**Dependencies.** A test inventory, mapping validation and a review interface.
-
-**Acceptance and verification.** Use a deterministic provider. Reject an unknown selector, dismiss a valid suggestion without changing mappings, then approve it. Verify that only a separate successful run supplies passing test evidence.
-
-**Outside this increment.** Automatic test approval, autonomous execution and mandatory hosted services.
+**Outside this increment.** Remote providers, automatic test approval, autonomous execution and mandatory hosted services.
 
 **Tracking.** [#54](https://github.com/ignaciosp82/VeriTrellis/issues/54)
 

@@ -1,0 +1,3 @@
+- [x] 1.1 Rank the local test inventory for uncovered criteria
+- [x] 1.2 Review, accept and dismiss suggestions with `vt suggest`
+- [x] 1.3 Document, map SUG-001 and verify with vt

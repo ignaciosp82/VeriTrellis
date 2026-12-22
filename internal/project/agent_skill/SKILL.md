@@ -19,7 +19,7 @@ description: Use vt (VeriTrellis) to trace requirements and acceptance criteria 
 ## Implement or test a criterion
 
 1. Inspect the requirement: `vt requirement --format json <requirement-id>`. Find the exact criterion ID and the behavior it specifies. If the specification changed, preview `vt requirements import`, check removals (`retire`, `retire-criteria`) and apply with `vt requirements import --apply`.
-2. Write or find a test that asserts that behavior. In a YAML file listed under `[paths].mappings`, add its selector to the criterion's `tests`. Keep existing links. A requirement-level test is only a reference: coverage needs a criterion-level link. Add implementation files under `files` so changed selection can find them.
+2. Write or find a test that asserts that behavior. `vt suggest --requirement <id> --criterion <id> --format json` ranks existing tests by shared words: read a candidate before you rely on it, and let the person approve or dismiss it. In a YAML file listed under `[paths].mappings`, add its selector to the criterion's `tests`. Keep existing links. A requirement-level test is only a reference: coverage needs a criterion-level link. Add implementation files under `files` so changed selection can find them.
 
    ```yaml
    requirements:

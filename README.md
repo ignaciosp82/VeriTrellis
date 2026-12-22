@@ -31,6 +31,8 @@ meets its specification?
   test JSON or any project command, after
   you preview and approve the exact plan. Record manual reviews where a human
   must decide.
+- **Find missing links** with ranked suggestions of existing tests for criteria
+  without tests. They are computed locally, and you approve each one.
 - **Catch regressions** by comparing Git revisions and running only the checks
   a change affects.
 - **Gate your CI** with quality policies and publish the result as badges.
@@ -303,6 +305,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt gate`](docs/cli/gate.md) | Evaluate quality policies against recorded evidence. |
 | [`vt release verify`](docs/cli/release-verify.md) | Assess a release candidate against the previous release. |
 | [`vt integrate`](docs/cli/integrate.md) | Install or update the project skill for coding agents. |
+| [`vt suggest`](docs/cli/suggest.md) | Suggest existing tests for criteria without tests. |
 | [`vt requests`](docs/cli/requests.md) | Review and approve what agents request: verification runs, test links and manual reviews. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |
 

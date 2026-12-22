@@ -28,6 +28,7 @@ const (
 	RequestKindVerification = "verification"
 	RequestKindMapping      = "mapping"
 	RequestKindManual       = "manual-evidence"
+	RequestKindSuggestion   = "suggestion"
 
 	maxPendingRequests = 50
 	maxRequestReason   = 500
@@ -58,6 +59,8 @@ type RequestPayload struct {
 	Checks  []RequestedCheck `json:"checks,omitempty"`
 	Mapping *ProposedMapping `json:"mapping,omitempty"`
 	Review  *ProposedReview  `json:"review,omitempty"`
+	// Suggestion explains a test link that vt suggest ranked.
+	Suggestion *SuggestedTest `json:"suggestion,omitempty"`
 }
 
 // RequestedCheck is one check of a verification request with the outcome of
@@ -378,7 +381,7 @@ func PrepareRequest(ctx context.Context, root, id string) (RequestPlan, error) {
 	}
 	switch request.Kind {
 	case RequestKindVerification:
-	case RequestKindMapping:
+	case RequestKindMapping, RequestKindSuggestion:
 		return prepareMapping(ctx, root, request)
 	case RequestKindManual:
 		return prepareReview(ctx, root, request)

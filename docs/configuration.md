@@ -51,6 +51,7 @@ result_format = "exit-code"
 | `mcp.allow_verification_requests` | Lets MCP clients [ask for verification runs](#agent-requests) that a person approves. Defaults to `false`. |
 | `mcp.allow_mapping_proposals` | Lets MCP clients [propose test links](#agent-requests) that a person applies. Defaults to `false`. |
 | `mcp.allow_manual_evidence_proposals` | Lets MCP clients [draft manual reviews](#agent-requests) that a person confirms. Defaults to `false`. |
+| `suggestions.provider` | Source of [test suggestions](cli/suggest.md). `local`, the default and only value, compares words on your machine and sends nothing. Any other value is blocked. |
 | `impact.graph` | Optional project-relative JSON [dependency graph](#dependency-graph), committed with the code. Changed selection also follows reverse dependencies. |
 | `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 

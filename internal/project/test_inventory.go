@@ -35,8 +35,12 @@ type localTest struct {
 	Source string
 	// Profiles run the selector. Without one, a mapping stays pending.
 	Profiles []string
-	text     string
+	// label is the text of the selector and its profiles, and body the source of the test.
+	label, body string
 }
+
+// declaredTest is a test found in a source file.
+type declaredTest struct{ name, body string }
 
 // testInventory lists the tests of the worktree in selector order: the
 // selectors of configured profiles, Go tests and pytest functions. It reads
@@ -56,11 +60,11 @@ func testInventory(ctx context.Context, root string, cfg configuration) ([]local
 	}
 	tests := []localTest{}
 	seen := map[string]bool{}
-	add := func(selector, source string) {
+	add := func(selector, source, body string) {
 		if !seen[selector] {
 			seen[selector] = true
 			slices.Sort(profiles[selector])
-			tests = append(tests, localTest{Selector: selector, Source: source, Profiles: profiles[selector], text: selector + texts[selector]})
+			tests = append(tests, localTest{Selector: selector, Source: source, Profiles: profiles[selector], label: selector + texts[selector], body: body})
 		}
 	}
 	modules := map[string]string{}
@@ -84,11 +88,11 @@ func testInventory(ctx context.Context, root string, cfg configuration) ([]local
 				continue
 			}
 			for _, test := range goTests(data) {
-				add(pkg+"::"+test, name)
+				add(pkg+"::"+test.name, name, test.body)
 			}
 		} else {
 			for _, test := range pythonTests(data) {
-				add(name+"::"+test, name)
+				add(name+"::"+test.name, name, test.body)
 			}
 		}
 		if len(tests) > maxInventoryTests {
@@ -96,7 +100,7 @@ func testInventory(ctx context.Context, root string, cfg configuration) ([]local
 		}
 	}
 	for selector, names := range profiles {
-		add(selector, "profile "+slices.Min(names))
+		add(selector, "profile "+slices.Min(names), "")
 	}
 	slices.SortFunc(tests, func(a, b localTest) int { return strings.Compare(a.Selector, b.Selector) })
 	return tests, nil
@@ -176,12 +180,13 @@ func goPackagePath(root, dir string, modules map[string]string) string {
 }
 
 // goTests lists the top-level tests of a file that go test would run.
-func goTests(data []byte) []string {
-	file, err := parser.ParseFile(token.NewFileSet(), "", data, parser.SkipObjectResolution)
+func goTests(data []byte) []declaredTest {
+	set := token.NewFileSet()
+	file, err := parser.ParseFile(set, "", data, parser.SkipObjectResolution|parser.ParseComments)
 	if file == nil || err != nil {
 		return nil
 	}
-	var tests []string
+	var tests []declaredTest
 	for _, declaration := range file.Decls {
 		function, ok := declaration.(*ast.FuncDecl)
 		if !ok || function.Recv != nil || function.Type.TypeParams != nil || function.Type.Results != nil {
@@ -200,7 +205,11 @@ func goTests(data []byte) []string {
 			continue
 		}
 		if selector, ok := pointer.X.(*ast.SelectorExpr); ok && selector.Sel.Name == "T" {
-			tests = append(tests, function.Name.Name)
+			start := function.Pos()
+			if function.Doc != nil {
+				start = function.Doc.Pos()
+			}
+			tests = append(tests, declaredTest{function.Name.Name, string(data[set.PositionFor(start, false).Offset:set.PositionFor(function.End(), false).Offset])})
 		}
 	}
 	return tests
@@ -210,9 +219,20 @@ var pythonTest = regexp.MustCompile(`^([ \t]*)(?:async[ \t]+)?def[ \t]+(test\w*)
 
 // pythonTests lists the pytest functions and methods of Test classes by their
 // default naming rules. It reads lines, not Python syntax.
-func pythonTests(data []byte) []string {
-	var tests []string
+func pythonTests(data []byte) []declaredTest {
+	var tests []declaredTest
 	class, indent := "", ""
+	add := func(name string) {
+		if !slices.ContainsFunc(tests, func(test declaredTest) bool { return test.name == name }) {
+			tests = append(tests, declaredTest{name: name})
+		}
+	}
+	start, offset := 0, 0
+	closeTest := func() {
+		if len(tests) != 0 && tests[len(tests)-1].body == "" {
+			tests[len(tests)-1].body = string(data[start:offset])
+		}
+	}
 	for line := range bytes.Lines(data) {
 		match := pythonTest.FindSubmatch(line)
 		switch {
@@ -220,20 +240,23 @@ func pythonTests(data []byte) []string {
 		case len(match[2]) != 0:
 			name := string(match[2])
 			if len(match[1]) == 0 {
-				class = ""
-				tests = append(tests, name)
+				closeTest()
+				class, start = "", offset
+				add(name)
 			} else if class != "" && (indent == "" || indent == string(match[1])) {
-				indent = string(match[1])
-				tests = append(tests, class+"::"+name)
+				closeTest()
+				indent, start = string(match[1]), offset
+				add(class + "::" + name)
 			}
 		case strings.HasPrefix(string(match[3]), "Test"):
+			closeTest()
 			class, indent = string(match[3]), ""
-		case len(match[3]) != 0:
-			class = ""
-		case !strings.ContainsAny(string(match[4]), "#@)]}"):
+		case len(match[3]) != 0, !strings.ContainsAny(string(match[4]), "#@)]}"):
+			closeTest()
 			class = ""
 		}
+		offset += len(line)
 	}
-	slices.Sort(tests)
-	return slices.Compact(tests)
+	closeTest()
+	return tests
 }
