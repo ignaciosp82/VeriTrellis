@@ -36,6 +36,8 @@ type ReportSummary struct {
 	BlockedChecks            int            `json:"blocked_checks"`
 	// DependencyScans summarizes the current dependency evidence by target.
 	DependencyScans DependencyScanSummary `json:"dependency_scans"`
+	// MutationScores summarizes the current mutation testing evidence by target.
+	MutationScores MutationScoreSummary `json:"mutation_scores"`
 }
 
 // DependencyScanSummary counts the targets checked by native scanner profiles
@@ -161,13 +163,18 @@ func reportFromRequirements(ctx context.Context, root, base string, cfg configur
 	var pendingManual bool
 	configured := make(map[string]bool)
 	scanned := make(map[scanTarget]bool)
+	mutated := make(map[string]bool)
 	for _, profile := range cfg.Profiles {
 		configured[profile.Selector] = true
 		if isScanner(profile.ResultFormat) {
 			scanned[scanTarget{profile.ResultFormat, profile.Selector}] = true
 		}
+		if profile.ResultFormat == mutationFormat {
+			mutated[profile.Selector] = true
+		}
 	}
 	scans := make(map[scanTarget]targetScan)
+	mutations := make(map[string]targetMutation)
 	for i, requirement := range status.Requirements {
 		item := items[i]
 		row := ReportRequirement{ID: requirement.ID, Title: requirement.Title, State: requirement.State,
@@ -186,6 +193,12 @@ func reportFromRequirements(ctx context.Context, root, base string, cfg configur
 						scans[target] = scans[target].worst(state)
 					}
 				}
+				if state, ok := mutationCheck(check, entry.Evidence, mutated[check.Selector]); ok {
+					if known, seen := mutations[check.Selector]; seen {
+						state = known.worst(state)
+					}
+					mutations[check.Selector] = state
+				}
 			}
 			row.Criteria = append(row.Criteria, entry)
 			pendingManual = pendingManual || criterion.Manual && criterion.State == statePending
@@ -193,6 +206,7 @@ func reportFromRequirements(ctx context.Context, root, base string, cfg configur
 		report.Requirements = append(report.Requirements, row)
 	}
 	report.Summary.DependencyScans = summarizeScans(scans)
+	report.Summary.MutationScores = summarizeMutations(mutations)
 	if report.Comparison != nil {
 		report.Evolution = summarizeEvolution(report.Comparison, report.Requirements)
 	}

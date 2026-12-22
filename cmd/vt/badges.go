@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -86,7 +87,7 @@ func verificationBadges(r project.VerificationReport, policy *project.GatePolicy
 	}
 	result := []badge{status, ratio("requirements", "requirements", s.RequirementStates, requirements),
 		ratio("criteria", "acceptance criteria", s.CriterionStates, criteria), direct, regressions,
-		securityBadge(s.DependencyScans, known)}
+		securityBadge(s.DependencyScans, known), mutationBadge(s.MutationScores, known)}
 	if policy != nil {
 		decision := policy.Evaluate(r, explicitBase, now)
 		color := map[string]string{"PASSED": greenBadge, "FAILED": redBadge, "INDETERMINATE": greyBadge}
@@ -110,6 +111,26 @@ func securityBadge(scans project.DependencyScanSummary, known bool) badge {
 		b.Message = "incomplete"
 	default:
 		b.Message, b.Color = "compliant", greenBadge
+	}
+	return b
+}
+
+// mutationBadge shows the mutation score of the current reports. Green needs a
+// current complete report at or above the minimum for every mutated target; a
+// report below it is red with the score of the judged targets.
+func mutationBadge(scores project.MutationScoreSummary, known bool) badge {
+	b := indicator("mutation", "mutation score", "unavailable", greyBadge)
+	if !known || scores.Targets == 0 {
+		return b
+	}
+	b.Message = "incomplete"
+	if scores.Score == nil || scores.Failing == 0 && scores.Incomplete > 0 {
+		return b
+	}
+	// Round down, so that a surviving mutant never shows as 100%.
+	b.Message, b.Color = fmt.Sprintf("%.1f%%", math.Floor(*scores.Score*10)/10), greenBadge
+	if scores.Failing > 0 {
+		b.Color = redBadge
 	}
 	return b
 }

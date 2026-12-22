@@ -37,13 +37,14 @@ Publish the directory alongside the report. Image paths are relative to the gene
 | `direct-tests.svg` | Verified criteria with at least one current passing direct test divided by all criteria | 99/115 = 86.1% |
 | `regressions.svg` | Confirmed regressions against the base. Missing comparison evidence prevents a green zero. | unavailable |
 | `security.svg` | Current [dependency scans](../dependency-scanning.md#show-it-as-a-badge): compliant, policy violations, incomplete or unavailable | unavailable |
+| `mutation.svg` | Current [mutation score](../configuration.md#mutation-reports): killed / (killed + survived) over all mutated targets, incomplete or unavailable | not included |
 | `gate.svg` | Decision from the supplied policy, including any active exceptions | indeterminate |
 
 The example predates the native Go scan, so security was unavailable in that run. Today the project scans its Go module with `govulncheck`. The three new badge scenarios first appeared in this revision. Their current checks passed and their base results were missing. The [project policy](../../specs/badge-policy.toml) requires both 100% verified requirements and zero regressions. Only the first condition could be confirmed.
 
 Verification passes when every requirement is verified, fails on confirmed failure and otherwise shows incomplete or unknown. Requirements and acceptance criteria use verified counts over all items in scope. Direct tests count verified criteria with passing direct tests over all criteria. This is criterion coverage, independent of line coverage.
 
-Green indicates success, red a confirmed failure, blue an informational percentage and grey incomplete or unavailable results. Missing comparisons and empty denominators show unavailable. [Proven additions and revisions](../quality-gates.md#changes-in-scope) do not prevent a green zero. Unresolved removals and evidence gaps still do. The security badge counts each OSV lockfile and Go module once. It is green only when all of them have a current complete scan without violations, red with the number of violating findings when any current scan fails, and grey (incomplete) while a target lacks a current scan or has only a broken one. The optional gate applies the same thresholds and exceptions as vt gate. Each file contains a label, value and color. The report link is optional.
+Green indicates success, red a confirmed failure, blue an informational percentage and grey incomplete or unavailable results. Missing comparisons and empty denominators show unavailable. [Proven additions and revisions](../quality-gates.md#changes-in-scope) do not prevent a green zero. Unresolved removals and evidence gaps still do. The security badge counts each OSV lockfile and Go module once. It is green only when all of them have a current complete scan without violations, red with the number of violating findings when any current scan fails, and grey (incomplete) while a target lacks a current scan or has only a broken one. The mutation badge adds up the killed and survived mutants of each file or directory with a `mutation-json` profile. It is green with the score only when all of them have a current report at or above the minimum, red with the score of the judged ones when any is below it, and grey (incomplete) otherwise. The optional gate applies the same thresholds and exceptions as vt gate. Each file contains a label, value and color. The report link is optional.
 
 ## Publishing badges in a README
 
@@ -87,7 +88,7 @@ CI never triggers itself.
 ```
 
 Repeat the image for `requirements`, `criteria`, `direct-tests`, `regressions`,
-`gate` and, when the project scans dependencies, `security`. A failed or skipped verification deploys nothing, so the previous
+`gate` and, when the project has those checks, `security` and `mutation`. A failed or skipped verification deploys nothing, so the previous
 badges stay online. Shields.io caches endpoint responses for about five minutes
 and GitHub caches README images, so a new result can take a few minutes to
 appear. Shields.io must be able to read the JSON, so this only works when the

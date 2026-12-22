@@ -651,3 +651,15 @@ selector = "veritrellis/cmd/vt::TestMutationReportEvidence"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationReportEvidence$", "./cmd/vt"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.mutation-summary]
+selector = "veritrellis/internal/project::TestMutationScoreSummary"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationScoreSummary$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mutation-badge]
+selector = "veritrellis/cmd/vt::TestMutationBadge"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationBadge$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120

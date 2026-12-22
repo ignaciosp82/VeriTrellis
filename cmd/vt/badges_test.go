@@ -103,7 +103,29 @@ func TestSecurityBadge(t *testing.T) {
 	}
 	// Badges without scan evidence keep a grey security indicator.
 	badges := verificationBadges(project.VerificationReport{Revision: "head"}, nil, false)
-	if last := badges[len(badges)-1]; last.Name != "security" || last.Message != "unavailable" {
+	if last := badges[len(badges)-2]; last.Name != "security" || last.Message != "unavailable" {
 		t.Fatal(badges)
+	}
+}
+
+func TestMutationBadge(t *testing.T) {
+	score := func(value float64) *float64 { return &value }
+	for _, c := range []struct {
+		scores         project.MutationScoreSummary
+		known          bool
+		message, color string
+	}{
+		{project.MutationScoreSummary{}, true, "unavailable", greyBadge},
+		{project.MutationScoreSummary{Targets: 1, Passing: 1, Score: score(85.71)}, true, "85.7%", greenBadge},
+		{project.MutationScoreSummary{Targets: 1, Passing: 1, Score: score(85.71)}, false, "unavailable", greyBadge},
+		{project.MutationScoreSummary{Targets: 1, Passing: 1, Score: score(99.99)}, true, "99.9%", greenBadge},
+		{project.MutationScoreSummary{Targets: 1, Incomplete: 1}, true, "incomplete", greyBadge},
+		{project.MutationScoreSummary{Targets: 2, Passing: 1, Incomplete: 1, Score: score(90)}, true, "incomplete", greyBadge},
+		{project.MutationScoreSummary{Targets: 2, Failing: 1, Incomplete: 1, Score: score(50)}, true, "50.0%", redBadge},
+		{project.MutationScoreSummary{Targets: 1, Failing: 1, Score: score(0)}, true, "0.0%", redBadge},
+	} {
+		if b := mutationBadge(c.scores, c.known); b.Name != "mutation" || b.Message != c.message || b.Color != c.color {
+			t.Fatal(c, b)
+		}
 	}
 }

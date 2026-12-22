@@ -1,0 +1,3 @@
+- [x] 1.1 Summarize the current mutation reports per target
+- [x] 1.2 Render the badge and update the gate pilot
+- [x] 1.3 Document, map BDG-004 and verify with vt

@@ -60,6 +60,7 @@ def pilot(binary, source, output):
                 "regressions": "unavailable" if name.startswith("missing") else str(summary["confirmed_regressions"]),
                 "gate": decision["result"].lower(),
                 "security": "unavailable",
+                "mutation": "unavailable",
             }
             if values != expected:
                 raise RuntimeError((name, values, expected))
