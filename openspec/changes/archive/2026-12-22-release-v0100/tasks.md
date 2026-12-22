@@ -18,3 +18,4 @@
 The [v0.10.0 workflow](https://github.com/ignaciosp82/VeriTrellis/actions/runs/51148924694) built and tested Windows, Linux and macOS binaries for amd64 and arm64 from the rc.2 commit. The macOS arm64 job got a runner on its third attempt. All six downloaded archives matched the SHA-256 manifest, and the Linux amd64 binary reports Go 1.27.5.
 
 - The pilot confirmed [REGRESSION](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164991216) and [FIXED](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164996440).
+- GitHub Actions passed the [three-platform matrix](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164958091) and recorded the [expected Linux failure](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164965007).
