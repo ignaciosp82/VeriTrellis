@@ -48,6 +48,12 @@ errors, each with its evidence IDs. Consistent checks are only counted.
 Listed checks come in pages of up to `limit` (100 by default, at most 500)
 with `total` and `next_cursor`, like `list_requirements`; each check keeps
 all its evidence IDs.
+With [`mcp.allow_verification_requests`](../configuration.md#agent-requests) the
+server adds two tools. `request_verification` records a request to run the mapped
+checks of a `requirement`, optionally one `criterion` or `profile`, with a
+`reason`. It returns the request ID and runs nothing. `get_request` returns its
+state and, once a person approved and ran it with [vt requests](requests.md), the
+result and evidence ID of each check. A default session does not list these tools.
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 
@@ -58,8 +64,8 @@ the reason to standard error, and returns it as an error from each tool call.
 ## Common errors
 
 If the client cannot connect, check the executable path. If tool calls report
-that no project is available, check the `--project` path. Use the CLI for imports and approved verification runs.
+that no project is available, check the `--project` path. Use the CLI for imports and to approve verification runs. If the request tools are missing, enable them and restart the server.
 
 ## Related commands
 
-[vt integrate](integrate.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)
+[vt integrate](integrate.md) · [vt requests](requests.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)

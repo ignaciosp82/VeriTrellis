@@ -21,6 +21,7 @@ Run commands from the project root. Use `vt --version` to identify the installed
 | [`vt gate`](gate.md) | Evaluate quality policies against recorded evidence. |
 | [`vt release verify`](release-verify.md) | Assess a release candidate against the previous release. |
 | [`vt integrate`](integrate.md) | Install or update the project skill for coding agents. |
+| [`vt requests`](requests.md) | Review and approve the verification runs that agents request. |
 | [`vt mcp serve`](mcp.md) | Serve read-only project queries over MCP stdio. |
 
 ## Try the examples

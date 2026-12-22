@@ -103,10 +103,13 @@ def check_stability(commands):
     documented = set(re.findall(r"`vt ([a-z -]+)`", listed("Commands")))
     if documented != set(commands):
         raise ValueError(f"stability commands: expected {sorted(commands)}, found {sorted(documented)}")
-    server = read(ROOT / "internal/localmcp/server.go")
-    tools = set(re.findall(r'addQuery\(server, unavailable, "([a-z_]+)"', server))
-    if not tools or set(re.findall(r"`([a-z_]+)`", listed("MCP tools"))) != tools:
-        raise ValueError(f"stability MCP tools: expected {sorted(tools)}")
+    for label, source, pattern in (
+        ("MCP tools", "server.go", r'addQuery\(server, unavailable, "([a-z_]+)"'),
+        ("Opt-in MCP tools", "requests.go", r'addRequest\(server, "([a-z_]+)"'),
+    ):
+        tools = set(re.findall(pattern, read(ROOT / "internal/localmcp" / source)))
+        if not tools or set(re.findall(r"`([a-z_]+)`", listed(label))) != tools:
+            raise ValueError(f"stability {label}: expected {sorted(tools)}")
     schema = re.search(r"^const schemaVersion = (\d+)$", read(ROOT / "internal/project/storage.go"), re.MULTILINE).group(1)
     if listed("Database schema version") != schema + ".":
         raise ValueError(f"stability database schema: expected {schema}")

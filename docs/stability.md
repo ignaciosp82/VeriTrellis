@@ -33,7 +33,7 @@ From v1.0.0 these surfaces are stable:
 The [CLI reference](cli/README.md) lists every command. From v1.0.0:
 
 - A command, flag or positional argument is not removed or renamed in a minor release. A flag keeps its default.
-- A command never runs a check that was not approved. `vt verify` runs nothing without `--approve` and the digest of the plan you reviewed.
+- A command never runs a check that was not approved. `vt verify` and `vt requests` run nothing without `--approve` and the digest of the plan you reviewed.
 - Approval digests identify one plan in one workspace. They change when the command, profile, mapping, configuration, executable or revision changes. Do not store them across releases: run `--dry-run` again with the binary that will execute the plan.
 - Text output, Markdown and HTML reports are for people. Their wording and layout may change in any release. Scripts should read JSON or exit codes.
 
@@ -51,7 +51,7 @@ A minor release may give a new meaning to a new exit code only for a new command
 
 `--format json` output is stable. Field names use `snake_case`. A minor release may add fields and new values of an enumeration such as an evidence type. Ignore fields you do not know, and handle values you do not know as unknown rather than as success. Removing or renaming a field, changing its type or changing its meaning needs a major release.
 
-The evidence outcomes `PASSED`, `FAILED`, `ERROR`, `SKIPPED` and `TIMEOUT`, the states `VERIFIED`, `PARTIALLY_VERIFIED`, `FAILED`, `NEEDS_REVIEW` and `PENDING`, the gate decisions `PASSED`, `FAILED` and `INDETERMINATE`, and the flaky check statuses `FLAKY`, `UNCONFIRMED`, `NO_OUTCOME` and `CONSISTENT` of `vt history --flaky` are part of this contract. A new value only appears in a minor release for a new kind of result, and never turns an existing result into a pass.
+The evidence outcomes `PASSED`, `FAILED`, `ERROR`, `SKIPPED` and `TIMEOUT`, the states `VERIFIED`, `PARTIALLY_VERIFIED`, `FAILED`, `NEEDS_REVIEW` and `PENDING`, the gate decisions `PASSED`, `FAILED` and `INDETERMINATE`, and the flaky check statuses `FLAKY`, `UNCONFIRMED`, `NO_OUTCOME` and `CONSISTENT` of `vt history --flaky`, and the request states `PENDING`, `STARTED`, `COMPLETED`, `INTERRUPTED`, `REJECTED` and `STALE` of `vt requests` are part of this contract. A new value only appears in a minor release for a new kind of result, and never turns an existing result into a pass.
 
 The badge files written by [vt badges](cli/badges.md) keep their names. The `.json` files follow the [Shields endpoint schema](https://shields.io/badges/endpoint-badge). The message text may change, so read the JSON report for numbers.
 
@@ -73,7 +73,7 @@ Profiles keep their `result_format` values (`exit-code`, `go-test-json`, `pytest
 The SQLite database records its schema version in `PRAGMA user_version` and its owner in `PRAGMA application_id`. See the [data model](data-model.md).
 
 - **Forward only, automatic.** A command that writes, such as `vt init`, `vt requirements import`, `vt verify`, `vt evidence add-manual` or `vt evidence import`, upgrades an older database in one transaction. A failed upgrade leaves the database unchanged.
-- **Reads do not upgrade.** `vt status`, `vt report`, `vt history`, `vt gate`, `vt badges` and MCP open the database read-only and read older schemas as they are.
+- **Reads do not upgrade.** `vt status`, `vt report`, `vt history`, `vt gate`, `vt badges`, the listings of `vt requests` and MCP queries open the database read-only and read older schemas as they are. An MCP request tool, once enabled, writes and upgrades like `vt verify`.
 - **No downgrade.** A release refuses a database written by a newer schema with `unsupported schema version`. Keep a copy of the database before you try a newer release if you may go back.
 - **Evidence is kept.** Migrations add tables, columns and indexes and fill new columns with defaults. They never delete or rewrite recorded outcomes. Evidence recorded before an upgrade keeps unknown values for data that did not exist then, such as provenance or failure kind.
 - **Every 1.x release reads every earlier 1.x database.** A major release may drop the upgrade path from schemas older than the previous major release. Its notes say which.
@@ -82,9 +82,9 @@ The database is local state, not an exchange format. Do not commit it or share i
 
 ## MCP tools
 
-[vt mcp serve](cli/mcp.md) exposes read-only, idempotent tools over stdio. The server reports the vt version in its MCP handshake.
+[vt mcp serve](cli/mcp.md) exposes read-only, idempotent tools over stdio. Tools that record requests appear only when the [configuration](configuration.md#agent-requests) allows them. The server reports the vt version in its MCP handshake.
 
-- A tool is not removed or renamed in a minor release. Every tool stays read-only.
+- A tool is not removed or renamed in a minor release. Every tool of a default session stays read-only, and no tool runs a check.
 - Input fields keep their meaning and defaults. A new input field is optional.
 - Result fields follow the [JSON output](#json-output) rules: fields may be added, never removed or changed.
 - Limits such as page sizes may grow but not shrink in a minor release. Pagination cursors are opaque and valid only for the same revision and filter.
@@ -120,8 +120,9 @@ Features still in progress join these rules when they ship in a release. Until t
 
 CI checks that this list matches the CLI, the MCP server, the database and the release script.
 
-- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt mcp serve`.
+- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt requests`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
-- Database schema version: 11.
+- Opt-in MCP tools: `request_verification`, `get_request`.
+- Database schema version: 12.
 - Evidence bundle schema: `veritrellis.evidence/v1`.
 - Release targets: `windows/amd64`, `windows/arm64`, `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`.

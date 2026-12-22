@@ -14,8 +14,10 @@ accounts, sends no analytics and contacts no VeriTrellis service.
   the project you point it at.
 - It stores verification evidence in a local SQLite database inside that
   project (`.veritrellis/state.db` by default).
-- The MCP server opens that database read-only and returns results only to the
-  MCP client that started it, over standard input and output.
+- The MCP server returns results only to the MCP client that started it, over
+  standard input and output. It opens that database read-only, unless you let
+  agents record requests. A request stores the reason and the client name that
+  the agent sent.
 
 ## Network access
 

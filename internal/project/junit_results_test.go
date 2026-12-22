@@ -291,7 +291,7 @@ func TestFailureKindMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = conn.ExecContext(ctx, `
-	ALTER TABLE verification_evidence DROP COLUMN mutation_json;
+	ALTER TABLE verification_evidence DROP COLUMN mutation_json; DROP TABLE agent_request;
 	ALTER TABLE verification_evidence DROP COLUMN scan_json;
 	ALTER TABLE verification_evidence DROP COLUMN failure_kind;
 	PRAGMA user_version=7;

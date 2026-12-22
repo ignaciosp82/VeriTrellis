@@ -137,20 +137,22 @@ func baseProfile(cfg configuration, profile verificationProfile) resolvedProfile
 	return resolved
 }
 
-func resolveProfile(ctx context.Context, cfg configuration, name string) (resolvedProfile, error) {
+// validateProfile checks the execution policy and the declaration of a profile
+// without resolving its executable or image.
+func validateProfile(cfg configuration, name string) (verificationProfile, error) {
 	mode := cfg.Security.ExecutionMode
 	if mode == "docker" && cfg.Security.AllowNetwork {
-		return resolvedProfile{}, errors.New("BLOCKED: Docker execution requires allow_network = false")
+		return verificationProfile{}, errors.New("BLOCKED: Docker execution requires allow_network = false")
 	}
 	if mode != "docker" && (mode != "local" || !cfg.Security.AllowNetwork) {
-		return resolvedProfile{}, errors.New("BLOCKED: configure offline Docker execution or explicit trusted local mode")
+		return verificationProfile{}, errors.New("BLOCKED: configure offline Docker execution or explicit trusted local mode")
 	}
 	profile, ok := cfg.Profiles[name]
 	if !ok {
-		return resolvedProfile{}, fmt.Errorf("unknown verification profile %q", name)
+		return verificationProfile{}, fmt.Errorf("unknown verification profile %q", name)
 	}
 	if len(profile.Command) == 0 || profile.Command[0] == "" || profile.TimeoutSeconds < 1 || profile.TimeoutSeconds > 86400 {
-		return resolvedProfile{}, errors.New("profile requires a command and a timeout between 1 and 86400 seconds")
+		return verificationProfile{}, errors.New("profile requires a command and a timeout between 1 and 86400 seconds")
 	}
 	switch profile.ResultFormat {
 	case "", "exit-code":
@@ -158,37 +160,46 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 	case "go-test-json":
 		pkg, test, ok := strings.Cut(profile.Selector, "::")
 		if !ok || pkg == "" || test == "" {
-			return resolvedProfile{}, errors.New("Go test selectors must use package::TestName")
+			return verificationProfile{}, errors.New("Go test selectors must use package::TestName")
 		}
 	case "pytest":
 		if err := validatePytestProfile(profile); err != nil {
-			return resolvedProfile{}, err
+			return verificationProfile{}, err
 		}
 	case "junit-xml":
 		if err := validateJUnitProfile(profile); err != nil {
-			return resolvedProfile{}, err
+			return verificationProfile{}, err
 		}
 	case "govulncheck":
 		if !validModule(profile.Selector) {
-			return resolvedProfile{}, errors.New("govulncheck selector must be the Go module path declared in go.mod")
+			return verificationProfile{}, errors.New("govulncheck selector must be the Go module path declared in go.mod")
 		}
 	case "osv-scanner":
 		if err := validateOSVProfile(profile); err != nil {
-			return resolvedProfile{}, err
+			return verificationProfile{}, err
 		}
 	case mutationFormat:
 		if err := validateMutationProfile(profile); err != nil {
-			return resolvedProfile{}, err
+			return verificationProfile{}, err
 		}
 		if cfg.Mutation.MinimumScore == nil {
-			return resolvedProfile{}, errors.New("BLOCKED: set mutation.minimum_score from 1 to 100 to judge mutation reports")
+			return verificationProfile{}, errors.New("BLOCKED: set mutation.minimum_score from 1 to 100 to judge mutation reports")
 		}
 	default:
-		return resolvedProfile{}, fmt.Errorf("unsupported result format %q", profile.ResultFormat)
+		return verificationProfile{}, fmt.Errorf("unsupported result format %q", profile.ResultFormat)
 	}
 	if err := profile.validateEvidence(); err != nil {
+		return verificationProfile{}, err
+	}
+	return profile, nil
+}
+
+func resolveProfile(ctx context.Context, cfg configuration, name string) (resolvedProfile, error) {
+	profile, err := validateProfile(cfg, name)
+	if err != nil {
 		return resolvedProfile{}, err
 	}
+	mode := cfg.Security.ExecutionMode
 	resolved := baseProfile(cfg, profile)
 	if mode == "docker" {
 		docker, err := resolveDocker(ctx, profile.Image)

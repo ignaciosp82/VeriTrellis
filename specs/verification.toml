@@ -663,3 +663,21 @@ selector = "veritrellis/cmd/vt::TestMutationBadge"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationBadge$", "./cmd/vt"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.mcp-request-disabled]
+selector = "veritrellis/cmd/vt::TestVerificationRequestsDisabled"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationRequestsDisabled$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-request-approval]
+selector = "veritrellis/cmd/vt::TestVerificationRequestApproval"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationRequestApproval$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-request-denied]
+selector = "veritrellis/cmd/vt::TestVerificationRequestDenied"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationRequestDenied$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120

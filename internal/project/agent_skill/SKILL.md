@@ -9,7 +9,7 @@ description: Use vt (VeriTrellis) to trace requirements and acceptance criteria 
 
 ## Rules
 
-- Never pass `--approve` until the person has seen the preview: the selected criteria, commands, execution mode and timeouts. Approve only the digest of the plan they accepted. If anything changes, preview again.
+- Never pass `--approve` until the person has seen the preview: the selected criteria, commands, execution mode and timeouts. Approve only the digest of the plan they accepted. The same applies to `vt requests --id <id> --approve <digest>`. If anything changes, preview again.
 - Verification needs a clean Git revision. Commit pending work following the project's workflow first, or report the blocker. Write generated files (reports, badges, bundles) outside the checkout.
 - A mapping, a preview, or a blocked, excluded or unavailable check is pending evidence. Report only recorded results as verified.
 - Never record a manual review on your own judgment. Prepare `vt evidence add-manual` for the person and run it only with their decision, observations and name.
@@ -65,6 +65,6 @@ A criterion that needs human judgment is mapped with `manual: true` and no tests
 - [Setup](references/setup.md): `vt init`, `vt scan`, importers, configuration, Docker isolation and the dependency graph.
 - [Runners](references/runners.md): profiles for Go, pytest, exit codes and JUnit XML tools.
 - [Release](references/release.md): `vt gate`, `vt release verify`, `vt badges`, `vt report`, signed evidence bundles and CI.
-- [MCP](references/mcp.md): read-only queries when the vt MCP server is connected.
+- [MCP](references/mcp.md): queries, and verification requests when enabled, for the connected vt MCP server.
 
 `vt integrate --check` reports whether this skill matches the installed vt. `vt integrate` updates an unedited copy.

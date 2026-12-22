@@ -638,7 +638,7 @@ Agent integration uses one shared skill in the open Agent Skills format. `vt int
 
 The client starts `vt mcp serve --project <path>` over MCP `stdio`. Standard output carries the protocol, and diagnostics go to standard error. See the [architecture guide](docs/architecture.md#local-mcp-server) for Codex and OpenCode setup. Compatible agents, including Claude Code and Codex, should be able to query verification without direct database access.
 
-The initial MCP release exposes the read-only queries in Sections 10.1 through 10.6, 10.9 and 10.11. It exposes historical Docker evidence, while `vt status` checks whether that evidence is current. Execution, AI proposals, and writes are planned for later iterations.
+The initial MCP release exposes the read-only queries in Sections 10.1 through 10.6, 10.9 and 10.11. It exposes historical Docker evidence, while `vt status` checks whether that evidence is current. A project can also let agents request verification runs (Section 10.7). AI proposals and other writes are planned for later iterations.
 
 ### 10.1. get_project_status
 
@@ -664,9 +664,9 @@ Shows which requirements have test coverage and which criteria are pending.
 
 Takes a list of modified files and returns potentially affected requirements.
 
-### 10.7. verify_requirement
+### 10.7. request_verification and get_request
 
-Planned tool for requesting verification of a specific requirement. It must enforce execution policies and request authorization where required.
+Records a request to run the configured checks of a requirement and reads its outcome (Section 13.9). The tools appear only with `mcp.allow_verification_requests = true`, and the server never runs the checks.
 
 ### 10.8. propose_missing_tests
 
@@ -896,15 +896,11 @@ Identify indirect effects of a change. With [`impact.graph`](docs/configuration.
 
 ### 13.9. Advanced MCP Integration
 
-Allow agents to request reviewed actions. The [current server](openspec/specs/local-mcp/) exposes local read-only queries.
+Allow agents to request reviewed actions. The [server](openspec/specs/local-mcp/) exposes local read-only queries by default.
 
-**Proposed approach.** Start with a verification preview. Bind approval to the project, revision, profile and exact operation. Reuse CLI authorization and record the request and outcome.
+**Implemented behavior.** With `mcp.allow_verification_requests = true`, the server also offers `request_verification` and `get_request`. A request selects configured checks and a reason, and records the revision and a fingerprint of each operation. The MCP server never runs checks. A person reviews the request with [`vt requests`](docs/cli/requests.md), which resolves the plans in their own environment and prints an approval digest bound to the request, project, revision, profile, command, executable and environment. The approved run claims the request first, so an approval works once, and records the same evidence as `vt verify`. The request keeps its state, dates and evidence IDs as an audit record.
 
-**Example.** `mcp.allow_verification_requests = true`
-
-**Dependencies.** Shared execution policy, an approval channel and audit records.
-
-**Acceptance and verification.** Check that default sessions cannot execute. Deny a stale or replayed approval and confirm one approved request records the same evidence as the CLI.
+**Design choice.** Approval happens in the CLI, not in an MCP prompt, because clients can answer prompts on their own and because evidence belongs to the environment that ran it. A run started by the server process could look outdated in the person's terminal.
 
 **Outside this increment.** Arbitrary shell commands. Mapping proposals and manual evidence writes require separate permissions and specifications.
 

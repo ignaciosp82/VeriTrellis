@@ -103,7 +103,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 11
+const schemaVersion = 12
 
 func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int, error) {
 	var version, owner int
@@ -297,6 +297,30 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 		_, err := conn.ExecContext(ctx, `
         ALTER TABLE verification_evidence ADD COLUMN mutation_json TEXT NOT NULL DEFAULT '';
         PRAGMA user_version = 11`)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 12 {
+		// Requests that agents make through MCP wait here for a person's decision.
+		_, err := conn.ExecContext(ctx, `
+        CREATE TABLE agent_request (
+            id INTEGER PRIMARY KEY,
+            request_uid TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL,
+            state TEXT NOT NULL,
+            revision TEXT NOT NULL,
+            requirement TEXT NOT NULL,
+            criterion TEXT NOT NULL DEFAULT '',
+            profile TEXT NOT NULL DEFAULT '',
+            reason TEXT NOT NULL,
+            client TEXT NOT NULL DEFAULT '',
+            requested_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            decided_at TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            payload_json TEXT NOT NULL
+        );
+        PRAGMA user_version = 12`)
 		return err
 	}
 	return nil

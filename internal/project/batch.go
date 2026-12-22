@@ -101,6 +101,11 @@ func (snapshot *verificationSnapshot) profile(ctx context.Context, name string) 
 	return resolution.profile, resolution.err
 }
 
+// profileNames lists the configured profiles in a stable order.
+func (snapshot *verificationSnapshot) profileNames() []string {
+	return slices.Sorted(maps.Keys(snapshot.cfg.Profiles))
+}
+
 // plan prepares one check from the snapshot as PrepareVerification would.
 func (snapshot *verificationSnapshot) plan(ctx context.Context, requirementID, criterionID, profileName string) (VerificationPlan, error) {
 	profile, err := snapshot.profile(ctx, profileName)
