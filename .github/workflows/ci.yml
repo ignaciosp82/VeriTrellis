@@ -17,8 +17,8 @@ jobs:
     env:
       CGO_ENABLED: "0"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Check formatting
@@ -31,14 +31,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: python -m pip install pytest -r examples/http-contract/requirements.txt
@@ -59,14 +59,14 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/vt" ./cmd/vt
           python examples/dependency-scan/pilot.py "$RUNNER_TEMP/vt" "$RUNNER_TEMP/dependency-scan"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Exercise quality gates on the JavaScript pilot
         run: python scripts/gate_pilot.py "$RUNNER_TEMP/vt" examples/downstream-js "$RUNNER_TEMP/quality-gates"
       - name: Verify the project with vt
         run: python scripts/self_verify.py --compare-parent --pilots --report "$RUNNER_TEMP/self-verification.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: vt-self-verification
@@ -90,11 +90,11 @@ jobs:
       # The landing page lives in site/ and ships in the same Pages artifact:
       # Pages keeps one site per repository, so a separate deployment would
       # replace the report and badges.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: site
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vt-self-verification
           path: evidence
@@ -109,7 +109,7 @@ jobs:
           cp -r site/. _site/
           cp evidence/self-verification.html _site/report.html
           cp -r evidence/badges _site/badges
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
@@ -130,19 +130,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   docker-isolation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Verify the Docker isolation boundary with vt
@@ -151,7 +151,7 @@ jobs:
         run: |
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/vt" ./cmd/vt
           PATH="$RUNNER_TEMP:$PATH" python -B scripts/acceptance.py offline
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: vt-docker-isolation
