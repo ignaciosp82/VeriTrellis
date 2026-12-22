@@ -34,8 +34,7 @@ func verifyAll(ctx context.Context, root, approval string, dryRun bool, format s
 		if err != nil {
 			return fmt.Errorf("%s / %s [%s]: %w", plan.Requirement, plan.Criterion, plan.Profile, err)
 		}
-		if _, err := fmt.Fprintf(out, "Result: %s %s / %s [%s], evidence %d\n",
-			project.ResultLabel(result.Outcome, result.FailureKind), plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
+		if err := printCheckResult(out, plan.Requirement, plan.Criterion, plan.Profile, result.Outcome, result.FailureKind, result.ID); err != nil {
 			return err
 		}
 		if err := writeFindings(out, result, "  "); err != nil {
@@ -67,11 +66,8 @@ func printBatchPreview(out io.Writer, batch project.VerificationBatch, format st
 	if _, err := fmt.Fprintln(out, "Commit:", batch.Revision); err != nil {
 		return err
 	}
-	for _, plan := range batch.Plans {
-		if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTimeout: %d seconds\nExecution: %s\n",
-			plan.Requirement, plan.Criterion, plan.Profile, plan.DisplayCommand(), plan.TimeoutSeconds, executionDescription(plan)); err != nil {
-			return err
-		}
+	if err := printSelectedChecks(out, batch.Plans); err != nil {
+		return err
 	}
 	for _, group := range []struct {
 		label string
@@ -90,6 +86,22 @@ func printBatchPreview(out io.Writer, batch project.VerificationBatch, format st
 		return err
 	}
 	return nil
+}
+
+func printSelectedChecks(out io.Writer, plans []project.VerificationPlan) error {
+	for _, plan := range plans {
+		if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTimeout: %d seconds\nExecution: %s\n",
+			plan.Requirement, plan.Criterion, plan.Profile, plan.DisplayCommand(), plan.TimeoutSeconds, executionDescription(plan)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func printCheckResult(out io.Writer, requirement, criterion, profile, outcome, failureKind string, evidence int64) error {
+	_, err := fmt.Fprintf(out, "Result: %s %s / %s [%s], evidence %d\n",
+		project.ResultLabel(outcome, failureKind), requirement, criterion, profile, evidence)
+	return err
 }
 
 func sharedRunSummary(shared *project.SharedRuns, checks int) string {

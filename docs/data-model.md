@@ -43,3 +43,7 @@ a `mutation-json` profile (tool and version, minimum score, score, one count
 per mutant status, up to 100 mutants without a kill with their location and
 covering tests, or the reason it could not be judged). Other formats and older
 evidence leave the column empty.
+Version 12 adds `agent_request`: requests that agents make through MCP, with
+their kind, state, commit, selection, reason, reported client name, dates and a
+JSON payload with the requested operations and the result and evidence ID of each.
+Requests are not evidence and evidence bundles leave them out.

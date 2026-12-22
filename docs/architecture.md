@@ -1,7 +1,7 @@
 # Architecture
 
 `cmd/vt` exposes the CLI. Application services coordinate project discovery,
-configuration and persistence. The CLI and the local read-only MCP server
+configuration and persistence. The CLI and the local MCP server
 share project queries for requirements and evidence.
 
 The initial entry point is `vt init`. It operates on the current directory,
@@ -370,3 +370,10 @@ returns unmatched paths separately. Current status depends on the revision
 and executable environment visible to the MCP process. Docker evidence
 remains available in history. Current Docker status requires the runtime
 checks in `vt status`. Test execution and evidence registration use the CLI.
+
+With `mcp.allow_verification_requests = true`, `request_verification` stores a
+request with its commit and the fingerprint of each selected operation, without
+resolving executables or Docker images. `vt requests` resolves the plans in the
+person's environment, checks that they still are the requested operations and
+shows an approval digest. An approved run claims the request in one database
+update before the first command starts, so it runs at most once.

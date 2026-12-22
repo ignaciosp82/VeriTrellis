@@ -88,7 +88,8 @@ type evidenceList struct {
 	Evidence []evidenceEntry `json:"evidence"`
 }
 
-// Serve exposes read-only queries for one project over the MCP stdio transport.
+// Serve exposes read-only queries for one project over the MCP stdio transport,
+// plus the request tools that the project configuration allows.
 // An empty root selects the working directory. The server starts and lists its
 // tools even when the project is missing, so clients and indexers can inspect
 // it; each query then reports why the project is unavailable.
@@ -206,6 +207,9 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		}
 		return pageFlaky(quality, in.Limit, in.Cursor)
 	})
+	if unavailable == nil && project.AllowsVerificationRequests(root) {
+		addRequestTools(server, root)
+	}
 	return server
 }
 

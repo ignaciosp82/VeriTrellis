@@ -48,6 +48,7 @@ result_format = "exit-code"
 | `security.minimum_severity` | Lowest advisory severity that fails an [`osv-scanner` profile](#osv-scanner-reports): `low` (default), `moderate`, `high` or `critical`. |
 | `quality.minimum_attempts` | Passing or failing attempts a check with mixed results needs before [`vt history --flaky`](cli/history.md#flaky-checks) flags it as `FLAKY`, from 2 to 1000. Default 5. |
 | `mutation.minimum_score` | Lowest mutation score, as a whole percentage from 1 to 100, that passes a [`mutation-json` profile](#mutation-reports). It has no default, and those profiles are blocked until you set it. |
+| `mcp.allow_verification_requests` | Lets MCP clients record [verification requests](#agent-requests) for a person to approve. Defaults to `false`. |
 | `impact.graph` | Optional project-relative JSON [dependency graph](#dependency-graph), committed with the code. Changed selection also follows reverse dependencies. |
 | `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 
@@ -178,6 +179,21 @@ The score is killed / (killed + survived), rounded down to two decimals for disp
 The evidence keeps the tool and its version, every count, and up to 100 mutants that survived, had no coverage or have no verdict, with file, line, column, mutator, replacement and up to 5 covering tests. `omitted` counts the rest. Reports, JSON output, MCP and [evidence bundles](#evidence-portability) carry the same summary under `mutation`. Its evidence type is `analysis`, so it does not count as a direct test. [`vt badges`](cli/badges.md) shows the score of the revision.
 
 Add the tool's temporary files, such as `.stryker-tmp/`, to `.gitignore`, because vt requires a clean worktree. In Docker, the report directory is `/tmp/vt-report`. See the [StrykerJS example](../examples/mutation-report/).
+
+## Agent requests
+
+By default `vt mcp serve` only answers queries. Let agents ask for verification runs with:
+
+```toml
+[mcp]
+allow_verification_requests = true
+```
+
+The server then offers `request_verification` and `get_request`. A request names a requirement and, optionally, a criterion and a profile that already exist in the project. It cannot carry a command. It waits until a person reviews and approves it with [vt requests](cli/requests.md), which runs the checks with the same execution policy as `vt verify`. The server never runs them.
+
+A request belongs to one commit and turns stale at the next one. Repeating a pending request returns the same one, and at most 50 can be pending for a commit. Restart the server after enabling the setting. Disabling it takes effect at once.
+
+An agent that can run shell commands can also run `vt`. This setting does not restrict that: control it with the permissions of the agent.
 
 ## OSV-Scanner reports
 

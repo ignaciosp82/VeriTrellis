@@ -354,6 +354,16 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestFlakyChecks"]
       - id: MCP-005-02
         tests: ["veritrellis/internal/localmcp::TestFlakyChecksPages", "veritrellis/cmd/vt::TestFlakyChecks"]
+  - id: MCP-006
+    criteria:
+      - id: MCP-006-01
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestsDisabled"]
+      - id: MCP-006-02
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestApproval"]
+      - id: MCP-006-03
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestDenied"]
+      - id: MCP-006-04
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestApproval", "veritrellis/cmd/vt::TestVerificationRequestDenied"]
   - id: AGT-001
     criteria:
       - id: AGT-001-01

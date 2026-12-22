@@ -1,0 +1,4 @@
+- [x] 1.1 Store requests and their outcome (schema 12)
+- [x] 1.2 Add the opt-in MCP tools
+- [x] 1.3 Add `vt requests` to review, approve and reject
+- [x] 1.4 Document, map MCP-006 and verify with vt

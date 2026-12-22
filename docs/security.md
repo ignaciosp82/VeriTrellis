@@ -1,10 +1,20 @@
 # Security
 
-The MCP server (`vt mcp serve`) only reads the configured project. It opens
-the database read-only, makes no network requests, and starts no process other
+By default the MCP server (`vt mcp serve`) only reads the configured project. It
+opens the database read-only, makes no network requests, and starts no process other
 than read-only `git` commands that identify the current revision. It runs over
 stdio for one local user, so it has no authentication or rate limiting. See the
 [privacy policy](../PRIVACY.md).
+
+With `mcp.allow_verification_requests = true` the server can also write one kind
+of record: a request to run configured checks. It never runs them. A person
+reviews the exact plans with `vt requests` and approves a digest bound to the
+request, commit, profile, command, executable and environment. Each approval
+works once, and a request for another commit is refused. The reason and the
+client name come from the agent, so vt shows them quoted, without control
+sequences. Requests separate asking from approving for agents that only have
+MCP. An agent with a shell can run `vt` itself, so restrict that in the
+agent's own permissions.
 
 Scanners may report `github.com` URLs or process launches in this repository.
 They come from release, CI and pilot scripts under `scripts/` and `examples/`,

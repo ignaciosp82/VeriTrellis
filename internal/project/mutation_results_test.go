@@ -243,7 +243,7 @@ func TestMutationMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	insert := `INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms,evidence_uid,recorded_at`
-	if _, err = conn.ExecContext(ctx, `ALTER TABLE verification_evidence DROP COLUMN mutation_json; PRAGMA user_version=10;`+
+	if _, err = conn.ExecContext(ctx, `ALTER TABLE verification_evidence DROP COLUMN mutation_json; DROP TABLE agent_request; PRAGMA user_version=10;`+
 		insert+`) VALUES(1,'old','src','mutants','plan','env','[]','PASSED',1,'old','2026-01-01T00:00:00.000Z')`); err != nil {
 		t.Fatal(err)
 	}
