@@ -50,6 +50,10 @@ func TestMappingEdit(t *testing.T) {
 			"requirements: []\n",
 			"requirements:\n  - id: R-1\n    criteria:\n      - id: C-1\n        tests: [\"new\"]\n",
 		},
+		"after a multi-line flow list": {
+			head + "  - id: R-1\n    criteria:\n      - id: C-0\n        tests: [\n          a, # keep\n\n        ]\n",
+			head + "  - id: R-1\n    criteria:\n      - id: C-0\n        tests: [\n          a, # keep\n\n        ]\n      - id: C-1\n        tests: [\"new\"]\n",
+		},
 		"only tasks": {
 			"tasks:\n  - id: T\n    title: Task\n",
 			"tasks:\n  - id: T\n    title: Task\nrequirements:\n  - id: R-1\n    criteria:\n      - id: C-1\n        tests: [\"new\"]\n",

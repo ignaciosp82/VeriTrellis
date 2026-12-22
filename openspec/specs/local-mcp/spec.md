@@ -120,6 +120,12 @@ With `mcp.allow_verification_requests = true` the MCP server SHALL let a client 
 - **WHEN** a person runs `vt requests --all`
 - **THEN** each request shows its state, commit, selection, dates, quoted reason and client name, and the outcome of its checks
 
+#### Scenario: MCP-006-05 Keep the outcome while the database is busy
+
+- **GIVEN** an approved request whose checks finished while another verification holds the project database
+- **WHEN** vt records the outcome of the request
+- **THEN** it waits and records it unless the person cancels, and a client that asks for a new request meanwhile is told to try again later
+
 ### Requirement: MCP-007 Propose test links for approval
 
 With `mcp.allow_mapping_proposals = true` the MCP server SHALL let a client propose links from existing tests to a criterion, and only a person's approval in the CLI SHALL apply the exact reviewed change to the mapping file.

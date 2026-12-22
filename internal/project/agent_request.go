@@ -438,10 +438,20 @@ func (plan RequestPlan) complete(ctx context.Context, approval string, action fu
 	if failure != nil {
 		request.State, request.Note = RequestInterrupted, clip(failure.Error())
 	}
-	// Keep what was done even if the caller was canceled.
-	saving, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	err := plan.decide(saving, RequestStarted, request.State, request.Note, request.RequestPayload)
+	save := func(ctx context.Context) error {
+		return plan.decide(ctx, RequestStarted, request.State, request.Note, request.RequestPayload)
+	}
+	// Wait for another verification that holds the database, so that the outcome is not lost.
+	err := save(ctx)
+	for errors.Is(err, errDatabaseBusy) && ctx.Err() == nil {
+		err = save(ctx)
+	}
+	if err != nil && ctx.Err() != nil {
+		// Keep what was done even if the caller was canceled.
+		saving, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		err = save(saving)
+	}
 	return request, errors.Join(failure, err)
 }
 

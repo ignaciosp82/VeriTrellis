@@ -9,8 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 func openDatabase(root, relative string, create bool) (*sql.DB, error) {
@@ -71,13 +72,26 @@ func initializeDatabase(ctx context.Context, root, relative, name string) error 
 	})
 }
 
+// errDatabaseBusy reports that another process holds the database. A
+// verification holds it while its command runs, so that can last minutes.
+var errDatabaseBusy = errors.New("BLOCKED: another vt command is using the project database")
+
+// databaseBusyTimeout is how long a transaction waits for another process.
+var databaseBusyTimeout = 5 * time.Second
+
+func isBusy(err error) bool {
+	var failure *sqlite.Error
+	const sqliteBusy = 5
+	return errors.As(err, &failure) && failure.Code()&0xff == sqliteBusy
+}
+
 func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(*sql.Conn) error) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout = 5000"); err != nil {
+	if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA busy_timeout = %d", databaseBusyTimeout.Milliseconds())); err != nil {
 		return err
 	}
 	begin := "BEGIN IMMEDIATE"
@@ -91,6 +105,9 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 		return err
 	}
 	if _, err := conn.ExecContext(ctx, begin); err != nil {
+		if isBusy(err) {
+			return fmt.Errorf("%w; try again when it ends", errDatabaseBusy)
+		}
 		return err
 	}
 	defer conn.ExecContext(context.Background(), "ROLLBACK")
