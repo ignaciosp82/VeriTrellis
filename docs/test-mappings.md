@@ -24,6 +24,10 @@ The test selector must match the profile's `selector` exactly. The profile name 
 
 Requirement-level tests, tasks and files describe broader links. Put the test under the individual criterion to make it eligible for verification. File links help [changed selection](cli/verify.md) identify potential impact.
 
+## Find candidates
+
+[`vt suggest`](cli/suggest.md) ranks existing tests for the criteria that have none, shows the diff of the mapping file and links a test when you approve it.
+
 ## Check the connection
 
 Commit the files and inspect the plan.

@@ -711,3 +711,15 @@ selector = "veritrellis/internal/project::TestLocalTestInventory"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestLocalTestInventory$", "./internal/project"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.suggestion-decisions]
+selector = "veritrellis/cmd/vt::TestSuggestionDecisions"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestSuggestionDecisions$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.suggestion-ranking]
+selector = "veritrellis/internal/project::TestSuggestionRanking"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestSuggestionRanking$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120

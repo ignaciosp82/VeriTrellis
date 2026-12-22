@@ -54,6 +54,10 @@ type configuration struct {
 		// MinimumScore is the lowest mutation score, in percent, that passes a mutation-json profile.
 		MinimumScore *int `toml:"minimum_score,omitempty"`
 	} `toml:"mutation,omitempty"`
+	Suggestions struct {
+		// Provider ranks test suggestions. Only "local", the default, exists.
+		Provider string `toml:"provider,omitempty"`
+	} `toml:"suggestions,omitempty"`
 	MCP struct {
 		// AllowVerificationRequests lets MCP clients record verification requests for a person to approve.
 		AllowVerificationRequests bool `toml:"allow_verification_requests,omitempty"`

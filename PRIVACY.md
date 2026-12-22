@@ -14,6 +14,8 @@ accounts, sends no analytics and contacts no VeriTrellis service.
   the project you point it at.
 - It stores verification evidence in a local SQLite database inside that
   project (`.veritrellis/state.db` by default).
+- `vt suggest` reads your test sources to compare them with the criteria. The
+  comparison runs on your computer.
 - The MCP server returns results only to the MCP client that started it, over
   standard input and output. It opens that database read-only, unless you let
   agents record requests. A request stores the reason, the client name and any
