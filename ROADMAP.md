@@ -4,9 +4,7 @@ Planned work lives in [GitHub milestones](https://github.com/ignaciosp82/VeriTre
 
 ## Next releases
 
-| Release | Goal | Issues |
-| --- | --- | --- |
-| [v0.10.0](https://github.com/ignaciosp82/VeriTrellis/milestone/6) | Test quality and MCP for agents: mutation reports and their badge, approved verification requests, mapping proposals and manual evidence through MCP, and test suggestions for uncovered criteria. | [#49](https://github.com/ignaciosp82/VeriTrellis/issues/49), [#50](https://github.com/ignaciosp82/VeriTrellis/issues/50), [#53](https://github.com/ignaciosp82/VeriTrellis/issues/53), [#54](https://github.com/ignaciosp82/VeriTrellis/issues/54), [#64](https://github.com/ignaciosp82/VeriTrellis/issues/64), [#122](https://github.com/ignaciosp82/VeriTrellis/issues/122) |
+No release is scheduled after [v0.10.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.10.0) yet.
 
 Issues without a milestone are [unscheduled](https://github.com/ignaciosp82/VeriTrellis/issues?q=is%3Aissue%20is%3Aopen%20no%3Amilestone). Released versions are listed in [DESIGN.md, Section 16](DESIGN.md#16-delivery-history) and on the [releases page](https://github.com/ignaciosp82/VeriTrellis/releases).
 
