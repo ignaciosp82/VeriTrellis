@@ -20,7 +20,7 @@ The CLI SHALL rank existing local tests for criteria without tests with a determ
 
 - **GIVEN** a listed suggestion
 - **WHEN** a person dismisses it
-- **THEN** no mapping changes, the decision is recorded and the test is not suggested again for the same criterion text
+- **THEN** no mapping changes, the decision is recorded and the test is not suggested again for the same criterion text, even when agents left the maximum number of requests waiting
 
 #### Scenario: SUG-001-03 Accept a suggestion
 
@@ -33,3 +33,9 @@ The CLI SHALL rank existing local tests for criteria without tests with a determ
 - **GIVEN** a selector that is unknown or not suggested, a digest of another state, or a configured provider other than `local`
 - **WHEN** a person asks for a decision or a listing
 - **THEN** the command fails, changes no mapping and records nothing
+
+#### Scenario: SUG-001-05 Name Python tests as pytest does
+
+- **GIVEN** Python files with multi-line strings, nested functions, nested classes, `unittest.TestCase` classes and conditional definitions
+- **WHEN** vt lists the local tests
+- **THEN** it names the tests that pytest collects by default and none that only appear in a string or inside a function

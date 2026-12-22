@@ -274,3 +274,14 @@ func TestMutationMigration(t *testing.T) {
 		t.Fatalf("an unknown score must be null: %s %v", encoded, err)
 	}
 }
+
+// TestReportText keeps text from other tools printable on one line.
+func TestReportText(t *testing.T) {
+	if got := clip("a\x1b[2J  b\r\nc\u009b1m\xff"); got != "a[2J b c1m" {
+		t.Fatalf("unexpected text: %q", got)
+	}
+	lines := MutationLines(&MutationSummary{Error: "a\x1b[2J\nb", Mutants: []Mutant{{Status: "Survived", File: "src/\x1b[31m.js", Line: 1, Column: 2, Mutator: "M"}}})
+	if want := []string{"Mutation error: a[2J b", "Survived src/[31m.js:1:2 M"}; !slices.Equal(lines, want) {
+		t.Fatalf("unexpected lines: %q", lines)
+	}
+}

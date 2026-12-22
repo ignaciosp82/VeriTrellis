@@ -202,7 +202,7 @@ allow_manual_evidence_proposals = true
 
 A request waits until a person decides it with [vt requests](cli/requests.md). The server never runs checks, edits files or records evidence. Any of the settings also enables `get_request`, which returns the decision and its outcome.
 
-Proposed tests must exist. vt knows the selectors of configured profiles, the Go tests and the pytest functions and `Test` class methods in files that Git tracks or does not ignore. It reads the files and runs no test framework.
+Proposed tests must exist. vt knows the selectors of configured profiles, the Go tests and the pytest functions and the methods of `Test` and `unittest.TestCase` classes in files that Git tracks or does not ignore. It reads the files and runs no test framework.
 
 A request belongs to one commit and turns stale at the next one. Repeating a pending request returns the same one, and at most 50 can be pending for a commit. Restart the server after enabling a setting. Disabling it takes effect at once.
 

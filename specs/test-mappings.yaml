@@ -723,3 +723,5 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestSuggestionDecisions"]
       - id: SUG-001-04
         tests: ["veritrellis/cmd/vt::TestSuggestionDecisions"]
+      - id: SUG-001-05
+        tests: ["veritrellis/internal/project::TestPythonTests"]

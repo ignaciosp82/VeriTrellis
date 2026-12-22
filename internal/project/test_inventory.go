@@ -1,7 +1,6 @@
 package project
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -212,51 +211,5 @@ func goTests(data []byte) []declaredTest {
 			tests = append(tests, declaredTest{function.Name.Name, string(data[set.PositionFor(start, false).Offset:set.PositionFor(function.End(), false).Offset])})
 		}
 	}
-	return tests
-}
-
-var pythonTest = regexp.MustCompile(`^([ \t]*)(?:async[ \t]+)?def[ \t]+(test\w*)[ \t]*\(|^class[ \t]+(\w+)|^(\S)`)
-
-// pythonTests lists the pytest functions and methods of Test classes by their
-// default naming rules. It reads lines, not Python syntax.
-func pythonTests(data []byte) []declaredTest {
-	var tests []declaredTest
-	class, indent := "", ""
-	add := func(name string) {
-		if !slices.ContainsFunc(tests, func(test declaredTest) bool { return test.name == name }) {
-			tests = append(tests, declaredTest{name: name})
-		}
-	}
-	start, offset := 0, 0
-	closeTest := func() {
-		if len(tests) != 0 && tests[len(tests)-1].body == "" {
-			tests[len(tests)-1].body = string(data[start:offset])
-		}
-	}
-	for line := range bytes.Lines(data) {
-		match := pythonTest.FindSubmatch(line)
-		switch {
-		case match == nil:
-		case len(match[2]) != 0:
-			name := string(match[2])
-			if len(match[1]) == 0 {
-				closeTest()
-				class, start = "", offset
-				add(name)
-			} else if class != "" && (indent == "" || indent == string(match[1])) {
-				closeTest()
-				indent, start = string(match[1]), offset
-				add(class + "::" + name)
-			}
-		case strings.HasPrefix(string(match[3]), "Test"):
-			closeTest()
-			class, indent = string(match[3]), ""
-		case len(match[3]) != 0, !strings.ContainsAny(string(match[4]), "#@)]}"):
-			closeTest()
-			class = ""
-		}
-		offset += len(line)
-	}
-	closeTest()
 	return tests
 }

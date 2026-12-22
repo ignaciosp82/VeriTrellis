@@ -723,3 +723,9 @@ selector = "veritrellis/internal/project::TestSuggestionRanking"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestSuggestionRanking$", "./internal/project"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.python-tests]
+selector = "veritrellis/internal/project::TestPythonTests"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestPythonTests$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120

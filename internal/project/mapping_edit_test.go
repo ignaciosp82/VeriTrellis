@@ -64,9 +64,10 @@ func TestMappingEdit(t *testing.T) {
 		}
 	}
 	for name, before := range map[string]string{
-		"flow document":    "{requirements: [{id: R-1, criteria: [{id: C-1}]}]}\n",
-		"alias":            head + "  - id: R-0\n    tests: &shared [a]\n  - id: R-1\n    criteria:\n      - id: C-1\n        tests: *shared\n",
-		"multi-line value": head + "  - id: R-1\n    criteria:\n      - id: C-1\n        files:\n          - |\n            a.go\n            b.go\n",
+		"flow document":           "{requirements: [{id: R-1, criteria: [{id: C-1}]}]}\n",
+		"alias":                   head + "  - id: R-0\n    tests: &shared [a]\n  - id: R-1\n    criteria:\n      - id: C-1\n        tests: *shared\n",
+		"multi-line value":        head + "  - id: R-1\n    criteria:\n      - id: C-1\n        files:\n          - |\n            a.go\n            b.go\n",
+		"empty key after the end": "?",
 	} {
 		if got, err := linkTest([]byte(before), "R-1", "C-1", "new"); !errors.Is(err, errMappingLayout) {
 			t.Errorf("%s: expected a refusal, got %v\n%s", name, err, got)
