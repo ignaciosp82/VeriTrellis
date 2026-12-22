@@ -24,7 +24,7 @@ With `v0.10.0-rc.2` and `v0.10.0` from the official releases, `vt` recorded a re
 
 - [Candidate regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51147109506)
 - [Candidate recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51147112104)
-- [Stable regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50901413218)
-- [Stable recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50901410643)
-- [Stable push on Linux, Windows and macOS](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50901401391)
-- [Stable push with the failing discount](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/50901402291)
+- [Stable regression](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164991216)
+- [Stable recovery](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164996440)
+- [Stable push on Linux, Windows and macOS](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164958091)
+- [Stable push with the failing discount](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164965007)
