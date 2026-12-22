@@ -42,9 +42,11 @@ type VerificationPlan struct {
 	ResultFormat                                              string
 	// MinimumSeverity is the dependency scan threshold of an osv-scanner profile.
 	MinimumSeverity string `json:"minimum_severity,omitempty"`
-	TimeoutSeconds  int
-	Approval        string
-	Docker          *DockerPlan `json:"docker,omitempty"`
+	// MinimumScore is the mutation score threshold of a mutation-json profile.
+	MinimumScore   int `json:"minimum_score,omitempty"`
+	TimeoutSeconds int
+	Approval       string
+	Docker         *DockerPlan `json:"docker,omitempty"`
 
 	criterionID int64
 	database    string
@@ -60,6 +62,8 @@ type VerificationResult struct {
 	Duration    time.Duration
 	// Scan is the normalized dependency scan of a native scanner profile.
 	Scan *ScanSummary
+	// Mutation is the normalized report of a mutation-json profile.
+	Mutation *MutationSummary
 }
 
 type resolvedProfile struct {
@@ -68,6 +72,7 @@ type resolvedProfile struct {
 	binaryHash      string
 	docker          *DockerPlan
 	minimumSeverity string
+	minimumScore    int
 }
 
 func PrepareVerification(ctx context.Context, root, requirementID, criterionID, profileName string) (VerificationPlan, error) {
@@ -126,6 +131,9 @@ func baseProfile(cfg configuration, profile verificationProfile) resolvedProfile
 	if profile.ResultFormat == "osv-scanner" {
 		resolved.minimumSeverity = cmp.Or(cfg.Security.MinimumSeverity, defaultMinimumSeverity)
 	}
+	if profile.ResultFormat == mutationFormat && cfg.Mutation.MinimumScore != nil {
+		resolved.minimumScore = *cfg.Mutation.MinimumScore
+	}
 	return resolved
 }
 
@@ -168,6 +176,13 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 		if err := validateOSVProfile(profile); err != nil {
 			return resolvedProfile{}, err
 		}
+	case mutationFormat:
+		if err := validateMutationProfile(profile); err != nil {
+			return resolvedProfile{}, err
+		}
+		if cfg.Mutation.MinimumScore == nil {
+			return resolvedProfile{}, errors.New("BLOCKED: set mutation.minimum_score from 1 to 100 to judge mutation reports")
+		}
 	default:
 		return resolvedProfile{}, fmt.Errorf("unsupported result format %q", profile.ResultFormat)
 	}
@@ -180,9 +195,9 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 		if err != nil {
 			return resolvedProfile{}, err
 		}
-		if profile.ResultFormat == "junit-xml" {
-			docker.Bootstrap = junitDockerBootstrap
-			docker.Flags = append(docker.Flags, "--env="+junitReportVariable+"="+junitDockerReportDir)
+		if kind, ok := reportKinds[profile.ResultFormat]; ok {
+			docker.Bootstrap = kind.dockerBootstrap()
+			docker.Flags = append(docker.Flags, "--env="+kind.variable+"="+kind.dockerDir)
 		}
 		resolved.docker = docker
 	} else {
@@ -215,8 +230,8 @@ func buildVerificationPlan(root, revision, database string, details RequirementD
 		EvidenceType: profile.EvidenceType, EvidenceOrigin: profile.EvidenceOrigin,
 		Root: root, Revision: revision, Requirement: details.ID, Criterion: criterion.ID,
 		Profile: profileName, Selector: profile.Selector, Command: profile.command, TimeoutSeconds: profile.TimeoutSeconds, ResultFormat: profile.ResultFormat,
-		MinimumSeverity: profile.minimumSeverity,
-		MappingSources:  mappings, CriterionContent: criterion.Title + "\n" + criterion.Body,
+		MinimumSeverity: profile.minimumSeverity, MinimumScore: profile.minimumScore,
+		MappingSources: mappings, CriterionContent: criterion.Title + "\n" + criterion.Body,
 		ExecutableHash: profile.binaryHash, EnvironmentHash: fingerprint(env), Platform: runtime.GOOS + "/" + runtime.GOARCH,
 		Docker:      profile.docker,
 		criterionID: criterion.rowID, database: database, environment: env,
@@ -355,8 +370,9 @@ func (plan VerificationPlan) runKey() string {
 		TimeoutSeconds                                                                             int
 		Docker                                                                                     *DockerPlan
 		MinimumSeverity                                                                            string `json:",omitempty"`
+		MinimumScore                                                                               int    `json:",omitempty"`
 	}{plan.Root, plan.Revision, plan.Profile, plan.Selector, plan.ExecutableHash, plan.EnvironmentHash, plan.Platform, plan.ResultFormat,
-		plan.Command, plan.environment, plan.TimeoutSeconds, plan.Docker, plan.MinimumSeverity})
+		plan.Command, plan.environment, plan.TimeoutSeconds, plan.Docker, plan.MinimumSeverity, plan.MinimumScore})
 }
 
 // group returns the plan followed by the batch plans not yet recorded that
@@ -493,11 +509,11 @@ func executeGroup(ctx context.Context, group []VerificationPlan) ([]Verification
 			if err := conn.QueryRowContext(ctx, `
 				INSERT INTO verification_evidence
 				  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin,
-				   evidence_uid, context_portable, context_strict, failure_kind, scan_json)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?, ?, ?)
+				   evidence_uid, context_portable, context_strict, failure_kind, scan_json, mutation_json)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?, ?, ?, ?)
 				RETURNING id`, item.criterionID, item.Revision, item.Selector, item.Profile, item.Approval,
 				item.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin,
-				portable, strict, result.FailureKind, encodeScan(result.Scan)).Scan(&results[i].ID); err != nil {
+				portable, strict, result.FailureKind, encodeScan(result.Scan), encodeMutation(result.Mutation)).Scan(&results[i].ID); err != nil {
 				return err
 			}
 		}
@@ -510,20 +526,21 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 	runCtx, cancel := context.WithTimeout(ctx, time.Duration(plan.TimeoutSeconds)*time.Second)
 	defer cancel()
 	command := plan.Command
-	var junitReports string
-	if plan.ResultFormat == "junit-xml" {
-		dir, err := os.MkdirTemp("", "vt-junit-*")
+	var reportDir string
+	kind, writesReports := reportKinds[plan.ResultFormat]
+	if writesReports {
+		dir, err := os.MkdirTemp("", "vt-report-*")
 		if err != nil {
 			return VerificationResult{Outcome: "ERROR"}
 		}
-		junitReports = dir
-		defer os.RemoveAll(junitReports)
-		command = junitCommand(command, junitReports)
+		reportDir = dir
+		defer os.RemoveAll(reportDir)
+		command = reportCommand(command, reportDir)
 	}
 	cmd := exec.CommandContext(runCtx, command[0], command[1:]...)
 	cmd.Dir, cmd.Env = plan.Root, plan.environment
-	if junitReports != "" {
-		cmd.Env = append(slices.Clone(cmd.Env), junitReportVariable+"="+junitReports)
+	if writesReports {
+		cmd.Env = append(slices.Clone(cmd.Env), kind.variable+"="+reportDir)
 	}
 	var pytestReport string
 	if plan.ResultFormat == "pytest" {
@@ -570,8 +587,12 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 	if pytestReport != "" && result.ExitCode != nil {
 		result.Outcome = pytestOutcome(pytestReport, plan.Selector, *result.ExitCode)
 	}
-	if junitReports != "" && result.ExitCode != nil {
-		reports, err := readJUnitDirectory(junitReports)
+	if plan.ResultFormat == mutationFormat {
+		reports, err := kind.readDirectory(reportDir)
+		result.Outcome, result.Mutation = mutationOutcome(reports, err, plan, result.Outcome, result.ExitCode)
+	}
+	if plan.ResultFormat == "junit-xml" && result.ExitCode != nil {
+		reports, err := kind.readDirectory(reportDir)
 		if err != nil {
 			result.Outcome = "ERROR"
 		} else {

@@ -95,6 +95,8 @@ type bundleAutomated struct {
 	ContextStrict   string `json:"context_strict"`
 	// Scan carries the findings of native scanner evidence.
 	Scan *ScanSummary `json:"scan,omitempty"`
+	// Mutation carries the report of mutation testing evidence.
+	Mutation *MutationSummary `json:"mutation,omitempty"`
 }
 
 type bundleManual struct {
@@ -245,7 +247,7 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 					Selector: evidence.Selector, Profile: evidence.profile, Result: evidence.Result,
 					FailureKind: evidence.FailureKind, ExitCode: evidence.exitCode, DurationMS: evidence.durationMS, RecordedAt: evidence.Recorded,
 					EvidenceType: evidence.evidenceType, EvidenceOrigin: evidence.origin,
-					ContextPortable: portable, ContextStrict: strict, Scan: evidence.Scan,
+					ContextPortable: portable, ContextStrict: strict, Scan: evidence.Scan, Mutation: evidence.Mutation,
 				})
 			}
 			for _, review := range criterion.ManualEvidence {
@@ -441,14 +443,14 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 				selector        string
 				profile, result string
 				failureKind     string
-				scan            string
+				scan, mutation  string
 			}
-			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, selector, profile, result, failure_kind, scan_json FROM verification_evidence WHERE evidence_uid = ?`, record.UID).
-				Scan(&existing.criterion, &existing.revision, &existing.selector, &existing.profile, &existing.result, &existing.failureKind, &existing.scan)
+			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, selector, profile, result, failure_kind, scan_json, mutation_json FROM verification_evidence WHERE evidence_uid = ?`, record.UID).
+				Scan(&existing.criterion, &existing.revision, &existing.selector, &existing.profile, &existing.result, &existing.failureKind, &existing.scan, &existing.mutation)
 			if err == nil {
 				if existing.criterion != criterion || existing.revision != record.Revision || existing.selector != record.Selector ||
 					existing.profile != record.Profile || existing.result != record.Result || existing.failureKind != record.FailureKind ||
-					existing.scan != encodeScan(record.Scan) {
+					existing.scan != encodeScan(record.Scan) || existing.mutation != encodeMutation(record.Mutation) {
 					return fmt.Errorf("REJECTED: evidence %s conflicts with a different local record", record.UID)
 				}
 				result.Duplicates++
@@ -460,11 +462,11 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			if _, err := conn.ExecContext(ctx, `
 				INSERT INTO verification_evidence
 				  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, recorded_at,
-				   evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json)
-				VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				   evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json, mutation_json)
+				VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				criterion, record.Revision, record.Selector, record.Profile, record.Result, record.ExitCode, record.DurationMS, record.RecordedAt,
 				record.EvidenceType, record.EvidenceOrigin, record.UID, record.ContextPortable, record.ContextStrict, origin, record.FailureKind,
-				encodeScan(record.Scan)); err != nil {
+				encodeScan(record.Scan), encodeMutation(record.Mutation)); err != nil {
 				return err
 			}
 			result.Automated++
@@ -610,7 +612,7 @@ func validateRecords(records bundleRecords, revision string) error {
 		}
 		if !slices.Contains([]string{"PASSED", "FAILED", "SKIPPED", "TIMEOUT", "ERROR"}, record.Result) ||
 			!validFailureKind(record.Result, record.FailureKind) || !validScan(record.Scan, record.Result) || (record.Scan != nil && record.Scan.Go != nil && record.Scan.Go.Module != record.Selector) ||
-			record.Selector == "" || record.Profile == "" || record.DurationMS < 0 ||
+			!validMutation(record.Mutation, record.Selector, record.Result) || record.Selector == "" || record.Profile == "" || record.DurationMS < 0 ||
 			!contextHashHex.MatchString(record.ContextPortable) || !contextHashHex.MatchString(record.ContextStrict) {
 			return fmt.Errorf("evidence %s is malformed", record.UID)
 		}

@@ -155,7 +155,7 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 			project.ResultLabel(result.Outcome, result.FailureKind), plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
 			return err
 		}
-		if err := writeScan(out, result.Scan, "  "); err != nil {
+		if err := writeFindings(out, result, "  "); err != nil {
 			return err
 		}
 		incomplete = incomplete || result.Outcome != "PASSED"

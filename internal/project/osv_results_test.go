@@ -309,6 +309,7 @@ func TestScanMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = conn.ExecContext(ctx, `
+	ALTER TABLE verification_evidence DROP COLUMN mutation_json;
 	ALTER TABLE verification_evidence DROP COLUMN scan_json;
 	PRAGMA user_version=8;
 	INSERT INTO verification_evidence(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,duration_ms,evidence_uid)

@@ -94,6 +94,8 @@ type ReportEvidence struct {
 	ImportedFrom string `json:"imported_from,omitempty"`
 	// Scan is the normalized dependency scan behind native scanner evidence.
 	Scan *ScanSummary `json:"scan,omitempty"`
+	// Mutation is the normalized report behind mutation testing evidence.
+	Mutation *MutationSummary `json:"mutation,omitempty"`
 }
 
 type ReportManualReview struct {
@@ -296,7 +298,7 @@ func reportCriterion(summary *ReportSummary, status CriterionStatus, details Cri
 			EvidenceClassification: classifyEvidence(evidence.evidenceType, evidence.origin, current[evidence.ID], evidence.Revision, head, summary),
 			ID:                     evidence.ID, Anchor: evidenceAnchor("automated", evidence.ID), Result: evidence.Result, FailureKind: evidence.FailureKind, Revision: evidence.Revision, Selector: evidence.Selector,
 			Profile: evidence.profile, RecordedAt: evidence.Recorded, DurationMS: evidence.durationMS,
-			ExitCode: evidence.exitCode, Current: current[evidence.ID], ImportedFrom: evidence.ImportedFrom, Scan: evidence.Scan,
+			ExitCode: evidence.exitCode, Current: current[evidence.ID], ImportedFrom: evidence.ImportedFrom, Scan: evidence.Scan, Mutation: evidence.Mutation,
 		})
 		summary.AutomatedEvidence++
 		summary.LastEvidence = max(summary.LastEvidence, evidence.Recorded)

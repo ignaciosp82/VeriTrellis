@@ -1,0 +1,213 @@
+{
+ "files": {
+  "discount.mjs": {
+   "language": "javascript",
+   "mutants": [
+    {
+     "id": "0",
+     "mutatorName": "BlockStatement",
+     "replacement": "{}",
+     "statusReason": "subtracts the discount: subtracts the discount",
+     "status": "Killed",
+     "static": false,
+     "testsCompleted": 1,
+     "duration": 81,
+     "killedBy": [
+      "0"
+     ],
+     "coveredBy": [
+      "0"
+     ],
+     "location": {
+      "end": {
+       "column": 2,
+       "line": 4
+      },
+      "start": {
+       "column": 48,
+       "line": 1
+      }
+     }
+    },
+    {
+     "id": "1",
+     "mutatorName": "ConditionalExpression",
+     "replacement": "true",
+     "statusReason": "subtracts the discount: subtracts the discount",
+     "status": "Killed",
+     "static": false,
+     "testsCompleted": 1,
+     "duration": 61,
+     "killedBy": [
+      "0"
+     ],
+     "coveredBy": [
+      "0"
+     ],
+     "location": {
+      "end": {
+       "column": 19,
+       "line": 2
+      },
+      "start": {
+       "column": 7,
+       "line": 2
+      }
+     }
+    },
+    {
+     "id": "3",
+     "mutatorName": "EqualityOperator",
+     "replacement": "discount <= 0",
+     "status": "Survived",
+     "static": false,
+     "testsCompleted": 1,
+     "duration": 12.421452,
+     "coveredBy": [
+      "0"
+     ],
+     "location": {
+      "end": {
+       "column": 19,
+       "line": 2
+      },
+      "start": {
+       "column": 7,
+       "line": 2
+      }
+     }
+    },
+    {
+     "id": "2",
+     "mutatorName": "ConditionalExpression",
+     "replacement": "false",
+     "statusReason": "rejects a negative discount: rejects a negative discount",
+     "status": "Killed",
+     "static": false,
+     "testsCompleted": 1,
+     "duration": 81,
+     "killedBy": [
+      "0"
+     ],
+     "coveredBy": [
+      "0"
+     ],
+     "location": {
+      "end": {
+       "column": 19,
+       "line": 2
+      },
+      "start": {
+       "column": 7,
+       "line": 2
+      }
+     }
+    },
+    {
+     "id": "4",
+     "mutatorName": "EqualityOperator",
+     "replacement": "discount >= 0",
+     "statusReason": "subtracts the discount: subtracts the discount",
+     "status": "Killed",
+     "static": false,
+     "testsCompleted": 1,
+     "duration": 76,
+     "killedBy": [
+      "0"
+     ],
+     "coveredBy": [
+      "0"
+     ],
+     "location": {
+      "end": {
+       "column": 19,
+       "line": 2
+      },
+      "start": {
+       "column": 7,
+       "line": 2
+      }
+     }
+    },
+    {
+     "id": "6",
+     "mutatorName": "StringLiteral",
+     "replacement": "\"\"",
+     "statusReason": "rejects a negative discount: rejects a negative discount",
+     "status": "Killed",
+     "static": false,
+     "testsCompleted": 1,
+     "duration": 64,
+     "killedBy": [
+      "0"
+     ],
+     "coveredBy": [
+      "0"
+     ],
+     "location": {
+      "end": {
+       "column": 72,
+       "line": 2
+      },
+      "start": {
+       "column": 42,
+       "line": 2
+      }
+     }
+    },
+    {
+     "id": "7",
+     "mutatorName": "ArithmeticOperator",
+     "replacement": "price + discount",
+     "statusReason": "subtracts the discount: subtracts the discount",
+     "status": "Killed",
+     "static": false,
+     "testsCompleted": 1,
+     "duration": 67,
+     "killedBy": [
+      "0"
+     ],
+     "coveredBy": [
+      "0"
+     ],
+     "location": {
+      "end": {
+       "column": 26,
+       "line": 3
+      },
+      "start": {
+       "column": 10,
+       "line": 3
+      }
+     }
+    }
+   ],
+   "source": "export function applyDiscount(price, discount) {\n  if (discount < 0) throw new RangeError('Discount must be nonnegative');\n  return price - discount;\n}\n"
+  }
+ },
+ "schemaVersion": "1.0",
+ "thresholds": {
+  "high": 80,
+  "low": 60,
+  "break": null
+ },
+ "testFiles": {
+  "discount.test.mjs": {
+   "tests": [
+    {
+     "id": "0",
+     "name": "discount.test.mjs"
+    }
+   ],
+   "source": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { applyDiscount } from './discount.mjs';\n\ntest('subtracts the discount', () => {\n  assert.equal(applyDiscount(100, 10), 90);\n});\n\ntest('rejects a negative discount', () => {\n  assert.throws(() => applyDiscount(100, -10), /nonnegative/);\n});\n"
+  }
+ },
+ "projectRoot": "/project",
+ "framework": {
+  "name": "StrykerJS",
+  "version": "10.2.0",
+  "dependencies": {
+   "typescript": "6.0.2"
+  }
+ }
+}

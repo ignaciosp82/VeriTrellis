@@ -62,6 +62,14 @@ Result: FAILED SEC-001 / SEC-001-02 [violation], evidence 2
     lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)
 ```
 
+A [`mutation-json`](../configuration.md#mutation-reports) check prints its score, one count per mutant status and the mutants that survived or had no coverage:
+
+```text
+Result: FAILED DSC-001 / DSC-001-01 [discount-mutations], evidence 2
+  Mutation score: 50.00% (minimum 80%), 3 killed, 3 survived, 1 without coverage · StrykerJS 10.2.0
+    Survived discount.mjs:2:7 ConditionalExpression -> true, covered by discount.test.mjs
+```
+
 A changed preview with a dependency graph marks inferred checks and compares the subset with all runnable checks:
 
 ```text

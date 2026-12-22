@@ -130,14 +130,15 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	cmd.Stdin = snapshot
 	var output goTestOutput
 	var diagnostics stderrTail
-	switch plan.ResultFormat {
-	case "junit-xml":
-		output.limit = junitReportLimit + 1<<20 // tar headers and padding
-	case "osv-scanner", "govulncheck":
+	kind, writesReports := reportKinds[plan.ResultFormat]
+	switch {
+	case writesReports:
+		output.limit = kind.limit + 1<<20 // tar headers and padding
+	case isScanner(plan.ResultFormat):
 		output.limit = osvOutputLimit
 		cmd.Stderr = &diagnostics
 	}
-	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" || plan.ResultFormat == "junit-xml" || isScanner(plan.ResultFormat) {
+	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" || writesReports || isScanner(plan.ResultFormat) {
 		cmd.Stdout = &output
 		cmd.WaitDelay = time.Second
 	}
@@ -151,6 +152,9 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 			result.Outcome = "TIMEOUT"
 			if isScanner(plan.ResultFormat) {
 				result.Outcome, result.Scan = scanOutcome(plan, result, output, diagnostics)
+			}
+			if plan.ResultFormat == mutationFormat {
+				result.Outcome, result.Mutation = mutationOutcome(nil, nil, plan, result.Outcome, nil)
 			}
 			return result, nil
 		}
@@ -185,8 +189,16 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 		result.Outcome = output.outcome(plan.Selector, result.Outcome)
 	case plan.ResultFormat == "pytest" && !output.truncated && result.Outcome != "ERROR":
 		result.Outcome = decodePytestOutcome(output.data.Bytes(), plan.Selector, code)
+	case plan.ResultFormat == mutationFormat && result.Outcome == "ERROR":
+		result.Outcome, result.Mutation = mutationOutcome(nil, nil, plan, result.Outcome, nil)
+	case plan.ResultFormat == mutationFormat:
+		reports, err := kind.readArchive(output.data.Bytes())
+		if output.truncated {
+			err = errors.New("the mutation report exceeds the size limit")
+		}
+		result.Outcome, result.Mutation = mutationOutcome(reports, err, plan, result.Outcome, &code)
 	case plan.ResultFormat == "junit-xml" && result.Outcome != "ERROR":
-		reports, err := readJUnitArchive(output.data.Bytes())
+		reports, err := kind.readArchive(output.data.Bytes())
 		if output.truncated || err != nil {
 			result.Outcome = "ERROR"
 		} else {
@@ -198,11 +210,11 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	return result, nil
 }
 
-// dockerCommand resolves {report_dir} to the report directory that the JUnit
+// dockerCommand resolves {report_dir} to the report directory that the
 // bootstrap creates inside the container.
 func dockerCommand(plan VerificationPlan) []string {
-	if plan.ResultFormat == "junit-xml" {
-		return junitCommand(plan.Command, junitDockerReportDir)
+	if kind, ok := reportKinds[plan.ResultFormat]; ok {
+		return reportCommand(plan.Command, kind.dockerDir)
 	}
 	return plan.Command
 }

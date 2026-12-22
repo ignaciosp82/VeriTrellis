@@ -1,0 +1,20 @@
+[project]
+name = "mutation-report"
+root = "."
+
+[paths]
+mappings = ["test-mappings.yaml"]
+
+[security]
+execution_mode = "local"
+allow_network = true
+
+[mutation]
+minimum_score = 80
+
+# The selector is the mutated file. A directory such as "src" also works.
+[profiles.discount-mutations]
+selector = "discount.mjs"
+command = ["node", "node_modules/@stryker-mutator/core/bin/stryker.js", "run"]
+result_format = "mutation-json"
+timeout_seconds = 300

@@ -228,7 +228,7 @@ func writeCriterionEvidence(doc *strings.Builder, criterion project.ReportCriter
 				markdownText.Replace(evidence.Profile), evidence.RecordedAt, evidence.DurationMS, code)
 		}
 		for _, evidence := range criterion.Evidence {
-			lines := project.ScanLines(evidence.Scan)
+			lines := append(project.ScanLines(evidence.Scan), project.MutationLines(evidence.Mutation)...)
 			for i, line := range lines {
 				if i == 0 {
 					fmt.Fprintf(doc, "\nEvidence %d · %s\n\n", evidence.ID, markdownText.Replace(line))

@@ -762,11 +762,11 @@ The [current specifications](openspec/specs/) define shipped behavior. Each incr
 
 ### 13.1. Mutation Testing
 
-Measure whether linked tests detect changes to behavior. The [HTTP pilot](examples/http-contract/#mutation-pilot) already classifies three controlled mutations.
+Measure whether linked tests detect changes to behavior. The [HTTP pilot](examples/http-contract/#mutation-pilot) classifies three controlled mutations, and the [StrykerJS example](examples/mutation-report/) reads a real report.
 
-**Proposed approach.** Import one external mutation report. Preserve the tool version, revision, mutant location and test identifiers where available. Calculate the score as killed divided by killed plus survived, with an empty denominator shown as unknown.
+**Implemented behavior.** A `mutation-json` profile runs the project's mutation tool and reads the report it writes in the mutation testing report schema. The run is approved and bound to the revision like any check, so there is no separate file to import and no stale report to credit. vt keeps the tool version, every count, and the location and covering tests of the mutants that were not killed, up to 100. The score is killed divided by killed plus survived. An empty denominator is unknown and gives `ERROR`, as does a run with pending mutants or runtime errors.
 
-**Example.** `mutation.report = "mutations.json"`
+**Example.** `result_format = "mutation-json"` with `mutation.minimum_score = 80`. See [Mutation reports](docs/configuration.md#mutation-reports).
 
 **Dependencies.** A versioned report fixture and explicit test mappings.
 

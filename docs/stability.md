@@ -66,7 +66,7 @@ The badge files written by [vt badges](cli/badges.md) keep their names. The `.js
 
 Because `veritrellis.toml` ignores unknown keys, an older release reading a newer configuration skips settings it does not know. Pin the vt version in CI, as the [downstream templates](../examples/downstream-js/) do, so every job reads the configuration the same way.
 
-Profiles keep their `result_format` values (`exit-code`, `go-test-json`, `pytest`, `junit-xml`, `osv-scanner`, `govulncheck`) and the way each one maps results to outcomes. The environment variables `VT_JUNIT_REPORT_DIR`, `VT_EVIDENCE_SIGNING_KEY` and the `{report_dir}` placeholder keep their meaning. Requirement importers keep reading the formats listed in [supported formats](architecture.md#select-an-importer). When an upstream format changes, vt may learn the new form in a minor release while it keeps reading the old one.
+Profiles keep their `result_format` values (`exit-code`, `go-test-json`, `pytest`, `junit-xml`, `mutation-json`, `osv-scanner`, `govulncheck`) and the way each one maps results to outcomes. The environment variables `VT_JUNIT_REPORT_DIR`, `VT_REPORT_DIR`, `VT_EVIDENCE_SIGNING_KEY` and the `{report_dir}` placeholder keep their meaning. Requirement importers keep reading the formats listed in [supported formats](architecture.md#select-an-importer). When an upstream format changes, vt may learn the new form in a minor release while it keeps reading the old one.
 
 ## Database schema and migrations
 
@@ -122,6 +122,6 @@ CI checks that this list matches the CLI, the MCP server, the database and the r
 
 - Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
-- Database schema version: 10.
+- Database schema version: 11.
 - Evidence bundle schema: `veritrellis.evidence/v1`.
 - Release targets: `windows/amd64`, `windows/arm64`, `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`.

@@ -47,6 +47,7 @@ result_format = "exit-code"
 | `security.execution_mode`, `security.allow_network` | Explicitly choose trusted local execution with true or Docker with false. |
 | `security.minimum_severity` | Lowest advisory severity that fails an [`osv-scanner` profile](#osv-scanner-reports): `low` (default), `moderate`, `high` or `critical`. |
 | `quality.minimum_attempts` | Passing or failing attempts a check with mixed results needs before [`vt history --flaky`](cli/history.md#flaky-checks) flags it as `FLAKY`, from 2 to 1000. Default 5. |
+| `mutation.minimum_score` | Lowest mutation score, as a whole percentage from 1 to 100, that passes a [`mutation-json` profile](#mutation-reports). It has no default, and those profiles are blocked until you set it. |
 | `impact.graph` | Optional project-relative JSON [dependency graph](#dependency-graph), committed with the code. Changed selection also follows reverse dependencies. |
 | `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 
@@ -60,6 +61,7 @@ Each named profile has a selector matching a mapped test, an argument array and 
 | `go-test-json` | Use `package::TestName` and a matching `go test -json -count=1 -run ...` invocation. See [project profiles](../specs/verification.toml). |
 | `pytest` | Use an exact node such as `tests/test_views.py::test_restore[compact]`. Set `command = ["python"]`. The interpreter must have pytest installed. |
 | `junit-xml` | Use `classname::name` from the report. The command writes JUnit XML to `{report_dir}` or `VT_JUNIT_REPORT_DIR`. See [JUnit XML reports](#junit-xml-reports). |
+| `mutation-json` | Use the mutated file or directory, such as `src/cart.ts`. The command writes one mutation testing JSON report to `{report_dir}` or `VT_REPORT_DIR`. See [Mutation reports](#mutation-reports). |
 | `govulncheck` | Use the module path from `go.mod` and run a [source scan](dependency-scanning.md#go-modules-with-govulncheck) at symbol level with JSON output. |
 | `osv-scanner` | Use the scanned lockfile's path, such as `web/package-lock.json`. The command runs OSV-Scanner with `--format json --all-packages -L` on that file. See [OSV-Scanner reports](#osv-scanner-reports). |
 
@@ -137,6 +139,45 @@ jest-junit writes cases excluded by `-t` as if they passed. Select Jest cases by
 A failed case keeps the outcome `FAILED` whether the report used a `<failure>` element (usually a failed assertion) or an `<error>` element (usually an unexpected exception or a broken fixture). vt records which one as the failure kind and shows it as `FAILED (failure)` or `FAILED (error)` in `vt verify`, `vt status`, `vt history` and reports, and as `failure_kind` in JSON output. Node, Vitest, Jest and gotestsum write only `failure`.
 
 In Docker, `{report_dir}` and `VT_JUNIT_REPORT_DIR` point to `/tmp/vt-junit` inside the container. The command's standard output goes to standard error and vt receives the report directory as an archive.
+
+## Mutation reports
+
+A mutation testing tool changes the code in small ways and checks whether the tests notice. Use `result_format = "mutation-json"` to record its score as evidence. vt reads the [mutation testing report schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema), versions 1 and 2, which StrykerJS, Stryker.NET and Stryker4s write with their JSON reporter. vt does not generate mutations.
+
+```toml
+[mutation]
+minimum_score = 80
+
+[profiles.cart-mutations]
+selector = "src/cart.ts"
+command = ["node", "node_modules/@stryker-mutator/core/bin/stryker.js", "run", "--mutate", "src/cart.ts"]
+result_format = "mutation-json"
+timeout_seconds = 900
+```
+
+The selector is the mutated file or directory, relative to the project root. The criterion must map it explicitly like any test. A report that covers a file outside it, or another checkout, gives `ERROR`.
+
+As with JUnit XML, vt creates an empty directory for each run, passes it as `{report_dir}` and `VT_REPORT_DIR`, and deletes it afterwards. StrykerJS sets the report path in its configuration file:
+
+```js
+reporters: ['json', 'clear-text'],
+jsonReporter: { fileName: `${process.env.VT_REPORT_DIR ?? 'reports'}/mutation.json` },
+```
+
+The score is killed / (killed + survived), rounded down to two decimals for display and compared exactly with `mutation.minimum_score`. Mutants without coverage, timeouts, compile errors and ignored mutants do not enter the score and are counted separately. Stryker's own total score also counts timeouts as detected and mutants without coverage as undetected, so the two numbers can differ.
+
+| Report | Result |
+| --- | --- |
+| Score at or above the minimum, exit 0 | `PASSED` |
+| Score below the minimum | `FAILED` |
+| Pending mutants or mutants with runtime errors, even if every scored mutant was killed | `ERROR` (incomplete run) |
+| No killed or survived mutant | `ERROR` (unknown score) |
+| Score at or above the minimum, nonzero exit | `ERROR` |
+| No report, several reports, more than 32 MiB, or an invalid report | `ERROR` |
+
+The evidence keeps the tool and its version, every count, and up to 100 mutants that survived, had no coverage or have no verdict, with file, line, column, mutator, replacement and up to 5 covering tests. `omitted` counts the rest. Reports, JSON output, MCP and [evidence bundles](#evidence-portability) carry the same summary under `mutation`. Its evidence type is `analysis`, so it does not count as a direct test.
+
+Add the tool's temporary files, such as `.stryker-tmp/`, to `.gitignore`, because vt requires a clean worktree. In Docker, the report directory is `/tmp/vt-report`. See the [StrykerJS example](../examples/mutation-report/).
 
 ## OSV-Scanner reports
 

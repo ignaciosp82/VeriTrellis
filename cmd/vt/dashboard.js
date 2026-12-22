@@ -209,6 +209,15 @@
     return html`<p>Escaneo · ${count(scan.packages, "paquete", "paquetes")} · ${count(scan.findings.length, "hallazgo", "hallazgos")} · ${scan.violations} desde ${scan.minimum_severity}</p>
       <ul>${scan.findings.map((f) => html`<li>${f.package} ${f.version} · ${f.advisory} · ${f.severity}</li>`)}</ul>`;
   }
+  function mutationDetail(m) {
+    const names = { Survived: "Sobrevive", NoCoverage: "Sin cobertura", RuntimeError: "Error de ejecución", Pending: "Pendiente", Timeout: "Tiempo agotado" };
+    const more = (mutant) => mutant.test_count > mutant.tests.length ? " y " + (mutant.test_count - mutant.tests.length) + " más" : "";
+    const others = [[m.timeout, "con tiempo agotado"], [m.runtime_error, "con error de ejecución"], [m.compile_error, "con error de compilación"], [m.ignored, "ignoradas"], [m.pending, "pendientes"]].filter(([n]) => n).map(([n, label]) => " · " + label + " " + n).join("");
+    return html`${m.files ? html`<p>Mutaciones · ${m.score === null ? "puntuación desconocida" : m.score.toFixed(2) + "%"} (mínimo ${m.minimum_score}%) · eliminadas ${m.killed} · supervivientes ${m.survived} · sin cobertura ${m.no_coverage}${others}${m.tool ? " · " + m.tool + " " + (m.tool_version || "") : ""}</p>` : ""}
+      ${m.error ? html`<p>Informe de mutación no concluyente · ${m.error}</p>` : ""}
+      <ul>${m.mutants.map((x) => html`<li>${names[x.status] || x.status} · ${x.file}:${x.line}:${x.column} · ${x.mutator}${x.replacement ? " → " + x.replacement : ""}${x.tests ? " · cubierta por " + x.tests.join(", ") + more(x) : ""}</li>`)}</ul>
+      ${m.omitted ? html`<p>${m.omitted} mutaciones más sin listar</p>` : ""}`;
+  }
   function details({ a, c, evidence, reason, e }) {
     const tasks = [...(a.tasks || []), ...(c.tasks || [])];
     return html`<div class="detail">
@@ -228,7 +237,8 @@
               ${item.author ? item.author + " · " + item.description : item.profile + " · " + item.duration_ms + " ms · Salida " + (item.exit_code ?? "—")}
             </p>
             <p>${item.recorded_at || item.recorded} · ${item.revision}</p>
-            ${item.scan ? scanDetail(item.scan) : ""}`,
+            ${item.scan ? scanDetail(item.scan) : ""}
+            ${item.mutation ? mutationDetail(item.mutation) : ""}`,
       )}
     </div>`;
   }

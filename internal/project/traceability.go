@@ -46,7 +46,9 @@ type HistoricalEvidence struct {
 	ImportedFrom         string `json:"imported_from,omitempty"`
 	FailureKind          string `json:"failure_kind,omitempty"`
 	// Scan is the normalized dependency scan behind native scanner evidence.
-	Scan              *ScanSummary `json:"scan,omitempty"`
+	Scan *ScanSummary `json:"scan,omitempty"`
+	// Mutation is the normalized report behind mutation testing evidence.
+	Mutation          *MutationSummary `json:"mutation,omitempty"`
 	profile, planHash string
 	exitCode          *int
 	durationMS        int64
@@ -212,15 +214,18 @@ func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly 
 // exporter's time, so row IDs alone would let an older bundle override a newer local run.
 // Schema 10 indexes criterion, time and ID, so each batch is read in index order without a sort.
 func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDetails, version int, revisions ...string) error {
-	columns := "'unclassified', 'unknown', '', '', '', '', '', ''"
-	if version >= 9 {
-		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json"
-	} else if version >= 8 {
-		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, ''"
-	} else if version >= 7 {
-		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, '', ''"
-	} else if version >= 5 {
-		columns = "evidence_type, evidence_origin, '', '', '', '', '', ''"
+	columns := "'unclassified', 'unknown', '', '', '', '', '', '', ''"
+	switch {
+	case version >= 11:
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json, mutation_json"
+	case version >= 9:
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json, ''"
+	case version >= 8:
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, '', ''"
+	case version >= 7:
+		columns = "evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, '', '', ''"
+	case version >= 5:
+		columns = "evidence_type, evidence_origin, '', '', '', '', '', '', ''"
 	}
 	for _, batch := range historyBatches(criteria) {
 		ids := batchIDs(batch)
@@ -235,10 +240,10 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDeta
 		for rows.Next() {
 			var criterion int64
 			var evidence HistoricalEvidence
-			var scan string
+			var scan, mutation string
 			if err := rows.Scan(&criterion, &evidence.ID, &evidence.Result, &evidence.Revision, &evidence.Selector, &evidence.Recorded,
 				&evidence.profile, &evidence.planHash, &evidence.exitCode, &evidence.durationMS, &evidence.evidenceType, &evidence.origin,
-				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom, &evidence.FailureKind, &scan); err != nil {
+				&evidence.uid, &evidence.contextPortable, &evidence.contextStrict, &evidence.ImportedFrom, &evidence.FailureKind, &scan, &mutation); err != nil {
 				rows.Close()
 				return err
 			}
@@ -246,6 +251,10 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDeta
 			if evidence.Scan, err = decodeScan(scan); err != nil {
 				rows.Close()
 				return fmt.Errorf("evidence %d has an unreadable scan summary: %w", evidence.ID, err)
+			}
+			if evidence.Mutation, err = decodeMutation(mutation); err != nil {
+				rows.Close()
+				return fmt.Errorf("evidence %d has an unreadable mutation summary: %w", evidence.ID, err)
 			}
 			for _, target := range batch[criterion] {
 				target.Evidence = append(target.Evidence, evidence)

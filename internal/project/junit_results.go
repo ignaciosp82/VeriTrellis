@@ -1,127 +1,26 @@
 package project
 
 import (
-	"archive/tar"
 	"bytes"
 	"encoding/xml"
 	"errors"
 	"io"
-	"os"
-	"path"
-	"path/filepath"
 	"strings"
 )
 
-// JUnit XML reports are written by the project's own test tool into a
-// directory that vt creates for each execution. Commands refer to it with the
-// {report_dir} placeholder or the VT_JUNIT_REPORT_DIR environment variable.
+// Limits and locations of the JUnit XML reports of one execution.
 const (
-	junitReportPlaceholder = "{report_dir}"
-	junitReportVariable    = "VT_JUNIT_REPORT_DIR"
-	junitDockerReportDir   = "/tmp/vt-junit"
-	junitReportLimit       = 16 << 20
-	junitReportFiles       = 128
+	junitReportVariable  = "VT_JUNIT_REPORT_DIR"
+	junitDockerReportDir = "/tmp/vt-junit"
+	junitReportLimit     = 16 << 20
+	junitReportFiles     = 128
 )
-
-// The Docker bootstrap sends the command's own output to stderr and then
-// streams the report directory to stdout as a tar archive.
-const junitDockerBootstrap = `tar -xf - -C /work || exit 124; mkdir -p ` + junitDockerReportDir +
-	` || exit 124; "$@" >&2; code=$?; tar -cf - -C ` + junitDockerReportDir + ` . || exit 124; exit $code`
 
 func validateJUnitProfile(profile verificationProfile) error {
 	if !strings.Contains(profile.Selector, "::") || strings.HasSuffix(profile.Selector, "::") {
 		return errors.New("JUnit XML selectors must use classname::name as written in the report, for example com.example.CartTest::appliesDiscount")
 	}
 	return nil
-}
-
-func junitCommand(command []string, reportDir string) []string {
-	resolved := make([]string, len(command))
-	for i, arg := range command {
-		resolved[i] = strings.ReplaceAll(arg, junitReportPlaceholder, reportDir)
-	}
-	return resolved
-}
-
-type junitReport struct {
-	name string
-	data []byte
-}
-
-// readJUnitDirectory collects the top-level XML files written by a local run.
-func readJUnitDirectory(dir string) ([]junitReport, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var reports []junitReport
-	total := 0
-	for _, entry := range entries {
-		if !strings.EqualFold(filepath.Ext(entry.Name()), ".xml") {
-			continue
-		}
-		info, err := os.Lstat(filepath.Join(dir, entry.Name()))
-		if err != nil {
-			return nil, err
-		}
-		if !info.Mode().IsRegular() {
-			return nil, errors.New("JUnit XML reports must be regular files")
-		}
-		if len(reports) == junitReportFiles {
-			return nil, errors.New("too many JUnit XML reports")
-		}
-		file, err := os.Open(filepath.Join(dir, entry.Name()))
-		if err != nil {
-			return nil, err
-		}
-		data, err := io.ReadAll(io.LimitReader(file, junitReportLimit+1-int64(total)))
-		file.Close()
-		if err != nil {
-			return nil, err
-		}
-		total += len(data)
-		if total > junitReportLimit {
-			return nil, errors.New("JUnit XML reports exceed 16 MiB")
-		}
-		reports = append(reports, junitReport{entry.Name(), data})
-	}
-	return reports, nil
-}
-
-// readJUnitArchive collects the top-level XML files from the tar stream that
-// the Docker bootstrap writes to stdout.
-func readJUnitArchive(data []byte) ([]junitReport, error) {
-	reader := tar.NewReader(bytes.NewReader(data))
-	var reports []junitReport
-	total := 0
-	for {
-		header, err := reader.Next()
-		if errors.Is(err, io.EOF) {
-			return reports, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		name := path.Clean(strings.TrimPrefix(header.Name, "./"))
-		if name == "." || strings.Contains(name, "/") || !strings.EqualFold(path.Ext(name), ".xml") {
-			continue
-		}
-		if header.Typeflag != tar.TypeReg {
-			return nil, errors.New("JUnit XML reports must be regular files")
-		}
-		if len(reports) == junitReportFiles {
-			return nil, errors.New("too many JUnit XML reports")
-		}
-		content, err := io.ReadAll(io.LimitReader(reader, junitReportLimit+1-int64(total)))
-		if err != nil {
-			return nil, err
-		}
-		total += len(content)
-		if total > junitReportLimit {
-			return nil, errors.New("JUnit XML reports exceed 16 MiB")
-		}
-		reports = append(reports, junitReport{name, content})
-	}
 }
 
 type junitCase struct {
@@ -153,7 +52,7 @@ func ResultLabel(result, failureKind string) string {
 // The selector must equal classname + "::" + name for exactly one case.
 // For a FAILED case it also returns the element that failed it: "failure"
 // when the report has a failure element, otherwise "error".
-func junitOutcome(reports []junitReport, selector string, exitCode int) (string, string) {
+func junitOutcome(reports []reportFile, selector string, exitCode int) (string, string) {
 	var matches []junitCase
 	for _, report := range reports {
 		cases, err := parseJUnitReport(report.data, selector)

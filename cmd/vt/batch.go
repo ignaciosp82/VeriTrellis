@@ -38,7 +38,7 @@ func verifyAll(ctx context.Context, root, approval string, dryRun bool, format s
 			project.ResultLabel(result.Outcome, result.FailureKind), plan.Requirement, plan.Criterion, plan.Profile, result.ID); err != nil {
 			return err
 		}
-		if err := writeScan(out, result.Scan, "  "); err != nil {
+		if err := writeFindings(out, result, "  "); err != nil {
 			return err
 		}
 		if result.Outcome != "PASSED" {
@@ -96,9 +96,11 @@ func sharedRunSummary(shared *project.SharedRuns, checks int) string {
 	return fmt.Sprintf("Ran %s for %s.", plural(shared.Runs(), "distinct check command"), plural(checks, "check"))
 }
 
-// writeScan prints the dependency scan behind a result, indented by prefix.
-func writeScan(out io.Writer, scan *project.ScanSummary, prefix string) error {
-	for i, line := range project.ScanLines(scan) {
+// writeFindings prints the dependency scan or mutation report behind a result,
+// indented by prefix.
+func writeFindings(out io.Writer, result project.VerificationResult, prefix string) error {
+	lines := append(project.ScanLines(result.Scan), project.MutationLines(result.Mutation)...)
+	for i, line := range lines {
 		if i > 0 {
 			line = "  " + line
 		}
