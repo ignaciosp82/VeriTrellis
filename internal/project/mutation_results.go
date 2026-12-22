@@ -250,9 +250,9 @@ func normalizeMutation(data []byte, root, selector string) (*MutationSummary, er
 			switch {
 			case total == nil:
 				return nil, fmt.Errorf("unknown mutant status %q", clip(item.Status))
-			case item.ID == "" || seen[item.ID]:
+			case clip(item.ID) == "" || seen[item.ID]:
 				return nil, fmt.Errorf("%s has a missing or repeated mutant ID", clip(location))
-			case item.MutatorName == "" || start.Line < 1 || start.Column < 1:
+			case clip(item.MutatorName) == "" || start.Line < 1 || start.Column < 1:
 				return nil, fmt.Errorf("mutant %s of %s has no mutator or location", clip(item.ID), clip(location))
 			}
 			seen[item.ID] = true
@@ -282,17 +282,24 @@ func normalizeMutation(data []byte, root, selector string) (*MutationSummary, er
 // clip shortens text taken from a report, keeps it on one line and drops
 // control characters, which could change what a terminal shows.
 func clip(text string) string {
-	text = strings.Join(strings.Fields(strings.ToValidUTF8(text, "")), " ")
-	text = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, text)
+	text = strings.Join(strings.Fields(printable(strings.ToValidUTF8(text, ""))), " ")
 	if len(text) > mutantTextLimit {
 		text = strings.ToValidUTF8(text[:mutantTextLimit], "") + "…"
 	}
 	return text
+}
+
+// printable turns white space into spaces and drops other control characters.
+func printable(text string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, text)
 }
 
 // mutatedPath resolves a reported file against the root of the checkout. The
@@ -428,6 +435,10 @@ func MutationLines(s *MutationSummary) []string {
 	}
 	if s.Omitted > 0 {
 		lines = append(lines, fmt.Sprintf("%d more mutants not listed", s.Omitted))
+	}
+	// File names and imported summaries can hold control characters.
+	for i, line := range lines {
+		lines[i] = printable(line)
 	}
 	return lines
 }

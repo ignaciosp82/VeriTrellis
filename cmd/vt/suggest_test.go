@@ -140,6 +140,12 @@ func TestSuggestionDecisions(t *testing.T) {
 		t.Fatalf("unexpected evidence: %q", state())
 	}
 
+	p.write("mapping.yaml", original)
+	p.ok(target(refunded, "--dismiss")...)
+	if output := p.ok("suggest"); !strings.Contains(output, "  No other local test matches, 2 suggestions dismissed\n") {
+		t.Fatalf("unexpected listing:\n%s", output)
+	}
+
 	// No remote provider exists, so asking for one is refused.
 	p.write("veritrellis.toml", strings.Replace(string(config), `provider = "local"`, `provider = "https://example.test"`, 1))
 	p.blocked("no project data leaves this machine", "suggest")

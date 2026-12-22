@@ -86,7 +86,11 @@ func listSuggestions(ctx context.Context, root string, filter project.Suggestion
 			return err
 		}
 		if len(item.Suggestions) == 0 {
-			if _, err := fmt.Fprintln(out, "  No local test matches"); err != nil {
+			line := "  No local test matches"
+			if item.Dismissed != 0 {
+				line = "  No other local test matches, " + plural(item.Dismissed, "suggestion") + " dismissed"
+			}
+			if _, err := fmt.Fprintln(out, line); err != nil {
 				return err
 			}
 			continue

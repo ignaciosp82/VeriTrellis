@@ -1,3 +1,5 @@
 - [x] 1.1 Exempt decisions of `vt suggest` from the limit
 - [x] 1.2 Drop control characters from report text
-- [x] 1.3 Verify with the full suite
+- [x] 1.3 Read Python test files by structure and compare with `pytest --collect-only`
+- [x] 1.4 Fuzz the mapping editor, the report reader and the inventory
+- [x] 1.5 Verify with the full suite

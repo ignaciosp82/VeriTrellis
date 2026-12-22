@@ -221,6 +221,9 @@ func (editor *lineEditor) appendItem(parent, list *yaml.Node, key string, item [
 		editor.insertAfter(yamlLastLine(list), list.Column, item)
 	case list.Kind == yaml.SequenceNode && len(list.Content) == 0 || list.Tag == "!!null":
 		// "key: []" and "key:" become a block sequence.
+		if !editor.has(list.Line) {
+			return
+		}
 		line := editor.lines[list.Line-1]
 		if at := strings.Index(line, key+":"); at >= 0 {
 			rest := strings.TrimPrefix(strings.TrimSpace(line[at+len(key)+1:]), "[]")
@@ -233,7 +236,14 @@ func (editor *lineEditor) appendItem(parent, list *yaml.Node, key string, item [
 	}
 }
 
+// has reports whether a node position is a line of the file. The parser puts
+// some implicit empty nodes after the end.
+func (editor *lineEditor) has(line int) bool { return line >= 1 && line <= len(editor.lines) }
+
 func (editor *lineEditor) insertAfter(line, column int, text []string) {
+	if !editor.has(line) || column < 1 {
+		return
+	}
 	ending := lineEnding(editor.lines[line-1])
 	if ending == "" {
 		ending = "\n"
@@ -251,13 +261,19 @@ func (editor *lineEditor) insertAfter(line, column int, text []string) {
 
 // insertFlow adds a value at the end of a flow sequence such as [a, "b"].
 func (editor *lineEditor) insertFlow(list *yaml.Node, value string) {
-	line, column := list.Line, list.Column
+	position := list
 	if len(list.Content) != 0 {
-		last := list.Content[len(list.Content)-1]
-		line, column, value = last.Line, last.Column-1, ", "+value
-		column += scalarLength([]rune(editor.lines[line-1])[column:], last.Style)
+		position = list.Content[len(list.Content)-1]
+	}
+	line, column := position.Line, position.Column
+	if !editor.has(line) || column < 1 {
+		return
 	}
 	runes := []rune(editor.lines[line-1])
+	if position != list {
+		column, value = min(column-1, len(runes)), ", "+value
+		column += scalarLength(runes[column:], position.Style)
+	}
 	column = min(column, len(runes))
 	editor.lines[line-1] = string(runes[:column]) + value + string(runes[column:])
 }

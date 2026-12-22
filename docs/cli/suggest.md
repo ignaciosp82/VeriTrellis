@@ -42,7 +42,7 @@ Criteria without tests: 1, with suggestions: 1
 ```
 
 The local provider looks at the selectors of configured profiles, the Go tests and
-the pytest functions of the worktree. It compares the words of each criterion with
+the pytest functions and methods of the worktree. It compares the words of each criterion with
 the name and source of every test. Rare words count more, and words in the name
 count more than in the source. A test that contains the criterion ID scores 100%.
 The same project always gives the same list. vt runs no test and sends nothing
@@ -55,6 +55,7 @@ shown diff to the mapping file and nothing else: commit it, add a
 [vt verify](verify.md). Only that run is evidence.
 
 A dismissed test is not suggested again until the text of the criterion changes.
+To link it after all, edit the mapping file.
 `vt requests --all` lists every decision.
 
 ## Exit codes
