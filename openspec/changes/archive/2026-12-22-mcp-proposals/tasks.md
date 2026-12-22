@@ -1,0 +1,4 @@
+- [x] 1.1 List local tests and edit mapping files without rewriting them
+- [x] 1.2 Add both permissions and MCP tools
+- [x] 1.3 Review, apply and confirm proposals with `vt requests`
+- [x] 1.4 Document, map MCP-007 and MCP-008 and verify with vt

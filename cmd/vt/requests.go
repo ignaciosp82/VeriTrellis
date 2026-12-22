@@ -17,6 +17,7 @@ func handleRequests(ctx context.Context, root string, args []string, out io.Writ
 	all := flags.Bool("all", false, "include decided and stale requests")
 	id := flags.String("id", "", "request to review")
 	approve := flags.String("approve", "", "approval digest of the reviewed request")
+	author := flags.String("author", "", "name of the person who confirms a manual review")
 	reject := flags.Bool("reject", false, "decline the request")
 	format := flags.String("format", "text", "output format: text or json")
 	if err := flags.Parse(args); err != nil {
@@ -29,8 +30,8 @@ func handleRequests(ctx context.Context, root string, args []string, out io.Writ
 		return errors.New("unexpected positional argument to vt requests")
 	case *format != "text" && *format != "json":
 		return errors.New("format must be text or json")
-	case set["id"] && *all, (set["approve"] || *reject) && !set["id"], set["approve"] && *reject:
-		return errors.New("use vt requests [--all] or vt requests --id <id> [--approve <digest> | --reject]")
+	case set["id"] && *all, (set["approve"] || *reject) && !set["id"], set["approve"] && *reject, set["author"] && !set["approve"]:
+		return errors.New("use vt requests [--all] or vt requests --id <id> [--approve <digest> [--author <name>] | --reject]")
 	case !set["id"]:
 		return listRequests(ctx, root, *all, *format, out)
 	case *reject:
@@ -39,7 +40,7 @@ func handleRequests(ctx context.Context, root string, args []string, out io.Writ
 		}
 		return showRequest(ctx, root, *id, *format, out)
 	case set["approve"]:
-		return approveRequest(ctx, root, *id, *approve, *format, out)
+		return approveRequest(ctx, root, *id, *approve, *author, *format, out)
 	default:
 		return reviewRequest(ctx, root, *id, *format, out)
 	}
@@ -97,6 +98,26 @@ func printRequest(out io.Writer, request project.AgentRequest) error {
 			return err
 		}
 	}
+	if mapping := request.Mapping; mapping != nil {
+		if _, err := fmt.Fprintf(out, "Tests: %q\n", mapping.Tests); err != nil {
+			return err
+		}
+		if mapping.File != "" {
+			if _, err := fmt.Fprintf(out, "Changed: %s\n", mapping.File); err != nil {
+				return err
+			}
+		}
+	}
+	if review := request.Review; review != nil {
+		if _, err := fmt.Fprintf(out, "Result: %s\nObservations: %q\n", review.Result, review.Description); err != nil {
+			return err
+		}
+		if review.EvidenceID != 0 {
+			if _, err := fmt.Fprintf(out, "Manual review: %d by %s\n", review.EvidenceID, review.Author); err != nil {
+				return err
+			}
+		}
+	}
 	for _, check := range request.Checks {
 		if check.Result == "" {
 			continue
@@ -136,9 +157,10 @@ func reviewRequest(ctx context.Context, root, id, format string, out io.Writer) 
 	if format == "json" {
 		return json.NewEncoder(out).Encode(struct {
 			Request  project.AgentRequest `json:"request"`
-			Checks   []previewCheck       `json:"checks"`
+			Checks   []previewCheck       `json:"checks,omitempty"`
+			Diff     string               `json:"diff,omitempty"`
 			Approval string               `json:"approval"`
-		}{prepared.Request, previewChecks(prepared.Plans), prepared.Approval()})
+		}{prepared.Request, previewChecks(prepared.Plans), proposedDiff(prepared), prepared.Approval()})
 	}
 	if err := printRequest(out, prepared.Request); err != nil {
 		return err
@@ -146,14 +168,42 @@ func reviewRequest(ctx context.Context, root, id, format string, out io.Writer) 
 	if err := printSelectedChecks(out, prepared.Plans); err != nil {
 		return err
 	}
+	if prepared.Request.Kind == project.RequestKindMapping {
+		for _, test := range prepared.UnprofiledTests() {
+			if _, err := fmt.Fprintf(out, "Note: no profile runs %q, so the criterion stays pending until you add one\n", test); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprint(out, proposedDiff(prepared)); err != nil {
+			return err
+		}
+	}
+	if prepared.Request.Kind == project.RequestKindManual {
+		if _, err := fmt.Fprintln(out, "Approve with --author and your name only if you checked these observations yourself."); err != nil {
+			return err
+		}
+	}
 	_, err = fmt.Fprintln(out, "Approval:", prepared.Approval())
 	return err
 }
 
-func approveRequest(ctx context.Context, root, id, approval, format string, out io.Writer) error {
+func proposedDiff(prepared project.RequestPlan) string {
+	if prepared.Request.Kind != project.RequestKindMapping {
+		return ""
+	}
+	return prepared.MappingDiff()
+}
+
+func approveRequest(ctx context.Context, root, id, approval, author, format string, out io.Writer) error {
 	prepared, err := project.PrepareRequest(ctx, root, id)
 	if err != nil {
 		return err
+	}
+	if prepared.Request.Kind != project.RequestKindVerification {
+		return approveProposal(ctx, prepared, approval, author, format, out)
+	}
+	if author != "" {
+		return errors.New("--author only applies to manual reviews")
 	}
 	request, shared, err := prepared.Execute(ctx, approval, func(plan project.VerificationPlan, result project.VerificationResult) error {
 		if format == "json" {
@@ -185,4 +235,29 @@ func approveRequest(ctx context.Context, root, id, approval, format string, out 
 		return fmt.Errorf("%d of %s did not pass", failed, plural(len(request.Checks), "requested check"))
 	}
 	return nil
+}
+
+func approveProposal(ctx context.Context, prepared project.RequestPlan, approval, author, format string, out io.Writer) error {
+	var request project.AgentRequest
+	var err error
+	if prepared.Request.Kind == project.RequestKindManual {
+		request, err = prepared.ConfirmReview(ctx, approval, author)
+	} else if author != "" {
+		return errors.New("--author only applies to manual reviews")
+	} else {
+		request, err = prepared.ApplyMapping(ctx, approval)
+	}
+	if err != nil {
+		return err
+	}
+	if format == "json" {
+		return json.NewEncoder(out).Encode(request)
+	}
+	if err := printRequest(out, request); err != nil {
+		return err
+	}
+	if request.Mapping != nil {
+		_, err = fmt.Fprintln(out, "Review and commit the mapping file, then verify the criterion.")
+	}
+	return err
 }

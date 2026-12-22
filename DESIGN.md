@@ -638,7 +638,7 @@ Agent integration uses one shared skill in the open Agent Skills format. `vt int
 
 The client starts `vt mcp serve --project <path>` over MCP `stdio`. Standard output carries the protocol, and diagnostics go to standard error. See the [architecture guide](docs/architecture.md#local-mcp-server) for Codex and OpenCode setup. Compatible agents, including Claude Code and Codex, should be able to query verification without direct database access.
 
-The initial MCP release exposes the read-only queries in Sections 10.1 through 10.6, 10.9 and 10.11. It exposes historical Docker evidence, while `vt status` checks whether that evidence is current. A project can also let agents request verification runs (Section 10.7). AI proposals and other writes are planned for later iterations.
+The initial MCP release exposes the read-only queries in Sections 10.1 through 10.6, 10.9 and 10.11. It exposes historical Docker evidence, while `vt status` checks whether that evidence is current. A project can also let agents request verification runs (Section 10.7), propose test links (Section 10.8) and draft manual reviews (Section 10.10) for a person to decide.
 
 ### 10.1. get_project_status
 
@@ -668,17 +668,17 @@ Takes a list of modified files and returns potentially affected requirements.
 
 Records a request to run the configured checks of a requirement and reads its outcome (Section 13.9). The tools appear only with `mcp.allow_verification_requests = true`, and the server never runs the checks.
 
-### 10.8. propose_missing_tests
+### 10.8. propose_mapping
 
-Planned tool for analyzing acceptance criteria and proposing missing tests. Proposals require review before implementation or execution.
+Records a proposal to link existing tests to a criterion, with a reason. It appears only with `mcp.allow_mapping_proposals = true`. A person reviews the diff of the mapping file and applies it with `vt requests`.
 
 ### 10.9. get_latest_evidence
 
 Returns the most recent records for a requirement.
 
-### 10.10. register_manual_evidence
+### 10.10. propose_manual_evidence
 
-Planned tool for recording a manual verification with its description, author, date, and outcome.
+Records the draft of a manual review with its result and description. It appears only with `mcp.allow_manual_evidence_proposals = true`. It becomes evidence when a person confirms it under their name with `vt requests`.
 
 ### 10.11. get_verification_trend
 
@@ -902,7 +902,9 @@ Allow agents to request reviewed actions. The [server](openspec/specs/local-mcp/
 
 **Design choice.** Approval happens in the CLI, not in an MCP prompt, because clients can answer prompts on their own and because evidence belongs to the environment that ran it. A run started by the server process could look outdated in the person's terminal.
 
-**Outside this increment.** Arbitrary shell commands. Mapping proposals and manual evidence writes require separate permissions and specifications.
+**Proposals.** `mcp.allow_mapping_proposals` and `mcp.allow_manual_evidence_proposals` are separate permissions for `propose_mapping` and `propose_manual_evidence`. They use the same requests, claim and audit record. A mapping proposal names tests that exist in the worktree or in a profile, and its approval covers the exact diff. A drafted review needs the name of the person who confirms it, because an agent must not record a review on its own judgment.
+
+**Outside this increment.** Arbitrary shell commands.
 
 **Tracking.** [#53](https://github.com/ignaciosp82/VeriTrellis/issues/53), [#64](https://github.com/ignaciosp82/VeriTrellis/issues/64)
 

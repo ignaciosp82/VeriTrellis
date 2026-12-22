@@ -377,3 +377,8 @@ resolving executables or Docker images. `vt requests` resolves the plans in the
 person's environment, checks that they still are the requested operations and
 shows an approval digest. An approved run claims the request in one database
 update before the first command starts, so it runs at most once.
+
+Mapping and manual evidence proposals share that store and that claim. A mapping
+proposal edits the text of the YAML file at the parsed positions, keeps comments and
+layout, and refuses the edit unless the result parses to exactly the old document
+plus the proposed links.

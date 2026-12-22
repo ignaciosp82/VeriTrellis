@@ -35,6 +35,7 @@ func newRequestProject(t *testing.T, settings string) requestProject {
 	p := requestProject{t, t.TempDir(), executable}
 	p.write("openspec/specs/orders/spec.md", "## Requirements\n\n### Requirement: ORD-001 Orders\n\n"+
 		"#### Scenario: ORD-001-01 Accept\n\n#### Scenario: ORD-001-02 Refuse\n\n#### Scenario: ORD-001-03 Unmapped\n")
+	p.write(".gitignore", ".veritrellis/\n")
 	p.write("mapping.yaml", "requirements:\n  - id: ORD-001\n    criteria:\n"+
 		"      - id: ORD-001-01\n        tests: [accept]\n      - id: ORD-001-02\n        tests: [refuse]\n")
 	p.configure(settings)

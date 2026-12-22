@@ -84,7 +84,7 @@ The database is local state, not an exchange format. Do not commit it or share i
 
 [vt mcp serve](cli/mcp.md) exposes read-only, idempotent tools over stdio. Tools that record requests appear only when the [configuration](configuration.md#agent-requests) allows them. The server reports the vt version in its MCP handshake.
 
-- A tool is not removed or renamed in a minor release. Every tool of a default session stays read-only, and no tool runs a check.
+- A tool is not removed or renamed in a minor release. Every tool of a default session stays read-only, and no tool runs a check, edits a project file or records evidence.
 - Input fields keep their meaning and defaults. A new input field is optional.
 - Result fields follow the [JSON output](#json-output) rules: fields may be added, never removed or changed.
 - Limits such as page sizes may grow but not shrink in a minor release. Pagination cursors are opaque and valid only for the same revision and filter.
@@ -122,7 +122,7 @@ CI checks that this list matches the CLI, the MCP server, the database and the r
 
 - Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt requests`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
-- Opt-in MCP tools: `request_verification`, `get_request`.
+- Opt-in MCP tools: `request_verification`, `propose_mapping`, `propose_manual_evidence`, `get_request`.
 - Database schema version: 12.
 - Evidence bundle schema: `veritrellis.evidence/v1`.
 - Release targets: `windows/amd64`, `windows/arm64`, `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`.

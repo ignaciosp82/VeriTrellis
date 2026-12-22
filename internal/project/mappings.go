@@ -1,7 +1,6 @@
 package project
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -9,8 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"go.yaml.in/yaml/v3"
 )
 
 type mappingDocument struct {
@@ -20,19 +17,23 @@ type mappingDocument struct {
 		Source string   `yaml:"source"`
 		Files  []string `yaml:"files"`
 	} `yaml:"tasks"`
-	Requirements []struct {
-		ID       string   `yaml:"id"`
-		Tests    []string `yaml:"tests"`
-		Files    []string `yaml:"files"`
-		Tasks    []string `yaml:"tasks"`
-		Criteria []struct {
-			ID     string   `yaml:"id"`
-			Tests  []string `yaml:"tests"`
-			Files  []string `yaml:"files"`
-			Tasks  []string `yaml:"tasks"`
-			Manual bool     `yaml:"manual"`
-		} `yaml:"criteria"`
-	} `yaml:"requirements"`
+	Requirements []mappedRequirement `yaml:"requirements"`
+}
+
+type mappedRequirement struct {
+	ID       string            `yaml:"id"`
+	Tests    []string          `yaml:"tests"`
+	Files    []string          `yaml:"files"`
+	Tasks    []string          `yaml:"tasks"`
+	Criteria []mappedCriterion `yaml:"criteria"`
+}
+
+type mappedCriterion struct {
+	ID     string   `yaml:"id"`
+	Tests  []string `yaml:"tests"`
+	Files  []string `yaml:"files"`
+	Tasks  []string `yaml:"tasks"`
+	Manual bool     `yaml:"manual"`
 }
 
 func resolveTestLinks(root string, paths []string, result *RequirementDetails) error {
@@ -192,20 +193,7 @@ func readMappings(root, relative string) (mappingDocument, error) {
 	if len(data) > maxBytes {
 		return mappingDocument{}, errors.New("mapping file exceeds 1 MiB")
 	}
-	decoder := yaml.NewDecoder(bytes.NewReader(data))
-	decoder.KnownFields(true)
-	var document mappingDocument
-	if err := decoder.Decode(&document); err != nil {
-		return mappingDocument{}, err
-	}
-	var extra any
-	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
-		if err != nil {
-			return mappingDocument{}, err
-		}
-		return mappingDocument{}, errors.New("expected a single YAML document")
-	}
-	return document, nil
+	return decodeMappings(data)
 }
 
 func appendLinks(links *[]TestLink, path string, selectors []string) error {

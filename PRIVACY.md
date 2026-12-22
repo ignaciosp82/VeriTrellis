@@ -16,8 +16,8 @@ accounts, sends no analytics and contacts no VeriTrellis service.
   project (`.veritrellis/state.db` by default).
 - The MCP server returns results only to the MCP client that started it, over
   standard input and output. It opens that database read-only, unless you let
-  agents record requests. A request stores the reason and the client name that
-  the agent sent.
+  agents record requests. A request stores the reason, the client name and any
+  test selectors or review text that the agent sent.
 
 ## Network access
 
