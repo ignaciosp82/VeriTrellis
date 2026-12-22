@@ -1,0 +1,5 @@
+- [x] 1.1 Wait for the database when recording an outcome
+- [x] 1.2 Explain a busy database
+- [x] 1.3 Follow flow lists that close on a later line
+- [x] 1.4 Check random mapping layouts and run the race detector
+- [x] 1.5 Verify with the full suite

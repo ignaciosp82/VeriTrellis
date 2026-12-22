@@ -204,7 +204,7 @@ func (editor *lineEditor) link(root *yaml.Node, requirement, criterion, test str
 		return
 	}
 	if tests == nil && entry.Style&yaml.FlowStyle == 0 {
-		editor.insertAfter(yamlLastLine(entry), entry.Column, []string{"tests: [" + test + "]"})
+		editor.insertAfter(editor.lastLine(entry), entry.Column, []string{"tests: [" + test + "]"})
 		return
 	}
 	editor.appendItem(entry, tests, "tests", []string{"- " + test})
@@ -216,9 +216,9 @@ func (editor *lineEditor) appendItem(parent, list *yaml.Node, key string, item [
 	switch {
 	case parent.Style&yaml.FlowStyle != 0:
 	case list == nil:
-		editor.insertAfter(yamlLastLine(parent), parent.Column, append([]string{key + ":"}, indentLines(item)...))
+		editor.insertAfter(editor.lastLine(parent), parent.Column, append([]string{key + ":"}, indentLines(item)...))
 	case list.Kind == yaml.SequenceNode && list.Style&yaml.FlowStyle == 0 && len(list.Content) != 0:
-		editor.insertAfter(yamlLastLine(list), list.Column, item)
+		editor.insertAfter(editor.lastLine(list), list.Column, item)
 	case list.Kind == yaml.SequenceNode && len(list.Content) == 0 || list.Tag == "!!null":
 		// "key: []" and "key:" become a block sequence.
 		if !editor.has(list.Line) {
@@ -343,10 +343,24 @@ func yamlItem(list *yaml.Node, id string) *yaml.Node {
 	return nil
 }
 
-func yamlLastLine(node *yaml.Node) int {
+// lastLine finds the last line of a node. The parser gives no end position, so a
+// flow list that closes on a later line than its last value is followed there.
+func (editor *lineEditor) lastLine(node *yaml.Node) int {
 	last := node.Line
 	for _, child := range node.Content {
-		last = max(last, yamlLastLine(child))
+		last = max(last, editor.lastLine(child))
+	}
+	if node.Style&yaml.FlowStyle == 0 {
+		return last
+	}
+	for line := last + 1; editor.has(line); line++ {
+		text := strings.TrimSpace(editor.lines[line-1])
+		if strings.HasPrefix(text, "]") || strings.HasPrefix(text, "}") {
+			return line
+		}
+		if text != "" && text[0] != '#' && text[0] != ',' {
+			break
+		}
 	}
 	return last
 }

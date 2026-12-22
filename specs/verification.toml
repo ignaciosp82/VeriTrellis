@@ -729,3 +729,9 @@ selector = "veritrellis/internal/project::TestPythonTests"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestPythonTests$", "./internal/project"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.request-outcome-waits]
+selector = "veritrellis/internal/project::TestRequestOutcomeWaits"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestRequestOutcomeWaits$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120

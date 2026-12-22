@@ -15,4 +15,5 @@ Start with `vt --version`, `vt --help` and `git status --short` in the project r
 | Missing comparison | Fetch the ancestor and collect both revisions in one database. See [diff](cli/diff.md). |
 | Gate returns 2 | Read each JSON rule's reason. Supply an explicit base for regressions and resolve missing evidence. See [quality gates](quality-gates.md). |
 | MCP client cannot start | Configure absolute paths and reserve standard output for protocol messages. See [MCP](cli/mcp.md). |
+| Project database in use | Another vt command is running a check and holds the database until it ends. Wait and repeat the command. |
 | Agent request cannot be approved | It belongs to another commit or was already decided. Ask for a new one. See [vt requests](cli/requests.md). |

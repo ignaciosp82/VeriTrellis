@@ -364,6 +364,8 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestVerificationRequestDenied"]
       - id: MCP-006-04
         tests: ["veritrellis/cmd/vt::TestVerificationRequestApproval", "veritrellis/cmd/vt::TestVerificationRequestDenied"]
+      - id: MCP-006-05
+        tests: ["veritrellis/internal/project::TestRequestOutcomeWaits"]
   - id: MCP-007
     criteria:
       - id: MCP-007-01
