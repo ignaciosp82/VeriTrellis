@@ -364,6 +364,18 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestVerificationRequestDenied"]
       - id: MCP-006-04
         tests: ["veritrellis/cmd/vt::TestVerificationRequestApproval", "veritrellis/cmd/vt::TestVerificationRequestDenied"]
+  - id: MCP-007
+    criteria:
+      - id: MCP-007-01
+        tests: ["veritrellis/cmd/vt::TestProposalPermissions"]
+      - id: MCP-007-02
+        tests: ["veritrellis/cmd/vt::TestMappingProposal", "veritrellis/internal/project::TestMappingEdit"]
+      - id: MCP-007-03
+        tests: ["veritrellis/cmd/vt::TestMappingProposal", "veritrellis/internal/project::TestLocalTestInventory"]
+  - id: MCP-008
+    criteria:
+      - id: MCP-008-01
+        tests: ["veritrellis/cmd/vt::TestManualEvidenceProposal"]
   - id: AGT-001
     criteria:
       - id: AGT-001-01

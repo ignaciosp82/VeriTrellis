@@ -207,8 +207,8 @@ func newServer(root string, unavailable error, version string) *mcp.Server {
 		}
 		return pageFlaky(quality, in.Limit, in.Cursor)
 	})
-	if unavailable == nil && project.AllowsVerificationRequests(root) {
-		addRequestTools(server, root)
+	if unavailable == nil {
+		addRequestTools(server, root, project.AllowedRequests(root))
 	}
 	return server
 }

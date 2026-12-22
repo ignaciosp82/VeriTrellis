@@ -16,25 +16,70 @@ type verificationRequestInput struct {
 	Reason      string `json:"reason" jsonschema:"Why the checks should run, for the person who decides. At most 500 bytes"`
 }
 
+type mappingProposalInput struct {
+	Requirement string   `json:"requirement" jsonschema:"Imported requirement ID"`
+	Criterion   string   `json:"criterion" jsonschema:"Criterion ID that the tests verify"`
+	Tests       []string `json:"tests" jsonschema:"Exact selectors of 1 to 20 existing tests, such as example.com/app/auth::TestExpired, tests/test_auth.py::test_expired or the selector of a configured profile"`
+	Reason      string   `json:"reason" jsonschema:"How each test verifies the behavior of the criterion, for the person who decides. At most 500 bytes"`
+}
+
+type reviewProposalInput struct {
+	Requirement string `json:"requirement" jsonschema:"Imported requirement ID"`
+	Criterion   string `json:"criterion" jsonschema:"Criterion ID configured for manual review"`
+	Result      string `json:"result" jsonschema:"Proposed result: passed or failed"`
+	Description string `json:"description" jsonschema:"Observations that support the result, for the person to check. At most 4000 bytes"`
+	Reason      string `json:"reason" jsonschema:"Why the review is needed now. At most 500 bytes"`
+}
+
 type requestInput struct {
 	ID string `json:"id" jsonschema:"Request ID"`
 }
 
-// addRequestTools registers the tools of a project that lets agents ask for
-// verification runs. They only record and read requests: a person approves and
-// runs them with vt requests.
-func addRequestTools(server *mcp.Server, root string) {
-	addRequest(server, "request_verification", "Request a verification run", "Ask a person to run the mapped checks of a requirement at the current commit. This runs nothing: it records a request that a person reviews and approves with vt requests --id <id>. Commit your changes first. Repeating a pending request returns the same one. Read the outcome with get_request.", false,
-		func(ctx context.Context, client string, in verificationRequestInput) (project.AgentRequest, error) {
-			return project.RequestVerification(ctx, root, project.VerificationRequest{
-				Requirement: in.Requirement, Criterion: in.Criterion, Profile: in.Profile, Reason: in.Reason, Client: client})
-		})
-	addRequest(server, "get_request", "Read a request", "Read the state of a request made by an agent. PENDING waits for a person, STARTED is running, COMPLETED has a result and evidence ID for each check, INTERRUPTED stopped early, REJECTED was declined and STALE belongs to another commit. COMPLETED means that the checks ran, not that they passed.", true,
+// addRequestTools registers the request tools that the project allows. They
+// only record and read requests: a person approves them with vt requests.
+func addRequestTools(server *mcp.Server, root string, allowed project.RequestPermissions) {
+	if allowed == (project.RequestPermissions{}) {
+		return
+	}
+	if allowed.Verification {
+		addVerificationRequest(server, root)
+	}
+	if allowed.MappingProposals {
+		addMappingProposal(server, root)
+	}
+	if allowed.ManualEvidenceProposals {
+		addReviewProposal(server, root)
+	}
+	addRequest(server, "get_request", "Read a request", "Read the state of a request or proposal made by an agent. PENDING waits for a person, STARTED is being carried out, COMPLETED was carried out, INTERRUPTED stopped early, REJECTED was declined and STALE belongs to another commit. A completed verification has a result and evidence ID for each check: it ran, which does not mean that it passed.", true,
 		func(ctx context.Context, _ string, in requestInput) (project.AgentRequest, error) {
 			if strings.TrimSpace(in.ID) == "" || len(in.ID) > 64 {
 				return project.AgentRequest{}, errors.New("id must be a request ID returned by a request tool")
 			}
 			return project.ReadAgentRequest(ctx, root, in.ID)
+		})
+}
+
+func addVerificationRequest(server *mcp.Server, root string) {
+	addRequest(server, "request_verification", "Request a verification run", "Ask a person to run the mapped checks of a requirement at the current commit. This runs nothing: it records a request that a person reviews and approves with vt requests --id <id>. Commit your changes first. Repeating a pending request returns the same one. Read the outcome with get_request.", false,
+		func(ctx context.Context, client string, in verificationRequestInput) (project.AgentRequest, error) {
+			return project.RequestVerification(ctx, root, project.VerificationRequest{
+				Requirement: in.Requirement, Criterion: in.Criterion, Profile: in.Profile, Reason: in.Reason, Client: client})
+		})
+}
+
+func addMappingProposal(server *mcp.Server, root string) {
+	addRequest(server, "propose_mapping", "Propose a test link", "Propose linking existing tests to an acceptance criterion. This changes no file: it records a proposal whose exact diff a person reviews and applies with vt requests --id <id>. The tests must exist in the worktree or in a configured profile. An applied link is not evidence until the test runs through an approved verification.", false,
+		func(ctx context.Context, client string, in mappingProposalInput) (project.AgentRequest, error) {
+			return project.ProposeMapping(ctx, root, project.MappingProposal{
+				Requirement: in.Requirement, Criterion: in.Criterion, Tests: in.Tests, Reason: in.Reason, Client: client})
+		})
+}
+
+func addReviewProposal(server *mcp.Server, root string) {
+	addRequest(server, "propose_manual_evidence", "Propose a manual review", "Draft the manual review of a criterion at the current commit. This records no evidence: a person checks the observations and confirms the review under their own name with vt requests --id <id>. Describe only what was observed. Commit your changes first.", false,
+		func(ctx context.Context, client string, in reviewProposalInput) (project.AgentRequest, error) {
+			return project.ProposeReview(ctx, root, project.ReviewProposal{Requirement: in.Requirement, Criterion: in.Criterion,
+				Result: in.Result, Description: in.Description, Reason: in.Reason, Client: client})
 		})
 }
 

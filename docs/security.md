@@ -6,15 +6,17 @@ than read-only `git` commands that identify the current revision. It runs over
 stdio for one local user, so it has no authentication or rate limiting. See the
 [privacy policy](../PRIVACY.md).
 
-With `mcp.allow_verification_requests = true` the server can also write one kind
-of record: a request to run configured checks. It never runs them. A person
-reviews the exact plans with `vt requests` and approves a digest bound to the
-request, commit, profile, command, executable and environment. Each approval
-works once, and a request for another commit is refused. The reason and the
-client name come from the agent, so vt shows them quoted, without control
-sequences. Requests separate asking from approving for agents that only have
-MCP. An agent with a shell can run `vt` itself, so restrict that in the
-agent's own permissions.
+Three separate settings under `[mcp]` let agents record requests: verification
+runs, test links and drafts of manual reviews. The server only writes the request.
+It never runs a check, edits a file or records evidence. A person reviews the exact
+plans, diff or observations with `vt requests` and approves a digest bound to the
+request, its commit and that content. For a run, the digest also covers the profile,
+command, executable and environment. Each approval works once, and a request for
+another commit is refused. A manual review needs the name of the person who
+confirms it. The reason, observations and client name come from the agent, so vt
+shows them quoted, without control sequences. Requests separate asking from
+approving for agents that only have MCP. An agent with a shell can run `vt`
+itself, so restrict that in the agent's own permissions.
 
 Scanners may report `github.com` URLs or process launches in this repository.
 They come from release, CI and pilot scripts under `scripts/` and `examples/`,

@@ -57,6 +57,10 @@ type configuration struct {
 	MCP struct {
 		// AllowVerificationRequests lets MCP clients record verification requests for a person to approve.
 		AllowVerificationRequests bool `toml:"allow_verification_requests,omitempty"`
+		// AllowMappingProposals lets MCP clients propose test links for a person to apply.
+		AllowMappingProposals bool `toml:"allow_mapping_proposals,omitempty"`
+		// AllowManualEvidenceProposals lets MCP clients draft manual reviews for a person to confirm.
+		AllowManualEvidenceProposals bool `toml:"allow_manual_evidence_proposals,omitempty"`
 	} `toml:"mcp,omitempty"`
 }
 

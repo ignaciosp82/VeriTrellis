@@ -16,18 +16,22 @@ When the `veritrellis` MCP server is connected, use its tools for reads instead 
 
 `get_project_status` returns the full status, which is large in big projects. Pass `summary: true` for counts and requirement states only. `list_requirements` returns pages of 50 by default; pass its `next_cursor` back, with the same `state`, until it is absent. `get_verification_trend` lists every requirement at every revision; pass `summary: true` unless you need evidence IDs. Prefer the per-requirement tools when you know the ID.
 
-## Request a verification run
+## Requests and proposals
 
-If the project sets `mcp.allow_verification_requests = true`, two more tools appear:
+The project can allow each of these tools under `[mcp]`. If one is missing, it is not allowed: use the CLI workflow with the person.
 
 | Tool | Inputs | Purpose |
 | --- | --- | --- |
 | `request_verification` | `requirement`, `reason`, optional `criterion`, `profile` | Ask a person to run the mapped checks at the current commit |
-| `get_request` | Request `id` | Read the decision and the results |
+| `propose_mapping` | `requirement`, `criterion`, `tests`, `reason` | Propose linking existing tests to a criterion |
+| `propose_manual_evidence` | `requirement`, `criterion`, `result`, `description`, `reason` | Draft a manual review for the person to confirm |
+| `get_request` | Request `id` | Read the decision and the outcome |
 
 1. Commit the work. A request for another commit is stale.
-2. Call `request_verification` with a short, factual reason, and give the person the ID: they review it with `vt requests --id <id>` and approve it there. Do not approve your own request.
-3. Later, call `get_request`. `COMPLETED` means the checks ran: read each `result`. Treat `PENDING`, `REJECTED`, `STALE` and `INTERRUPTED` as missing evidence. Do not poll in a loop or repeat a rejected request.
+2. Call the tool with a short, factual reason, and give the person the ID: they review it with `vt requests --id <id>` and approve it there. Do not approve your own request.
+3. Later, call `get_request`. A `COMPLETED` verification means the checks ran: read each `result`. A completed mapping is an uncommitted change in the worktree, not evidence. Treat `PENDING`, `REJECTED`, `STALE` and `INTERRUPTED` as missing evidence. Do not poll in a loop or repeat a rejected request.
+
+Read the test before proposing a mapping, and say in the reason which assertion covers the criterion. In a manual review, describe only what was really observed, and say if you observed it or the person told you.
 
 `vt requests --all --format json` lists every request.
 

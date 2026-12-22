@@ -25,7 +25,9 @@ const (
 )
 
 const (
-	requestVerification = "verification"
+	RequestKindVerification = "verification"
+	RequestKindMapping      = "mapping"
+	RequestKindManual       = "manual-evidence"
 
 	maxPendingRequests = 50
 	maxRequestReason   = 500
@@ -53,7 +55,9 @@ type AgentRequest struct {
 
 // RequestPayload is what a request asks for. Its fields depend on the kind.
 type RequestPayload struct {
-	Checks []RequestedCheck `json:"checks,omitempty"`
+	Checks  []RequestedCheck `json:"checks,omitempty"`
+	Mapping *ProposedMapping `json:"mapping,omitempty"`
+	Review  *ProposedReview  `json:"review,omitempty"`
 }
 
 // RequestedCheck is one check of a verification request with the outcome of
@@ -80,23 +84,28 @@ type VerificationRequest struct {
 	Requirement, Criterion, Profile, Reason, Client string
 }
 
-// AllowsVerificationRequests reports whether the project lets MCP clients
-// record verification requests.
-func AllowsVerificationRequests(root string) bool {
+// RequestPermissions are the kinds of request that a project accepts from
+// MCP clients. Each one is a separate setting.
+type RequestPermissions struct {
+	Verification, MappingProposals, ManualEvidenceProposals bool
+}
+
+// AllowedRequests reads the current permissions of a project. A project that
+// cannot be read allows nothing.
+func AllowedRequests(root string) RequestPermissions {
 	_, cfg, err := verificationConfiguration(root)
-	return err == nil && cfg.MCP.AllowVerificationRequests
+	if err != nil {
+		return RequestPermissions{}
+	}
+	return RequestPermissions{cfg.MCP.AllowVerificationRequests, cfg.MCP.AllowMappingProposals, cfg.MCP.AllowManualEvidenceProposals}
 }
 
 // RequestVerification records a request to run checks. It resolves no
 // executable, runs no check and returns the same request again while it is
 // pending on the same revision.
 func RequestVerification(ctx context.Context, root string, in VerificationRequest) (AgentRequest, error) {
-	in.Reason = strings.TrimSpace(in.Reason)
-	switch {
-	case strings.TrimSpace(in.Requirement) == "":
-		return AgentRequest{}, errors.New("a requirement is required")
-	case in.Reason == "" || len(in.Reason) > maxRequestReason:
-		return AgentRequest{}, fmt.Errorf("a reason of at most %d bytes is required", maxRequestReason)
+	if err := checkRequest(in.Requirement, &in.Reason); err != nil {
+		return AgentRequest{}, err
 	}
 	snapshot, err := loadVerificationSnapshot(ctx, root)
 	if err != nil {
@@ -109,9 +118,20 @@ func RequestVerification(ctx context.Context, root string, in VerificationReques
 	if err != nil {
 		return AgentRequest{}, err
 	}
-	request := AgentRequest{Kind: requestVerification, State: RequestPending, Revision: snapshot.revision, Requirement: in.Requirement,
+	request := AgentRequest{Kind: RequestKindVerification, State: RequestPending, Revision: snapshot.revision, Requirement: in.Requirement,
 		Criterion: in.Criterion, Profile: in.Profile, Reason: in.Reason, Client: clip(in.Client), RequestPayload: RequestPayload{Checks: checks}}
 	return request, recordRequest(ctx, snapshot.root, snapshot.cfg, &request)
+}
+
+func checkRequest(requirement string, reason *string) error {
+	*reason = strings.TrimSpace(*reason)
+	switch {
+	case strings.TrimSpace(requirement) == "":
+		return errors.New("a requirement is required")
+	case *reason == "" || len(*reason) > maxRequestReason:
+		return fmt.Errorf("a reason of at most %d bytes is required", maxRequestReason)
+	}
+	return nil
 }
 
 // requestedChecks lists the checks of a selection as the project declares
@@ -197,7 +217,7 @@ func recordRequest(ctx context.Context, root string, cfg configuration, request 
 			if err != nil {
 				return err
 			}
-			if other.Kind == request.Kind && string(stored) == string(payload) {
+			if other.Kind == request.Kind && other.Requirement == request.Requirement && other.Criterion == request.Criterion && string(stored) == string(payload) {
 				*request = other
 				return nil
 			}
@@ -315,13 +335,18 @@ func headRevision(ctx context.Context, root string) (string, error) {
 // that an approval would run.
 type RequestPlan struct {
 	Request AgentRequest
-	Plans   []VerificationPlan
-	root    string
-	cfg     configuration
+	// Plans are the checks of a verification request.
+	Plans  []VerificationPlan
+	edit   mappingEdit
+	review string
+	root   string
+	cfg    configuration
 }
 
-// Approval binds a decision to this request and to every resolved plan, which
-// cover the project, revision, profile, command, executable and environment.
+// Approval binds a decision to this request and to what it would do: every
+// resolved plan, which covers the project, revision, profile, command,
+// executable and environment, the exact change of a mapping file, or the review
+// and the criterion that it judges.
 func (plan RequestPlan) Approval() string {
 	digests := make([]string, 0, len(plan.Plans))
 	for _, item := range plan.Plans {
@@ -330,7 +355,10 @@ func (plan RequestPlan) Approval() string {
 	return fingerprint(struct {
 		Mode, Request, Revision string
 		Digests                 []string
-	}{"request", plan.Request.ID, plan.Request.Revision, digests})
+		MappingFile             string `json:",omitempty"`
+		Before, After           []byte `json:",omitempty"`
+		Review                  string `json:",omitempty"`
+	}{"request", plan.Request.ID, plan.Request.Revision, digests, plan.edit.path, plan.edit.before, plan.edit.after, plan.review})
 }
 
 // PrepareRequest resolves a pending request for review. It is denied when the
@@ -347,6 +375,15 @@ func PrepareRequest(ctx context.Context, root, id string) (RequestPlan, error) {
 		return RequestPlan{}, fmt.Errorf("BLOCKED: request %s is stale: it was made for commit %s", id, request.Revision)
 	default:
 		return RequestPlan{}, fmt.Errorf("BLOCKED: request %s was already decided (%s)", id, request.State)
+	}
+	switch request.Kind {
+	case RequestKindVerification:
+	case RequestKindMapping:
+		return prepareMapping(ctx, root, request)
+	case RequestKindManual:
+		return prepareReview(ctx, root, request)
+	default:
+		return RequestPlan{}, fmt.Errorf("unsupported request kind %q", request.Kind)
 	}
 	snapshot, err := loadVerificationSnapshot(ctx, root)
 	if err != nil {
@@ -369,41 +406,55 @@ func PrepareRequest(ctx context.Context, root, id string) (RequestPlan, error) {
 	return prepared, nil
 }
 
-// Execute runs an approved request once and records its outcome. The request
+// Execute runs an approved verification request once and records its outcome. The request
 // is claimed before the first command starts, so a second approval is denied
 // even when it arrives at the same time or the run is interrupted.
 func (plan RequestPlan) Execute(ctx context.Context, approval string, report func(VerificationPlan, VerificationResult) error) (AgentRequest, *SharedRuns, error) {
+	var shared *SharedRuns
+	request, err := plan.complete(ctx, approval, func(request *AgentRequest) (err error) {
+		shared, err = plan.run(ctx, request, report)
+		return err
+	})
+	return request, shared, err
+}
+
+// complete claims an approved request, performs its action once and records
+// the outcome.
+func (plan RequestPlan) complete(ctx context.Context, approval string, action func(*AgentRequest) error) (AgentRequest, error) {
 	request := plan.Request
 	if approval == "" || approval != plan.Approval() {
-		return request, nil, errors.New("BLOCKED: approval does not match the request; review it again with vt requests --id")
+		return request, errors.New("BLOCKED: approval does not match the request; review it again with vt requests --id")
 	}
 	if err := plan.decide(ctx, RequestPending, RequestStarted, "", request.RequestPayload); err != nil {
-		return request, nil, err
+		return request, err
 	}
+	request.State = RequestCompleted
+	failure := action(&request)
+	if failure != nil {
+		request.State, request.Note = RequestInterrupted, clip(failure.Error())
+	}
+	// Keep what was done even if the caller was canceled.
+	saving, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	err := plan.decide(saving, RequestStarted, request.State, request.Note, request.RequestPayload)
+	return request, errors.Join(failure, err)
+}
+
+func (plan RequestPlan) run(ctx context.Context, request *AgentRequest, report func(VerificationPlan, VerificationResult) error) (*SharedRuns, error) {
 	shared := NewSharedRuns(plan.Plans)
-	request.State, request.Checks = RequestCompleted, slices.Clone(request.Checks)
-	var failure error
+	request.Checks = slices.Clone(request.Checks)
 	for i, item := range plan.Plans {
 		result, err := shared.Execute(ctx, item, item.Approval)
 		if err != nil {
-			failure = fmt.Errorf("%s / %s [%s]: %w", item.Requirement, item.Criterion, item.Profile, err)
-			break
+			return shared, fmt.Errorf("%s / %s [%s]: %w", item.Requirement, item.Criterion, item.Profile, err)
 		}
 		check := &request.Checks[i]
 		check.Result, check.FailureKind, check.EvidenceID = result.Outcome, result.FailureKind, result.ID
 		if err := report(item, result); err != nil {
-			failure = err
-			break
+			return shared, err
 		}
 	}
-	if failure != nil {
-		request.State, request.Note = RequestInterrupted, clip(failure.Error())
-	}
-	// Keep the outcome of the checks that ran even if the caller was canceled.
-	saving, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	err := plan.decide(saving, RequestStarted, request.State, request.Note, request.RequestPayload)
-	return request, shared, errors.Join(failure, err)
+	return shared, nil
 }
 
 func (plan RequestPlan) decide(ctx context.Context, from, to, note string, payload RequestPayload) error {

@@ -681,3 +681,33 @@ selector = "veritrellis/cmd/vt::TestVerificationRequestDenied"
 command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationRequestDenied$", "./cmd/vt"]
 result_format = "go-test-json"
 timeout_seconds = 120
+
+[profiles.mcp-proposal-permissions]
+selector = "veritrellis/cmd/vt::TestProposalPermissions"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestProposalPermissions$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-mapping-proposal]
+selector = "veritrellis/cmd/vt::TestMappingProposal"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMappingProposal$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mcp-review-proposal]
+selector = "veritrellis/cmd/vt::TestManualEvidenceProposal"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestManualEvidenceProposal$", "./cmd/vt"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.mapping-edit]
+selector = "veritrellis/internal/project::TestMappingEdit"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestMappingEdit$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[profiles.test-inventory]
+selector = "veritrellis/internal/project::TestLocalTestInventory"
+command = ["go", "test", "-json", "-count=1", "-run", "^TestLocalTestInventory$", "./internal/project"]
+result_format = "go-test-json"
+timeout_seconds = 120

@@ -230,9 +230,9 @@ By default its tools are read-only: `get_project_status`, `list_requirements`,
 `get_requirement_details`, `get_requirement_coverage`,
 `list_failed_verifications`, `get_affected_requirements`,
 `get_latest_evidence`, `get_verification_trend` and `get_flaky_checks`. Running checks and recording evidence stay in the CLI.
-With [`mcp.allow_verification_requests`](docs/configuration.md#agent-requests),
-agents can also ask for a verification run, which a person reviews and approves
-with [`vt requests`](docs/cli/requests.md).
+With [separate permissions](docs/configuration.md#agent-requests), agents can also
+ask for a verification run, propose test links or draft a manual review. A person
+decides each one with [`vt requests`](docs/cli/requests.md).
 
 Most clients, including Claude Code and Claude Desktop, accept this entry.
 Keep `--project` with an absolute path, because clients often start servers
@@ -303,7 +303,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt gate`](docs/cli/gate.md) | Evaluate quality policies against recorded evidence. |
 | [`vt release verify`](docs/cli/release-verify.md) | Assess a release candidate against the previous release. |
 | [`vt integrate`](docs/cli/integrate.md) | Install or update the project skill for coding agents. |
-| [`vt requests`](docs/cli/requests.md) | Review and approve the verification runs that agents request. |
+| [`vt requests`](docs/cli/requests.md) | Review and approve what agents request: verification runs, test links and manual reviews. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |
 
 ## Examples

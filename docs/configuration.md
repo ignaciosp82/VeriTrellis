@@ -48,7 +48,9 @@ result_format = "exit-code"
 | `security.minimum_severity` | Lowest advisory severity that fails an [`osv-scanner` profile](#osv-scanner-reports): `low` (default), `moderate`, `high` or `critical`. |
 | `quality.minimum_attempts` | Passing or failing attempts a check with mixed results needs before [`vt history --flaky`](cli/history.md#flaky-checks) flags it as `FLAKY`, from 2 to 1000. Default 5. |
 | `mutation.minimum_score` | Lowest mutation score, as a whole percentage from 1 to 100, that passes a [`mutation-json` profile](#mutation-reports). It has no default, and those profiles are blocked until you set it. |
-| `mcp.allow_verification_requests` | Lets MCP clients record [verification requests](#agent-requests) for a person to approve. Defaults to `false`. |
+| `mcp.allow_verification_requests` | Lets MCP clients [ask for verification runs](#agent-requests) that a person approves. Defaults to `false`. |
+| `mcp.allow_mapping_proposals` | Lets MCP clients [propose test links](#agent-requests) that a person applies. Defaults to `false`. |
+| `mcp.allow_manual_evidence_proposals` | Lets MCP clients [draft manual reviews](#agent-requests) that a person confirms. Defaults to `false`. |
 | `impact.graph` | Optional project-relative JSON [dependency graph](#dependency-graph), committed with the code. Changed selection also follows reverse dependencies. |
 | `evidence.trust.match`, `evidence.trust.keys` | Which signers may supply imported evidence and how closely it must match this workspace. See [evidence portability](#evidence-portability). |
 
@@ -182,18 +184,28 @@ Add the tool's temporary files, such as `.stryker-tmp/`, to `.gitignore`, becaus
 
 ## Agent requests
 
-By default `vt mcp serve` only answers queries. Let agents ask for verification runs with:
+By default `vt mcp serve` only answers queries. Each of these settings lets agents record one kind of request:
 
 ```toml
 [mcp]
 allow_verification_requests = true
+allow_mapping_proposals = true
+allow_manual_evidence_proposals = true
 ```
 
-The server then offers `request_verification` and `get_request`. A request names a requirement and, optionally, a criterion and a profile that already exist in the project. It cannot carry a command. It waits until a person reviews and approves it with [vt requests](cli/requests.md), which runs the checks with the same execution policy as `vt verify`. The server never runs them.
+| Setting | MCP tool | What a person approves |
+| --- | --- | --- |
+| `allow_verification_requests` | `request_verification` | A run of configured checks of a requirement, with the execution policy of `vt verify`. The request cannot carry a command. |
+| `allow_mapping_proposals` | `propose_mapping` | The exact diff that links existing tests to a criterion. |
+| `allow_manual_evidence_proposals` | `propose_manual_evidence` | A drafted manual review, recorded under the name of the person who confirms it. |
 
-A request belongs to one commit and turns stale at the next one. Repeating a pending request returns the same one, and at most 50 can be pending for a commit. Restart the server after enabling the setting. Disabling it takes effect at once.
+A request waits until a person decides it with [vt requests](cli/requests.md). The server never runs checks, edits files or records evidence. Any of the settings also enables `get_request`, which returns the decision and its outcome.
 
-An agent that can run shell commands can also run `vt`. This setting does not restrict that: control it with the permissions of the agent.
+Proposed tests must exist. vt knows the selectors of configured profiles, the Go tests and the pytest functions and `Test` class methods in files that Git tracks or does not ignore. It reads the files and runs no test framework.
+
+A request belongs to one commit and turns stale at the next one. Repeating a pending request returns the same one, and at most 50 can be pending for a commit. Restart the server after enabling a setting. Disabling it takes effect at once.
+
+An agent that can run shell commands can also run `vt`. These settings do not restrict that: control it with the permissions of the agent.
 
 ## OSV-Scanner reports
 
