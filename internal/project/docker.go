@@ -35,7 +35,7 @@ func resolveDocker(ctx context.Context, image string) (*DockerPlan, error) {
 	if !dockerImageID.MatchString(image) {
 		return nil, errors.New("BLOCKED: Docker requires a pinned local image ID (sha256 followed by 64 lowercase hex characters)")
 	}
-	command, binaryHash, err := resolveCommand([]string{"docker"}, false)
+	command, binaryHash, err := resolveCommand([]string{"docker"}, false, nil)
 	if err != nil {
 		return nil, errors.New("BLOCKED: Docker CLI is unavailable")
 	}
