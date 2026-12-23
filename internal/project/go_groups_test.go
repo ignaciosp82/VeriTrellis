@@ -100,3 +100,20 @@ func TestGoGroupEvidenceGuard(t *testing.T) {
 		}
 	}
 }
+
+// t.Attr and future test2json actions describe a case without deciding it.
+func TestGoGroupIgnoresInformationalEvents(t *testing.T) {
+	plans := []VerificationPlan{groupFixture("TestA"), groupFixture("TestB")}
+	GroupGoChecks(plans)
+	var output goTestOutput
+	for _, event := range [][2]string{{"", "start"}, {"TestA", "run"}, {"TestA", "attr"}, {"TestA", "artifacts"}, {"TestA", "pass"}, {"TestB", "run"}, {"TestB", "pass"}, {"", "pass"}} {
+		fmt.Fprintf(&output, "{\"Package\":\"example.org/pkg\",\"Test\":%q,\"Action\":%q}\n", event[0], event[1])
+	}
+	result := VerificationResult{Outcome: "PASSED"}
+	result.readGoResults(plans[0], output)
+	for _, plan := range plans {
+		if got := result.forCheck(plan).Outcome; got != "PASSED" {
+			t.Errorf("%s: %s", plan.Selector, got)
+		}
+	}
+}

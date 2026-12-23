@@ -23,6 +23,9 @@ group_by_package = true
 [reusable_profiles.go-batch-tests.checks]
 group-boundaries = { selector = "veritrellis/internal/project::TestGoGroupBoundaries" }
 group-evidence = { selector = "veritrellis/internal/project::TestGoGroupEvidenceGuard" }
+group-events = { selector = "veritrellis/internal/project::TestGoGroupIgnoresInformationalEvents" }
+go-long-timeout = { selector = "veritrellis/internal/project::TestReusableGoLongTimeout" }
+docker-probe = { selector = "veritrellis/internal/project::TestDockerProbeReportsSlowEngine" }
 
 [reusable_profiles.profile-tests]
 command = ["go"]

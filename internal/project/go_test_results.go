@@ -79,7 +79,8 @@ func (result VerificationResult) forCheck(plan VerificationPlan) VerificationRes
 }
 
 // Require a complete package stream and exactly one terminal event per
-// selected top-level case. A process exit alone never verifies a case.
+// selected top-level case. A process exit alone never verifies a case. Other
+// actions, such as output or attr, describe a case without deciding it.
 func (output *goTestOutput) groupOutcomes(selectors []string, process string) map[string]string {
 	if output.truncated || len(selectors) == 0 {
 		return nil
@@ -115,9 +116,6 @@ func (output *goTestOutput) groupOutcomes(selectors []string, process string) ma
 					return nil
 				}
 				complete = true
-			case "output":
-			default:
-				return nil
 			}
 			continue
 		}
@@ -155,9 +153,6 @@ func (output *goTestOutput) groupOutcomes(selectors []string, process string) ma
 			case "skip":
 				cases[key] = "SKIPPED"
 			}
-		case "output", "pause", "cont":
-		default:
-			return nil
 		}
 	}
 	if scanner.Err() != nil || !complete {

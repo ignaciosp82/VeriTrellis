@@ -146,3 +146,32 @@ func TestSelectorDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+// A test that a reusable scope covers needs only a mapping, so proposals and
+// suggestions must not ask for another profile.
+func TestSelectorScopesInProposals(t *testing.T) {
+	const covered, other = "tests/unit/test_orders.py::test_unmapped", "tests/other/test_orders.py::test_unmapped"
+	p := newRequestProject(t, `
+[mcp]
+allow_mapping_proposals = true
+
+[reusable_profiles.python]
+command = ["python"]
+result_format = "pytest"
+match_prefix = "tests/unit/"
+timeout_seconds = 30
+`)
+	p.write("tests/unit/test_orders.py", "def test_unmapped():\n    pass\n")
+	p.write("tests/other/test_orders.py", "def test_unmapped():\n    pass\n")
+	p.commit("Add tests")
+	if out := p.ok("suggest"); !strings.Contains(out, covered+" (profile python:"+covered+")") || !strings.Contains(out, other+" (no profile)") {
+		t.Errorf("suggestions: %s", out)
+	}
+	request, problem := p.connect().call("propose_mapping", map[string]any{"requirement": "ORD-001", "criterion": "ORD-001-03", "tests": []string{covered, other}, "reason": "Covers it"})
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	if out := p.ok("requests", "--id", request.ID); strings.Contains(out, fmt.Sprintf("no profile runs %q", covered)) || !strings.Contains(out, fmt.Sprintf("no profile runs %q", other)) {
+		t.Errorf("proposal: %s", out)
+	}
+}

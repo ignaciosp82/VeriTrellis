@@ -17,6 +17,10 @@ import (
 
 var dockerImageID = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
+// A busy engine can take several seconds to answer, for example on a CI runner
+// that is still starting it.
+var dockerProbeTimeout = 20 * time.Second
+
 type DockerPlan struct {
 	Executable string   `json:"executable"`
 	BinaryHash string   `json:"binary_hash"`
@@ -40,11 +44,13 @@ func resolveDocker(ctx context.Context, image string) (*DockerPlan, error) {
 		hosts = []string{"npipe:////./pipe/dockerDesktopLinuxEngine", "npipe:////./pipe/docker_engine"}
 	}
 	plan := &DockerPlan{Executable: command[0], BinaryHash: binaryHash, Image: image, Bootstrap: dockerBootstrap}
+	var slow error
 	for _, host := range hosts {
 		plan.Host = host
-		probe, cancel := context.WithTimeout(ctx, 5*time.Second)
-		data, err := plan.command(probe, "info", "--format", "{{json .}}").Output()
-		cancel()
+		data, err := plan.probe(ctx, "info", "--format", "{{json .}}")
+		if errors.Is(err, errDockerSlow) {
+			slow = err
+		}
 		var info struct {
 			OSType, ID, ServerVersion           string
 			MemoryLimit, CPUCfsQuota, PidsLimit bool
@@ -55,12 +61,16 @@ func resolveDocker(ctx context.Context, image string) (*DockerPlan, error) {
 			break
 		}
 	}
+	if plan.Engine == "" && slow != nil {
+		return nil, slow
+	}
 	if plan.Engine == "" {
 		return nil, errors.New("BLOCKED: no local Linux Docker engine with memory, CPU and PID limits is available")
 	}
-	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	data, err := plan.command(probe, "image", "inspect", "--format", "{{json .}}", image).Output()
+	data, err := plan.probe(ctx, "image", "inspect", "--format", "{{json .}}", image)
+	if errors.Is(err, errDockerSlow) {
+		return nil, err
+	}
 	var info struct {
 		ID, OS string
 		Config struct{ Volumes map[string]any }
@@ -84,6 +94,20 @@ func resolveDocker(ctx context.Context, image string) (*DockerPlan, error) {
 		"--entrypoint=/bin/sh",
 	}
 	return plan, nil
+}
+
+var errDockerSlow = errors.New("the local Docker engine did not answer")
+
+// probe reads engine state. It tells an engine that is too slow to answer from
+// one that is missing, since only the first is worth trying again.
+func (plan *DockerPlan) probe(ctx context.Context, args ...string) ([]byte, error) {
+	probe, cancel := context.WithTimeout(ctx, dockerProbeTimeout)
+	defer cancel()
+	data, err := plan.command(probe, args...).Output()
+	if err != nil && ctx.Err() == nil && errors.Is(probe.Err(), context.DeadlineExceeded) {
+		return nil, fmt.Errorf("BLOCKED: %w within %s; try again", errDockerSlow, dockerProbeTimeout)
+	}
+	return data, err
 }
 
 func (plan *DockerPlan) command(ctx context.Context, args ...string) *exec.Cmd {

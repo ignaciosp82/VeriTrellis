@@ -157,3 +157,36 @@ timeout_seconds=30
 		}
 	}
 }
+
+// go test stops a binary after 10 minutes unless told otherwise, so a longer
+// profile timeout must reach it. Shorter ones keep their recorded command.
+func TestReusableGoLongTimeout(t *testing.T) {
+	cfg, err := readProfileFixture(t, reusableLocal+`[reusable_profiles.unit]
+command=["go"]
+result_format="go-test-json"
+timeout_seconds=1200
+group_by_package=true
+[reusable_profiles.unit.checks]
+slow={selector="example.org/app/cart::TestSlow"}
+large={selector="example.org/app/cart::TestLarge"}
+quick={selector="example.org/app/cart::TestQuick", timeout_seconds=599}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Profiles["slow"].Command; !slices.Equal(got, []string{"go", "test", "-json", "-count=1", "-timeout=1260s", "-run", "^TestSlow$", "example.org/app/cart"}) {
+		t.Errorf("long timeout: %q", got)
+	}
+	if got := cfg.Profiles["quick"].Command; len(got) != 7 {
+		t.Errorf("short timeout: %q", got)
+	}
+	var plans []VerificationPlan
+	for _, name := range []string{"slow", "large"} {
+		p := cfg.Profiles[name]
+		plans = append(plans, VerificationPlan{groupGo: p.groupGo, Profile: name, Selector: p.Selector, Approval: name, Command: p.Command, ResultFormat: p.ResultFormat, TimeoutSeconds: p.TimeoutSeconds})
+	}
+	GroupGoChecks(plans)
+	if len(plans[0].GoSelectors()) != 2 || !slices.Contains(plans[0].Command, "^(TestLarge|TestSlow)$") || !slices.Contains(plans[0].Command, "-timeout=1260s") {
+		t.Errorf("group: %+v", plans[0])
+	}
+}

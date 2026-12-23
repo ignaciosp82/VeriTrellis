@@ -114,7 +114,7 @@ func (group reusableProfile) expand(cfg *configuration) error {
 }
 
 func (group reusableProfile) bind(cfg configuration, selector string, timeout int) (verificationProfile, error) {
-	command, err := group.commandFor(selector)
+	command, err := group.commandFor(selector, timeout)
 	if err != nil {
 		return verificationProfile{}, err
 	}
@@ -127,7 +127,7 @@ func (group reusableProfile) bind(cfg configuration, selector string, timeout in
 var goImport = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.~-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.~-]*)*$`)
 var goTestIdentifier = regexp.MustCompile(`^Test([A-Z0-9_][a-zA-Z0-9_]*)?$`)
 
-func (group reusableProfile) commandFor(selector string) ([]string, error) {
+func (group reusableProfile) commandFor(selector string, timeout int) ([]string, error) {
 	prefix, test, ok := strings.Cut(selector, "::")
 	if !ok || strings.TrimSpace(prefix) == "" || strings.TrimSpace(test) == "" || strings.ContainsAny(selector, "\x00\r\n") {
 		return nil, fmt.Errorf("selector must identify one case using ::")
@@ -140,10 +140,21 @@ func (group reusableProfile) commandFor(selector string) ([]string, error) {
 		if !goImport.MatchString(prefix) || strings.Contains(prefix, "...") || strings.HasSuffix(prefix, ".go") || prefix == "all" || prefix == "std" || prefix == "cmd" || !goTestIdentifier.MatchString(test) {
 			return nil, fmt.Errorf("Go selector must use an exact import/path::TestName")
 		}
-		return []string{group.Command[0], "test", "-json", "-count=1", "-run", "^" + test + "$", prefix}, nil
+		return goTestCommand(group.Command[0], "^"+test+"$", prefix, timeout), nil
 	case "pytest", "junit-xml":
 		return slices.Clone(group.Command), nil
 	default:
 		return nil, fmt.Errorf("result_format must be go-test-json, pytest or junit-xml")
 	}
+}
+
+// go test stops a test binary after 10 minutes by default. Pass a later limit
+// when the profile allows that long, so vt's own timeout decides first and the
+// binary still ends if vt can only stop the go command.
+func goTestCommand(executable, filter, pkg string, timeout int) []string {
+	command := []string{executable, "test", "-json", "-count=1"}
+	if timeout >= 600 {
+		command = append(command, fmt.Sprintf("-timeout=%ds", timeout+60))
+	}
+	return append(command, "-run", filter, pkg)
 }

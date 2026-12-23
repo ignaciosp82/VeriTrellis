@@ -40,16 +40,15 @@ func (p VerificationPlan) batchDigest() string {
 // Only normalize the generated exact filter. Custom commands, subtests,
 // additional flags and different package arguments cannot be combined.
 func (p VerificationPlan) goFamily() (string, string) {
-	if !p.groupGo || p.goGroup != nil || p.ResultFormat != "go-test-json" || len(p.Command) != 7 {
+	if !p.groupGo || p.goGroup != nil || p.ResultFormat != "go-test-json" || len(p.Command) == 0 {
 		return "", ""
 	}
 	pkg, test, ok := strings.Cut(p.Selector, "::")
-	if !ok || !goTestIdentifier.MatchString(test) || !slices.Equal(p.Command[1:], []string{"test", "-json", "-count=1", "-run", "^" + test + "$", pkg}) {
+	if !ok || !goTestIdentifier.MatchString(test) || !slices.Equal(p.Command, goTestCommand(p.Command[0], "^"+test+"$", pkg, p.TimeoutSeconds)) {
 		return "", ""
 	}
 	p.Profile, p.Selector = "", ""
-	p.Command = slices.Clone(p.Command)
-	p.Command[5] = ""
+	p.Command = goTestCommand(p.Command[0], "", pkg, p.TimeoutSeconds)
 	return p.runKey(), test
 }
 
@@ -83,8 +82,7 @@ func GroupGoChecks(plans []VerificationPlan) {
 				for _, name := range names {
 					for _, index := range byName[name] {
 						p := &plans[index]
-						p.Command = slices.Clone(p.Command)
-						p.Command[5] = filter
+						p.Command = goTestCommand(p.Command[0], filter, p.Command[len(p.Command)-1], p.TimeoutSeconds)
 						p.goGroup = group
 					}
 				}

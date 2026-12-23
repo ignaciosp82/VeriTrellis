@@ -116,7 +116,7 @@ func (plan RequestPlan) MappingDiff() string { return plan.edit.diff() }
 func (plan RequestPlan) UnprofiledTests() []string {
 	var missing []string
 	for _, test := range plan.Request.Mapping.Tests {
-		found := false
+		found := len(plan.cfg.scopedProfiles(test)) != 0
 		for _, profile := range plan.cfg.Profiles {
 			found = found || profile.Selector == test
 		}
