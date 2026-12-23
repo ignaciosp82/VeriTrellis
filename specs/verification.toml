@@ -8,6 +8,16 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[reusable_profiles.profile-tests]
+command = ["go"]
+result_format = "go-test-json"
+timeout_seconds = 120
+
+[reusable_profiles.profile-tests.checks]
+profile-expansion = { selector = "veritrellis/internal/project::TestReusableProfileExpansion" }
+profile-validation = { selector = "veritrellis/internal/project::TestReusableProfileValidation" }
+profile-compatibility = { selector = "veritrellis/internal/project::TestReusableProfileCompatibility" }
+
 [profiles.retirement]
 selector = "retirement"
 command = ["python", "-B", "scripts/retirement.py"]

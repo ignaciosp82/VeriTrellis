@@ -483,6 +483,17 @@ requirements:
           - "veritrellis/internal/project::TestJUnitOutcomes"
           - "veritrellis/internal/project::TestFailureKindMigration"
           - "veritrellis/cmd/vt::TestJUnitFailureKind"
+  - id: EXE-009
+    criteria:
+      - id: EXE-009-01
+        tests:
+          - "veritrellis/internal/project::TestReusableProfileExpansion"
+      - id: EXE-009-02
+        tests:
+          - "veritrellis/internal/project::TestReusableProfileValidation"
+      - id: EXE-009-03
+        tests:
+          - "veritrellis/internal/project::TestReusableProfileCompatibility"
   - id: REG-001
     criteria:
       - id: REG-001-01
