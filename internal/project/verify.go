@@ -613,6 +613,8 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 		if isScanner(plan.ResultFormat) {
 			output.limit = osvOutputLimit
 			cmd.Stderr = &diagnostics
+		} else {
+			output.limit = plan.goOutputLimit()
 		}
 		cmd.Stdout = &output
 		cmd.WaitDelay = time.Second

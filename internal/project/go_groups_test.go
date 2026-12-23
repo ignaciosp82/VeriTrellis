@@ -87,7 +87,7 @@ func TestGoGroupEvidenceGuard(t *testing.T) {
 		data             string
 		truncated, valid bool
 	}{
-		{first + second + end, false, true}, {first + end, false, false}, {first + second, false, false},
+		{first + second + end, false, true}, {end, false, false}, {first + second, false, false},
 		{first + second + end, true, false}, {first + second + second + end, false, false}, {first + "!\n" + second + end, false, false},
 	} {
 		output := goTestOutput{truncated: tc.truncated}
@@ -115,5 +115,91 @@ func TestGoGroupIgnoresInformationalEvents(t *testing.T) {
 		if got := result.forCheck(plan).Outcome; got != "PASSED" {
 			t.Errorf("%s: %s", plan.Selector, got)
 		}
+	}
+}
+
+// goGroupOutcomes evaluates a package stream written as "Test action" lines,
+// where a line without a test is a package event and "!" is malformed output.
+func goGroupOutcomes(process, stream string, names ...string) string {
+	var plans []VerificationPlan
+	for _, name := range names {
+		plans = append(plans, groupFixture(name))
+	}
+	GroupGoChecks(plans)
+	var output goTestOutput
+	for line := range strings.SplitSeq(stream, ",") {
+		if line == "!" {
+			fmt.Fprintln(&output, line)
+			continue
+		}
+		pkg, fields := "example.org/pkg", strings.Fields(line)
+		if fields[0] == "other" {
+			pkg, fields = "example.org/other", fields[1:]
+		}
+		test := ""
+		if len(fields) == 2 {
+			test = fields[0]
+		}
+		fmt.Fprintf(&output, "{\"Package\":%q,\"Test\":%q,\"Action\":%q}\n", pkg, test, fields[len(fields)-1])
+	}
+	result := VerificationResult{Outcome: process}
+	result.readGoResults(plans[0], output)
+	var outcomes []string
+	for _, plan := range plans {
+		outcomes = append(outcomes, result.forCheck(plan).Outcome)
+	}
+	return strings.Join(outcomes, " ")
+}
+
+func TestGoGroupMixedResults(t *testing.T) {
+	for _, tc := range []struct{ name, process, stream, want string }{
+		{"failure beside passes and skips", "FAILED", "start,TestA run,TestA pass,TestB run,TestB fail,TestC run,TestC skip,fail", "PASSED FAILED SKIPPED"},
+		{"pass after a failure", "FAILED", "start,TestA run,TestA fail,TestB run,TestB pass,TestC run,TestC pass,fail", "FAILED PASSED PASSED"},
+		{"parallel cases", "FAILED", "start,TestA run,TestA pause,TestB run,TestB pause,TestA cont,TestB cont,TestB fail,TestA pass,TestC run,TestC pass,fail", "PASSED FAILED PASSED"},
+		{"skipped subtest", "PASSED", "start,TestA run,TestA/x run,TestA/x skip,TestA pass,TestB run,TestB pass,TestC run,TestC pass,pass", "PASSED PASSED PASSED"},
+		{"failed subtest fails its parent", "FAILED", "start,TestA run,TestA/TestB run,TestA/TestB fail,TestA fail,TestB run,TestB pass,TestC run,TestC pass,fail", "FAILED PASSED PASSED"},
+		{"subtest never stands for a case", "PASSED", "start,TestA run,TestA/TestB run,TestA/TestB pass,TestA pass,TestC run,TestC pass,pass", "PASSED ERROR PASSED"},
+		{"unrelated package and case", "FAILED", "start,other TestB run,other TestB pass,TestBuyMore run,TestBuyMore pass,TestA run,TestA pass,TestB run,TestB fail,TestC run,TestC pass,fail", "PASSED FAILED PASSED"},
+		{"panic stops later cases", "FAILED", "start,TestA run,TestA pass,TestB run,TestB fail,fail", "PASSED FAILED ERROR"},
+	} {
+		if got := goGroupOutcomes(tc.process, tc.stream, "TestA", "TestB", "TestC"); got != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestGoGroupUnsafeResults(t *testing.T) {
+	for _, tc := range []struct{ name, process, stream, want string }{
+		{"compilation error", "FAILED", "start,fail", "ERROR ERROR"},
+		{"package failure without a failed case", "FAILED", "start,TestA run,TestA pass,TestB run,TestB pass,fail", "ERROR ERROR"},
+		{"early exit", "FAILED", "start,TestA run,TestA pass,TestB run,fail", "ERROR ERROR"},
+		{"failure of an unselected case", "FAILED", "start,TestA run,TestA pass,TestB run,TestB pass,TestC run,TestC fail,fail", "ERROR ERROR"},
+		{"missing case", "PASSED", "start,TestA run,TestA pass,pass", "PASSED ERROR"},
+		{"duplicate case", "FAILED", "start,TestA run,TestA pass,TestA run,TestA pass,TestB run,TestB fail,fail", "ERROR ERROR"},
+		{"repeated result", "FAILED", "start,TestA run,TestA pass,TestA fail,TestB run,TestB fail,fail", "ERROR ERROR"},
+		{"result without a start", "FAILED", "start,TestA pass,TestB run,TestB fail,fail", "ERROR ERROR"},
+		{"malformed line", "FAILED", "start,TestA run,TestA pass,!,TestB run,TestB fail,fail", "ERROR ERROR"},
+		{"unfinished package", "FAILED", "start,TestA run,TestA pass,TestB run,TestB fail", "ERROR ERROR"},
+		{"events after the package", "FAILED", "start,TestA run,TestA pass,TestB run,TestB fail,fail,TestA run", "ERROR ERROR"},
+		{"failed case in a passing process", "PASSED", "start,TestA run,TestA pass,TestB run,TestB fail,pass", "ERROR ERROR"},
+		{"package and process disagree", "PASSED", "start,TestA run,TestA pass,TestB run,TestB fail,fail", "ERROR ERROR"},
+		{"parent passes over a failed subtest", "FAILED", "start,TestA run,TestA/x run,TestA/x fail,TestA pass,TestB run,TestB fail,fail", "ERROR ERROR"},
+		{"no exit status", "ERROR", "start,TestA run,TestA pass,TestB run,TestB pass,pass", "ERROR ERROR"},
+	} {
+		if got := goGroupOutcomes(tc.process, tc.stream, "TestA", "TestB"); got != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.name, got, tc.want)
+		}
+	}
+	plans := []VerificationPlan{groupFixture("TestA"), groupFixture("TestB")}
+	if plans[0].goOutputLimit() != 0 {
+		t.Error("changed the limit of an isolated check")
+	}
+	GroupGoChecks(plans)
+	if got := plans[0].goOutputLimit(); got != 8<<20 {
+		t.Errorf("group output limit %d", got)
+	}
+	timeout := VerificationResult{Outcome: "TIMEOUT", goCases: map[string]string{plans[0].Selector: "PASSED"}}
+	if got := timeout.forCheck(plans[0]).Outcome; got != "TIMEOUT" {
+		t.Errorf("credited a case of a timed out process: %s", got)
 	}
 }

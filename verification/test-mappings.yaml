@@ -530,6 +530,20 @@ requirements:
         files: [internal/project/go_test_results.go]
         tests:
           - "veritrellis/internal/project::TestGoGroupIgnoresInformationalEvents"
+  - id: EXE-012
+    criteria:
+      - id: EXE-012-01
+        files: [internal/project/go_test_results.go]
+        tests:
+          - "veritrellis/internal/project::TestGoGroupMixedResults"
+      - id: EXE-012-02
+        files: [internal/project/go_test_results.go]
+        tests:
+          - "veritrellis/internal/project::TestGoGroupUnsafeResults"
+      - id: EXE-012-03
+        files: [internal/project/go_test_results.go, internal/project/verify.go]
+        tests:
+          - "veritrellis/cmd/vt::TestGoGroupMixedEvidence"
   - id: REG-001
     criteria:
       - id: REG-001-01
