@@ -84,7 +84,7 @@ add-item = { selector = "example.org/store/cart::TestAdd" }
 checkout = { selector = "example.org/store/cart::TestCheckout", timeout_seconds = 90 }
 ```
 
-Map the exact selector in your test mapping file. For a criterion mapped to `example.org/store/cart::TestAdd`, preview the check with `vt verify --requirement CART-001 --criterion CART-001-01 --profile add-item --dry-run`. The group name `cart` organizes settings. Each check name is a regular profile for single, full and changed verification. Adding a test requires both a named entry and a mapping. This form does not group distinct launches.
+Map the exact selector in your test mapping file. For a criterion mapped to `example.org/store/cart::TestAdd`, preview the check with `vt verify --requirement CART-001 --criterion CART-001-01 --profile add-item --dry-run`. The group name `cart` organizes settings. Each check name is a regular profile for single, full and changed verification. Adding a test requires both a named entry and a mapping. Each check starts its own process unless you turn on [grouping](#grouping-checks).
 
 | Shared result format | Command and selector rules |
 | --- | --- |
@@ -126,9 +126,23 @@ vt verify --requirement CART-001 --criterion CART-001-01 --dry-run
 vt verify --requirement CART-001 --criterion CART-001-01 --profile store --dry-run --format json
 ```
 
-### Grouping Go checks
+### Grouping checks
 
-Set `group_by_package = true` on a reusable `go-test-json` group to combine distinct top-level tests during `vt verify --all` and `vt verify --changed`. This is optional and defaults to false. It works with named checks and automatic selector resolution.
+A full or changed batch can run several checks of a reusable profile in one process and still record each one on its own. Grouping is optional and defaults to false. It works with named checks and automatic selector resolution.
+
+| result_format | Setting | Checks that share a process |
+| --- | --- | --- |
+| `go-test-json` | `group_by_package = true` | Tests of one package |
+| `pytest` | `group_by_file = true` | Nodes of one file |
+| `junit-xml` | `group_by_command = true` | Cases that the same command reports |
+
+The checks must also agree on executable, revision, environment, timeout and Docker settings. They share a single timeout. Standalone profiles and individual verification never join a group. Use [`--isolated`](cli/verify.md) for tests that need independent processes.
+
+Review membership and arguments before approval. A changed grouping requires a new digest. Each mapping keeps its own evidence, including when several criteria use one test.
+
+#### Go packages
+
+Set `group_by_package = true` on a reusable `go-test-json` group to combine distinct top-level tests during `vt verify --all` and `vt verify --changed`.
 
 ```toml
 [reusable_profiles.cart]
@@ -139,9 +153,7 @@ timeout_seconds = 90
 group_by_package = true
 ```
 
-With `TestAdd` and `TestCheckout` selected, the command is `go test -json -count=1 -run ^(TestAdd|TestCheckout)$ example.org/store/cart` as an argument array. The filtered tests share a process and a single timeout. Plans must agree on package, flags, executable, revision, environment, timeout and Docker settings. Each filter contains at most 64 distinct cases and 4096 bytes. Standalone commands, explicit subtest profiles, oversized single names and individual verification remain separate. Use [`--isolated`](cli/verify.md) for tests requiring independent processes.
-
-Review membership and arguments before approval. A changed grouping requires a new digest. Each mapping retains its own evidence, including when multiple criteria use one test.
+With `TestAdd` and `TestCheckout` selected, the command is `go test -json -count=1 -run ^(TestAdd|TestCheckout)$ example.org/store/cart` as an argument array. Each filter contains at most 64 distinct cases and 4096 bytes. Subtest profiles and oversized names remain separate.
 
 Each test gets the outcome that `go test` reports for it:
 
@@ -158,6 +170,38 @@ Each test gets the outcome that `go test` reports for it:
 The exit code and the duration in each record belong to the shared process, so a `PASSED` record can show exit code 1. If the package also has a cleanup step that can fail, confirm its tests with `--isolated`.
 
 For a cold Go build in Docker, the compiler may exhaust the 64 MiB temporary directory. If this happens, set `ENV GOTMPDIR=/work` in the runner image and pin its new image ID. This uses the existing 128 MiB work volume and leaves the network and mount restrictions in place.
+
+#### Pytest files and JUnit XML commands
+
+```toml
+[reusable_profiles.views]
+match_prefix = "tests/views/"
+command = ["python"]
+result_format = "pytest"
+timeout_seconds = 90
+group_by_file = true
+
+[reusable_profiles.web]
+match_prefix = "src/cart.test.ts::"
+command = ["node", "node_modules/vitest/vitest.mjs", "run", "--reporter=junit", "--outputFile={report_dir}/vitest.xml", "src/cart.test.ts"]
+result_format = "junit-xml"
+timeout_seconds = 90
+group_by_command = true
+```
+
+With pytest, vt collects the file and runs only the approved nodes, up to 64 nodes and 16 KiB of node IDs in each process. A JUnit XML command is fixed, so it runs the tests it always runs and vt reads up to 256 approved cases from its reports. Results of other cases are not recorded.
+
+| In the shared run | Recorded |
+| --- | --- |
+| The case passes, and the command succeeds or a failed case explains its exit code | `PASSED` |
+| The case fails | `FAILED`, with the failure kind for JUnit XML |
+| The case is skipped or, in pytest, an expected failure | `SKIPPED` |
+| The case is missing, repeated or flaky, or its pytest fixture fails | `ERROR` for that case |
+| A pytest fixture fails while it cleans up | `ERROR` for that test and every test that passed, because they may share the fixture |
+| The report is absent or invalid, pytest cannot collect the file or is interrupted, or the exit code contradicts the results | `ERROR` for the group |
+| The run exceeds the profile timeout | `TIMEOUT` for the group |
+
+An isolated JUnit XML check needs a successful command to pass. A group is more precise: it keeps a passing case beside a failed one.
 
 ## Dependency graph
 

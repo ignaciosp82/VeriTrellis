@@ -22,7 +22,7 @@ import (
 )
 
 type verificationProfile struct {
-	groupGo        bool
+	groupable      bool
 	EvidenceType   string   `toml:"evidence_type,omitempty"`
 	EvidenceOrigin string   `toml:"evidence_origin,omitempty"`
 	Selector       string   `toml:"selector"`
@@ -52,8 +52,8 @@ type VerificationPlan struct {
 	criterionID int64
 	database    string
 	environment []string
-	groupGo     bool
-	goGroup     *goGroup
+	groupable   bool
+	group       *checkGroup
 }
 
 type VerificationResult struct {
@@ -67,7 +67,7 @@ type VerificationResult struct {
 	Scan *ScanSummary
 	// Mutation is the normalized report of a mutation-json profile.
 	Mutation *MutationSummary
-	goCases  map[string]string
+	cases    map[string]caseResult
 }
 
 type resolvedProfile struct {
@@ -275,7 +275,7 @@ func buildVerificationPlan(root, revision, database string, details RequirementD
 		MappingSources: mappings, CriterionContent: criterion.Title + "\n" + criterion.Body,
 		ExecutableHash: profile.binaryHash, EnvironmentHash: fingerprint(env), Platform: runtime.GOOS + "/" + runtime.GOARCH,
 		Docker:      profile.docker,
-		criterionID: criterion.rowID, database: database, environment: env, groupGo: profile.groupGo,
+		criterionID: criterion.rowID, database: database, environment: env, groupable: profile.groupable,
 	}
 	plan.Approval = fingerprint(struct {
 		Plan        VerificationPlan
@@ -378,7 +378,7 @@ func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval st
 }
 
 // SharedRuns lets an approved batch run each distinct check command once.
-// Identical checks reuse their outcome. Opted-in Go package runs select
+// Identical checks reuse their outcome. Opted-in groups select
 // the outcome of each case independently for every mapped criterion. The plans
 // sharing a run are checked against one project snapshot before the command
 // starts and recorded together in the transaction that ran it.
@@ -404,8 +404,8 @@ func (shared *SharedRuns) Runs() int {
 }
 
 func (plan VerificationPlan) runKey() string {
-	if plan.goGroup != nil {
-		return plan.goGroup.key
+	if plan.group != nil {
+		return plan.group.key
 	}
 	return fingerprint(struct {
 		Root, Revision, Profile, Selector, ExecutableHash, EnvironmentHash, Platform, ResultFormat string
@@ -495,11 +495,11 @@ func currentPlans(ctx context.Context, group []VerificationPlan) ([]Verification
 			return nil, err
 		}
 	}
-	if group[0].goGroup != nil {
-		GroupGoChecks(current)
+	if group[0].group != nil {
+		GroupChecks(current)
 		for i, item := range current {
-			if item.goGroup == nil || item.batchDigest() != group[i].batchDigest() {
-				return nil, errors.New("BLOCKED: Go group changed after approval")
+			if item.group == nil || item.batchDigest() != group[i].batchDigest() {
+				return nil, errors.New("BLOCKED: check group changed after approval")
 			}
 		}
 	}
@@ -639,7 +639,7 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 		result.readGoResults(plan, output)
 	}
 	if pytestReport != "" && result.ExitCode != nil {
-		result.Outcome = pytestOutcome(pytestReport, plan.Selector, *result.ExitCode)
+		result.readPytestFile(plan, pytestReport)
 	}
 	if plan.ResultFormat == mutationFormat {
 		reports, err := kind.readDirectory(reportDir)
@@ -650,7 +650,7 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 		if err != nil {
 			result.Outcome = "ERROR"
 		} else {
-			result.Outcome, result.FailureKind = junitOutcome(reports, plan.Selector, *result.ExitCode)
+			result.readJUnitReports(plan, reports)
 		}
 	}
 	if isScanner(plan.ResultFormat) {

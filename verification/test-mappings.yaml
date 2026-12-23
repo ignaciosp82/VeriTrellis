@@ -533,7 +533,7 @@ requirements:
   - id: EXE-011
     criteria:
       - id: EXE-011-01
-        files: [internal/project/go_groups.go]
+        files: [internal/project/go_groups.go, internal/project/check_groups.go]
         tests:
           - "veritrellis/internal/project::TestGoGroupBoundaries"
       - id: EXE-011-02
@@ -563,6 +563,29 @@ requirements:
         files: [internal/project/go_test_results.go, internal/project/verify.go]
         tests:
           - "veritrellis/cmd/vt::TestGoGroupMixedEvidence"
+  - id: EXE-013
+    criteria:
+      - id: EXE-013-01
+        files: [internal/project/check_groups.go, internal/project/pytest_groups.go, internal/project/junit_groups.go]
+        tests:
+          - "veritrellis/internal/project::TestCaseGroupBoundaries"
+      - id: EXE-013-02
+        files: [internal/project/pytest_groups.go, internal/project/pytest_group_bridge.py]
+        tests:
+          - "veritrellis/internal/project::TestPytestGroup"
+          - "veritrellis/internal/project::TestPytestGroupReports"
+      - id: EXE-013-03
+        files: [internal/project/junit_groups.go, internal/project/junit_results.go]
+        tests:
+          - "veritrellis/internal/project::TestJUnitGroup"
+      - id: EXE-013-04
+        files: [internal/project/check_groups.go, internal/project/verify.go]
+        tests:
+          - "veritrellis/cmd/vt::TestCaseGroupEvidence"
+      - id: EXE-013-05
+        files: [internal/project/docker.go, internal/project/check_groups.go]
+        tests:
+          - "veritrellis/internal/project::TestDockerCaseGroup"
   - id: REG-001
     criteria:
       - id: REG-001-01

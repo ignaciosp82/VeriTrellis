@@ -183,10 +183,10 @@ quick={selector="example.org/app/cart::TestQuick", timeout_seconds=599}
 	var plans []VerificationPlan
 	for _, name := range []string{"slow", "large"} {
 		p := cfg.Profiles[name]
-		plans = append(plans, VerificationPlan{groupGo: p.groupGo, Profile: name, Selector: p.Selector, Approval: name, Command: p.Command, ResultFormat: p.ResultFormat, TimeoutSeconds: p.TimeoutSeconds})
+		plans = append(plans, VerificationPlan{groupable: p.groupable, Profile: name, Selector: p.Selector, Approval: name, Command: p.Command, ResultFormat: p.ResultFormat, TimeoutSeconds: p.TimeoutSeconds})
 	}
-	GroupGoChecks(plans)
-	if len(plans[0].GoSelectors()) != 2 || !slices.Contains(plans[0].Command, "^(TestLarge|TestSlow)$") || !slices.Contains(plans[0].Command, "-timeout=1260s") {
+	GroupChecks(plans)
+	if len(plans[0].GroupSelectors()) != 2 || !slices.Contains(plans[0].Command, "^(TestLarge|TestSlow)$") || !slices.Contains(plans[0].Command, "-timeout=1260s") {
 		t.Errorf("group: %+v", plans[0])
 	}
 }

@@ -62,29 +62,18 @@ func (output *goTestOutput) outcome(selector, processOutcome string) string {
 // goOutputLimit gives every case of a group the output allowance that it has
 // when it runs alone, within a bound for the whole process.
 func (plan VerificationPlan) goOutputLimit() int {
-	if plan.goGroup == nil {
+	if plan.group == nil || plan.ResultFormat != "go-test-json" {
 		return 0
 	}
-	return min(len(plan.goGroup.selectors)*(4<<20), 64<<20)
+	return min(len(plan.group.selectors)*(4<<20), 64<<20)
 }
 
 func (result *VerificationResult) readGoResults(plan VerificationPlan, output goTestOutput) {
-	if plan.goGroup == nil {
+	if plan.group == nil {
 		result.Outcome = output.outcome(plan.Selector, result.Outcome)
 		return
 	}
-	result.goCases = output.groupOutcomes(plan.goGroup.selectors, result.Outcome)
-}
-
-func (result VerificationResult) forCheck(plan VerificationPlan) VerificationResult {
-	if plan.goGroup != nil && result.Outcome != "TIMEOUT" {
-		result.Outcome = result.goCases[plan.Selector]
-		if result.Outcome == "" {
-			result.Outcome = "ERROR"
-		}
-		result.goCases = nil
-	}
-	return result
+	result.cases = output.groupOutcomes(plan.group.selectors, result.Outcome)
 }
 
 // groupOutcomes reads the package stream once and decides each selected
@@ -92,7 +81,7 @@ func (result VerificationResult) forCheck(plan VerificationPlan) VerificationRes
 // truncated, malformed, left the package unfinished, repeated a case or
 // contradicts the process exit. Other actions, such as output or attr,
 // describe a case without deciding it.
-func (output *goTestOutput) groupOutcomes(selectors []string, process string) map[string]string {
+func (output *goTestOutput) groupOutcomes(selectors []string, process string) map[string]caseResult {
 	if output.truncated || len(selectors) == 0 {
 		return nil
 	}
@@ -171,7 +160,7 @@ const goCaseRunning = "running"
 // A failing process only leaves its passing cases credible when a selected case
 // explains the failure. Otherwise the package itself failed, for example in
 // TestMain or by exiting early.
-func settleGoCases(cases map[string]string, failedSubtests map[string]bool, process string) map[string]string {
+func settleGoCases(cases map[string]string, failedSubtests map[string]bool, process string) map[string]caseResult {
 	explained := process == "PASSED"
 	for key, state := range cases {
 		if state == "FAILED" {
@@ -183,10 +172,12 @@ func settleGoCases(cases map[string]string, failedSubtests map[string]bool, proc
 			return nil // go test fails the parent of a failing subtest.
 		}
 	}
+	results := make(map[string]caseResult, len(cases))
 	for key, state := range cases {
 		if state == "" || state == goCaseRunning || state == "PASSED" && !explained {
-			cases[key] = "ERROR"
+			state = "ERROR"
 		}
+		results[key] = caseResult{Outcome: state}
 	}
-	return cases
+	return results
 }
