@@ -80,6 +80,17 @@ func PrepareVerification(ctx context.Context, root, requirementID, criterionID, 
 	if err != nil {
 		return VerificationPlan{}, err
 	}
+	// Explicit profiles must still fail closed on unavailable isolation
+	// before inspecting Git or the project database.
+	var profile resolvedProfile
+	_, automatic := cfg.automatic[profileName]
+	infer := profileName == "" || automatic
+	if !infer {
+		profile, err = resolveProfile(ctx, cfg, profileName)
+		if err != nil {
+			return VerificationPlan{}, err
+		}
+	}
 	revision, err := cleanRevision(ctx, root, cfg.Storage.Database)
 	if err != nil {
 		return VerificationPlan{}, err
@@ -93,13 +104,15 @@ func PrepareVerification(ctx context.Context, root, requirementID, criterionID, 
 		return VerificationPlan{}, fmt.Errorf("unknown criterion %q for requirement %q", criterionID, requirementID)
 	}
 	criterion := details.Criteria[index]
-	profileName, err = cfg.selectProfile(criterion, profileName)
-	if err != nil {
-		return VerificationPlan{}, err
-	}
-	profile, err := resolveProfile(ctx, cfg, profileName)
-	if err != nil {
-		return VerificationPlan{}, err
+	if infer {
+		profileName, err = cfg.selectProfile(criterion, profileName)
+		if err != nil {
+			return VerificationPlan{}, err
+		}
+		profile, err = resolveProfile(ctx, cfg, profileName)
+		if err != nil {
+			return VerificationPlan{}, err
+		}
 	}
 	items, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 	if err != nil {

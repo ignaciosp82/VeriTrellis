@@ -98,12 +98,6 @@ func (cfg configuration) unsupported(selector string) string {
 }
 
 func (cfg configuration) selectProfile(criterion CriterionDetails, requested string) (string, error) {
-	if _, ok := cfg.Profiles[requested]; requested != "" && ok {
-		return requested, nil
-	}
-	if _, ok := cfg.automatic[requested]; requested != "" && !ok {
-		return "", fmt.Errorf("unknown verification profile %q", requested)
-	}
 	index := cfg.profilesBySelector()
 	choices := map[string]bool{}
 	for _, link := range criterion.Tests {
