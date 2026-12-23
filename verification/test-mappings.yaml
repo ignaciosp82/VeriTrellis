@@ -586,6 +586,16 @@ requirements:
         files: [internal/project/docker.go, internal/project/check_groups.go]
         tests:
           - "veritrellis/internal/project::TestDockerCaseGroup"
+  - id: EXE-014
+    criteria:
+      - id: EXE-014-01
+        files: [internal/project/verify.go, internal/project/docker.go]
+        tests:
+          - "veritrellis/internal/project::TestSharedExecutionContexts"
+          - "veritrellis/internal/project::TestSharedDockerContext"
+      - id: EXE-014-02
+        files: [internal/project/verify.go]
+        tests: ["veritrellis/cmd/vt::TestExecutableChangeAfterApproval"]
   - id: PRF-001
     criteria:
       - id: PRF-001-01
@@ -768,6 +778,12 @@ requirements:
         tests: ["ci-check-selection"]
       - id: CI-011-02
         tests: ["ci-check-selection"]
+  - id: CI-012
+    criteria:
+      - id: CI-012-01
+        tests: ["grouping-equivalence"]
+      - id: CI-012-02
+        tests: ["grouping-equivalence"]
   - id: RPT-006
     criteria:
       - id: RPT-006-01

@@ -19,7 +19,7 @@ MODE = --dry-run [--format text|json] | --approve <digest>
 | `--criterion` | Criterion ID for a single check. |
 | `--profile` | Optional when exactly one check matches. Choose a concrete profile or a [reusable group](../configuration.md#automatic-selector-resolution) covering one mapped check. |
 | `--all` | Select all configured automated checks. Review blocked and excluded entries. |
-| `--isolated` | With `--all` or `--changed`, run distinct Go cases separately. Identical checks can still share a launch. This flag does not change Docker or networking policy. |
+| `--isolated` | With `--all` or `--changed`, run distinct Go, pytest and JUnit XML cases separately. Identical checks can still share a launch. This flag does not change Docker or networking policy. |
 | `--changed` | Select checks affected by explicit links to changed files and, with a [dependency graph](../configuration.md#dependency-graph), checks inferred through dependencies. Unlinked files can have unknown impact. |
 | `--explicit-only` | Only with changed selection. Skip inferred checks; they stay listed in the comparison. An invalid dependency graph does not block this selection. |
 | `--base` | Optional ancestor revision. Defaults to git.base_revision or the first parent. Only with changed selection. |

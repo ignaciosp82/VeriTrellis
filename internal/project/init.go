@@ -40,6 +40,7 @@ type configuration struct {
 	ReusableProfiles map[string]map[string]any      `toml:"reusable_profiles,omitempty"`
 	automatic        map[string]reusableProfile
 	selectionIssues  map[string]string
+	contexts         *executionContexts
 	Git              struct {
 		BaseRevision string `toml:"base_revision,omitempty"`
 	} `toml:"git,omitempty"`

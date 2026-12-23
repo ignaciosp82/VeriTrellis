@@ -149,7 +149,62 @@ func verificationConfiguration(root string) (string, configuration, error) {
 			return "", configuration{}, err
 		}
 	}
+	cfg.contexts = &executionContexts{binaries: make(map[string]string), docker: make(map[string]DockerPlan)}
 	return root, cfg, nil
+}
+
+// executionContexts holds what the profiles of one loaded configuration share:
+// the digest of each executable and the Docker engine of each image. A plan is
+// prepared again from a new configuration before its command starts, so a change
+// after approval is still detected.
+type executionContexts struct {
+	binaries map[string]string
+	docker   map[string]DockerPlan
+}
+
+func (contexts *executionContexts) digest(path string) (string, error) {
+	if contexts == nil {
+		return fileDigest(path)
+	}
+	digest, ok := contexts.binaries[path]
+	if !ok {
+		var err error
+		if digest, err = fileDigest(path); err != nil {
+			return "", err
+		}
+		contexts.binaries[path] = digest
+	}
+	return digest, nil
+}
+
+func (contexts *executionContexts) engine(ctx context.Context, image string) (*DockerPlan, error) {
+	if contexts == nil {
+		return resolveDocker(ctx, image)
+	}
+	plan, ok := contexts.docker[image]
+	if !ok {
+		resolved, err := resolveDocker(ctx, image)
+		if err != nil {
+			return nil, err
+		}
+		plan = *resolved
+		contexts.docker[image] = plan
+	}
+	plan.Flags = slices.Clone(plan.Flags)
+	return &plan, nil
+}
+
+func fileDigest(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	digest := sha256.New()
+	if _, err := io.Copy(digest, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
 func baseProfile(cfg configuration, profile verificationProfile) resolvedProfile {
@@ -232,7 +287,7 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 	mode := cfg.Security.ExecutionMode
 	resolved := baseProfile(cfg, profile)
 	if mode == "docker" {
-		docker, err := resolveDocker(ctx, profile.Image)
+		docker, err := cfg.contexts.engine(ctx, profile.Image)
 		if err != nil {
 			return resolvedProfile{}, err
 		}
@@ -245,7 +300,7 @@ func resolveProfile(ctx context.Context, cfg configuration, name string) (resolv
 		if profile.Image != "" {
 			return resolvedProfile{}, errors.New("BLOCKED: a Docker image requires Docker execution mode")
 		}
-		command, binaryHash, err := resolveCommand(profile.Command, profile.ResultFormat == "pytest")
+		command, binaryHash, err := resolveCommand(profile.Command, profile.ResultFormat == "pytest", cfg.contexts)
 		if err != nil {
 			return resolvedProfile{}, err
 		}
@@ -303,7 +358,7 @@ func matchesSource(items []requirements.Requirement, details RequirementDetails,
 	return false
 }
 
-func resolveCommand(args []string, preserveInvocation bool) ([]string, string, error) {
+func resolveCommand(args []string, preserveInvocation bool, contexts *executionContexts) ([]string, string, error) {
 	if !filepath.IsAbs(args[0]) && strings.ContainsAny(args[0], `/\`) {
 		return nil, "", errors.New("use a command on PATH or an absolute executable path")
 	}
@@ -328,19 +383,14 @@ func resolveCommand(args []string, preserveInvocation bool) ([]string, string, e
 	if !info.Mode().IsRegular() {
 		return nil, "", errors.New("verification command must be a regular executable file")
 	}
-	file, err := os.Open(path)
+	digest, err := contexts.digest(path)
 	if err != nil {
-		return nil, "", err
-	}
-	defer file.Close()
-	digest := sha256.New()
-	if _, err := io.Copy(digest, file); err != nil {
 		return nil, "", err
 	}
 	if preserveInvocation {
 		path = invocation
 	}
-	return append([]string{path}, args[1:]...), hex.EncodeToString(digest.Sum(nil)), nil
+	return append([]string{path}, args[1:]...), digest, nil
 }
 
 func (plan VerificationPlan) DisplayCommand() []string {

@@ -324,15 +324,17 @@ def go_only(configuration):
 
 
 def repository(vt, source, base, repeat, root):
-    def show(revision):
+    def show(revision, file="verification.toml"):
         for name in ("verification", "specs"):
-            result = subprocess.run(["git", "show", f"{revision}:{name}/verification.toml"], cwd=source, capture_output=True, text=True, encoding="utf-8")
+            result = subprocess.run(["git", "show", f"{revision}:{name}/{file}"], cwd=source, capture_output=True, text=True, encoding="utf-8")
             if result.returncode == 0:
                 return result.stdout.replace('"specs/', '"verification/')
-        raise RuntimeError(f"{revision} has no self-verification configuration")
+        raise RuntimeError(f"{revision} has no self-verification {file}")
 
     archive = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=source, check=True, capture_output=True).stdout
     subprocess.run(["tar", "-xf", "-", "-C", str(root)], input=archive, check=True)
+    # Newer tests have no standalone profile, so both layouts run the checks of the older revision.
+    (root / "verification/test-mappings.yaml").write_text(show(base, "test-mappings.yaml"), encoding="utf-8")
     layouts = {"standalone": go_only(show(base)), "grouped": go_only(show("HEAD"))}
     project = Project(vt, root)
     (root / "veritrellis.toml").write_text(layouts["standalone"], encoding="utf-8")
@@ -348,7 +350,7 @@ def repository(vt, source, base, repeat, root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("vt", type=Path, help="built vt binary")
+    parser.add_argument("vt", nargs="?", default=shutil.which("vt"), help="built vt binary, by default the one on PATH")
     parser.add_argument("--quick", action="store_true", help="only require equivalent results")
     parser.add_argument("--packages", type=int, default=10)
     parser.add_argument("--tests", type=int, default=30, help="tests for each Go package, pytest file and JUnit suite")
@@ -358,7 +360,9 @@ def main():
     args = parser.parse_args()
     if args.packages < 2 or not 3 <= args.tests <= 99 or args.repeat < 1:
         parser.error("use at least 2 packages, 3 to 99 tests and 1 repetition")
-    vt = args.vt.resolve(strict=True)
+    if not args.vt:
+        parser.error("build vt first and give its path")
+    vt = Path(args.vt).resolve(strict=True)
     report = {"platform": platform.platform(), "cpus": os.cpu_count(), "python": platform.python_version(),
               "go": subprocess.check_output(["go", "version"], text=True).strip()}
     with tempfile.TemporaryDirectory(prefix="vt-bench-", ignore_cleanup_errors=True) as directory:
