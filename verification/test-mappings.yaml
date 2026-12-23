@@ -672,6 +672,8 @@ requirements:
     criteria:
       - id: CI-009-01
         tests: ["acceptance-contract"]
+      - id: CI-009-02
+        tests: ["ci-check-selection"]
   - id: CI-010
     criteria:
       - id: CI-010-01

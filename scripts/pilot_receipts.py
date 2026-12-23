@@ -7,7 +7,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RECEIPTS = ROOT / "specs/pilot-receipts.json"
+RECEIPTS = ROOT / "verification/pilot-receipts.json"
 SCENARIOS = {
     "CI-005-01": ("0.10.0", "pull_request"),
     "CI-006-01": ("0.10.0", "merge_request_event"),

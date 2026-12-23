@@ -276,7 +276,7 @@ a new result can take a few minutes to appear.
 Each `vt-self-verification` artifact also contains the badges for its run. To
 generate a set for your own verified checkout, run
 `vt badges --base HEAD^ --output ../badges`. Add `--policy <file>` for the
-[quality gate](specs/badge-policy.toml) and `--report-url <url>` to link each
+[quality gate](verification/badge-policy.toml) and `--report-url <url>` to link each
 image to the report. See [self-verification](docs/self-verification.md) and
 [vt badges](docs/cli/badges.md).
 

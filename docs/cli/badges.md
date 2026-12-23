@@ -40,7 +40,7 @@ Publish the directory alongside the report. Image paths are relative to the gene
 | `mutation.svg` | Current [mutation score](../configuration.md#mutation-reports): killed / (killed + survived) over all mutated targets, incomplete or unavailable | not included |
 | `gate.svg` | Decision from the supplied policy, including any active exceptions | indeterminate |
 
-The example predates the native Go scan, so security was unavailable in that run. Today the project scans its Go module with `govulncheck`. The three new badge scenarios first appeared in this revision. Their current checks passed and their base results were missing. The [project policy](../../specs/badge-policy.toml) requires both 100% verified requirements and zero regressions. Only the first condition could be confirmed.
+The example predates the native Go scan, so security was unavailable in that run. Today the project scans its Go module with `govulncheck`. The three new badge scenarios first appeared in this revision. Their current checks passed and their base results were missing. The [project policy](../../verification/badge-policy.toml) requires both 100% verified requirements and zero regressions. Only the first condition could be confirmed.
 
 Verification passes when every requirement is verified, fails on confirmed failure and otherwise shows incomplete or unknown. Requirements and acceptance criteria use verified counts over all items in scope. Direct tests count verified criteria with passing direct tests over all criteria. This is criterion coverage, independent of line coverage.
 

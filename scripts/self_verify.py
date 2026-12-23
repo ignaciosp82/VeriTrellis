@@ -18,6 +18,27 @@ DOCKER_CHECK = ("EXE-006", "EXE-006-01", "docker-boundary")
 DOCKER_JUNIT_CHECK = ("EXE-008", "EXE-008-04", "docker-junit")
 
 
+CONFIGURATION = "verification"
+# Commits before #134 keep the self-verification configuration here.
+LEGACY_CONFIGURATION = "specs"
+
+
+def install_configuration(root):
+    """Use a revision's self-verification configuration as its veritrellis.toml.
+
+    Evidence records the path of the mapping file, so an older revision gets a
+    copy under the current path. Otherwise no check would match across the rename.
+    """
+    current, legacy = root / CONFIGURATION, root / LEGACY_CONFIGURATION
+    moved = not (current / "verification.toml").is_file()
+    if moved:
+        shutil.copytree(legacy, current)
+    text = (current / "verification.toml").read_text(encoding="utf-8")
+    if moved:
+        text = text.replace(f'"{LEGACY_CONFIGURATION}/', f'"{CONFIGURATION}/')
+    (root / "veritrellis.toml").write_text(text, encoding="utf-8")
+
+
 def docker_configuration():
     inspect = ["docker", "image", "inspect", "--format", "{{.Id}}", DOCKER_IMAGE]
     cached = subprocess.run(inspect, capture_output=True, text=True)
@@ -33,7 +54,7 @@ def docker_configuration():
 name = "VeriTrellis"
 
 [paths]
-mappings = ["specs/test-mappings.yaml", "examples/isolation/test-mappings.yaml"]
+mappings = ["verification/test-mappings.yaml", "examples/isolation/test-mappings.yaml"]
 
 [security]
 execution_mode = "docker"
@@ -155,6 +176,20 @@ class SelectionTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             check_live_scan(report, badge)
 
+    def test_configuration_directory(self):
+        settings = '[paths]\nspecifications = ["openspec/specs/**/*.md"]\nmappings = ["{}/test-mappings.yaml"]\n'
+        for directory in (CONFIGURATION, LEGACY_CONFIGURATION):
+            with self.subTest(directory), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                (root / directory).mkdir()
+                (root / directory / "verification.toml").write_text(settings.format(directory), encoding="utf-8")
+                (root / directory / "test-mappings.yaml").write_text("requirements: []\n", encoding="utf-8")
+                install_configuration(root)
+                self.assertEqual((root / "veritrellis.toml").read_text(encoding="utf-8"), settings.format(CONFIGURATION))
+                self.assertTrue((root / CONFIGURATION / "test-mappings.yaml").is_file())
+                # Checks of the older revision still read their original path.
+                self.assertTrue((root / directory / "test-mappings.yaml").is_file())
+
     def test_container_junit_check_rejects_reports_in_the_worktree(self):
         script = Path(__file__).resolve().parents[1] / "examples/isolation/junit_check.py"
         with tempfile.TemporaryDirectory() as work, tempfile.TemporaryDirectory() as outside:
@@ -261,18 +296,18 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         scratch = Path(directory)
         root = scratch / "project"
         root.mkdir()
-        directories = ("cmd", "docs", "examples", "internal", "openspec/specs", "openspec/changes", "scripts", "specs")
+        directories = ("cmd", "docs", "examples", "internal", "openspec/specs", "openspec/changes", "scripts")
         files = ("go.mod", "go.sum", "README.md", "ROADMAP.md")
         # Older base revisions may lack these root files.
         optional_files = ("LICENSE", "PRIVACY.md", "DESIGN.md")
-        for name in directories:
+        for name in (*directories, CONFIGURATION):
             shutil.copytree(source / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
         for name in (*files, *optional_files):
             shutil.copy2(source / name, root / name)
         if docker:
             (root / "veritrellis.toml").write_text(docker_configuration(), encoding="utf-8")
         else:
-            shutil.copy2(root / "specs/verification.toml", root / "veritrellis.toml")
+            install_configuration(root)
             (scratch / "missing-comparison").mkdir()
         binary = scratch / ("vt.exe" if os.name == "nt" else "vt")
         subprocess.run(["go", "build", "-mod=readonly", "-o", str(binary), "./cmd/vt"],
@@ -311,13 +346,14 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             root.rename(proposed)
             archive = scratch / "base.tar"
             optional_paths = subprocess.check_output(
-                ["git", "ls-tree", "--name-only", source_base, "--", *optional_files], cwd=source, text=True
+                ["git", "ls-tree", "--name-only", source_base, "--",
+                 *optional_files, CONFIGURATION, LEGACY_CONFIGURATION], cwd=source, text=True
             ).splitlines()
             subprocess.run(["git", "archive", "-o", archive, source_base, "--", *directories, *files, *optional_paths],
                            cwd=source, check=True)
             with tarfile.open(archive) as base_tree:
                 base_tree.extractall(root, filter="data")
-            shutil.copy2(root / "specs/verification.toml", root / "veritrellis.toml")
+            install_configuration(root)
 
         git("init", "--quiet")
         git("config", "--local", "core.autocrlf", "false")
@@ -375,7 +411,7 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         if pilots:
             path = scratch / "pilots.json"
             cards = pilot_results(output.parent)
-            receipts = json.loads((root / "specs/pilot-receipts.json").read_text(encoding="utf-8"))
+            receipts = json.loads((root / "verification/pilot-receipts.json").read_text(encoding="utf-8"))
             for scenario, receipt in receipts.items():
                 jobs = receipt["jobs"]
                 version = jobs[0]["package"].split("_")[1]
@@ -389,7 +425,7 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             html_args.extend(["--pilots", str(path)])
         output.with_suffix(".html").write_text(vt(*html_args), encoding="utf-8")
         if compare_parent:
-            vt("badges", "--base", base, "--policy", "specs/badge-policy.toml",
+            vt("badges", "--base", base, "--policy", "verification/badge-policy.toml",
                "--output", str(scratch / "badges"), "--report-url", "../" + output.with_suffix(".html").name)
             shutil.copytree(scratch / "badges", output.parent / "badges", dirs_exist_ok=True)
         if execution_error is not None:
@@ -401,7 +437,7 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             retained = scratch / "missing-comparison"
             if retained.is_dir():
                 shutil.copytree(retained, output.parent / retained.name, dirs_exist_ok=True)
-            check_coverage(report, json.loads((root / "specs/coverage-gaps.json").read_text(encoding="utf-8")))
+            check_coverage(report, json.loads((root / "verification/coverage-gaps.json").read_text(encoding="utf-8")))
         else:
             criterion = next(
                 criterion for item in report["requirements"] if item["id"] == DOCKER_CHECK[0]

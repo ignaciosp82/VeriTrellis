@@ -110,6 +110,12 @@ When CI supplies a source parent, self-verification SHALL verify the base and he
 - **WHEN** the main job verifies a source revision with a parent
 - **THEN** its report contains both snapshot revisions and evidence for shared checks, and the job records both source commits
 
+#### Scenario: CI-009-02 Compare across the configuration rename
+
+- **GIVEN** a parent that keeps the self-verification configuration in `specs/` or in `verification/`
+- **WHEN** the main job compares it with the proposed revision
+- **THEN** both snapshots use the same configuration path and every check keeps the comparison it had before the rename
+
 ### Requirement: CI-010 Gate the downstream CI templates
 
 The reusable GitHub Actions and GitLab CI templates SHALL evaluate the committed quality policy with `vt gate`, generate `vt badges` for the same revisions, retain the gate decision and badges with the other evidence, and pass the job only when the gate passes.

@@ -24,7 +24,7 @@ Import the requirements at the exact base commit before verifying the target in 
 - A revised criterion needs two passes. Restoring the original criterion definition must reproduce the base evidence context.
 - Missing evidence on existing checks, incompatible execution contexts and unexplained removals keep the comparison incomplete. A confirmed unwaived violation still wins.
 
-For example, adding five criteria with eight passing checks to a fully passing comparison yields green `0` and `passed` under the [project policy](../specs/badge-policy.toml). The raw report still shows which checks had no base evidence.
+For example, adding five criteria with eight passing checks to a fully passing comparison yields green `0` and `passed` under the [project policy](../verification/badge-policy.toml). The raw report still shows which checks had no base evidence.
 
 | Exit | Decision |
 | --- | --- |
