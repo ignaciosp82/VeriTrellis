@@ -26,6 +26,15 @@ jobs:
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
       - run: go test ./...
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Compare grouped and standalone runs
+        shell: bash
+        run: |
+          python -m pip install pytest
+          go build -o "$RUNNER_TEMP/vt.exe" ./cmd/vt
+          python -B scripts/benchmark_grouping.py "$RUNNER_TEMP/vt.exe" --quick --packages 2 --tests 4
 
   self-verification:
     runs-on: ubuntu-latest

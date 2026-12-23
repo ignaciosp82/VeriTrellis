@@ -768,6 +768,12 @@ requirements:
         tests: ["ci-check-selection"]
       - id: CI-011-02
         tests: ["ci-check-selection"]
+  - id: CI-012
+    criteria:
+      - id: CI-012-01
+        tests: ["grouping-equivalence"]
+      - id: CI-012-02
+        tests: ["grouping-equivalence"]
   - id: RPT-006
     criteria:
       - id: RPT-006-01
