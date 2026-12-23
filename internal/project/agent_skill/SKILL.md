@@ -9,7 +9,7 @@ description: Use vt (VeriTrellis) to trace requirements and acceptance criteria 
 
 ## Rules
 
-- Never pass `--approve` until the person has seen the preview: the selected criteria, commands, execution mode and timeouts. Approve only the digest of the plan they accepted. The same applies to `vt requests --id <id> --approve <digest>`. If anything changes, preview again.
+- Never pass `--approve` until the person has seen the preview: the selected criteria, commands, tests that share a launch, execution mode and timeouts. Approve only the digest of the plan they accepted. The same applies to `vt requests --id <id> --approve <digest>`. If anything changes, preview again.
 - Verification needs a clean Git revision. Commit pending work following the project's workflow first, or report the blocker. Write generated files (reports, badges, bundles) outside the checkout.
 - A mapping, a preview, or a blocked, excluded or unavailable check is pending evidence. Report only recorded results as verified.
 - Never record a manual review on your own judgment. Prepare `vt evidence add-manual` for the person and run it only with their decision, observations and name. A draft sent with `propose_manual_evidence` is theirs to confirm.
@@ -31,7 +31,7 @@ description: Use vt (VeriTrellis) to trace requirements and acceptance criteria 
            files: [internal/auth/token.go]
    ```
 
-3. Reuse a profile in `veritrellis.toml` whose `selector` matches exactly, or add one for the project's runner. See [runners](references/runners.md) for each result format and per-tool commands.
+3. If a `[reusable_profiles.<name>]` group in `veritrellis.toml` has a `match_prefix` that covers the test, add no profile: the mapping is enough. Otherwise reuse a profile whose `selector` matches exactly, or add one for the project's runner. When several groups match, vt blocks the selector as ambiguous: name the group with `--profile`, and never guess for a batch. See [runners](references/runners.md) for each result format and per-tool commands.
 
    ```toml
    [profiles.expired-token]
@@ -51,7 +51,7 @@ A criterion that needs human judgment is mapped with `manual: true` and no tests
 - `vt diff --base <revision> --format json` compares the head with an ancestor: affected checks, regressions, removed requirements and changed files with unknown impact.
 - `vt verify --changed --base <revision> --dry-run --format json` selects checks linked to changed files. With an `[impact].graph`, it also selects checks inferred through dependencies and shows the path. `--explicit-only` skips inferred checks.
 - Files with unknown impact (`not_in_graph`, `no_linked_dependents`) are not unaffected. Say so, and offer `vt verify --all` or new links.
-- `vt verify --all --dry-run --format json` previews every configured check. Review blocked and excluded entries before approving.
+- `vt verify --all --dry-run --format json` previews every configured check. Review blocked and excluded entries before approving. Checks with the same `group` run in one process and keep separate results. Preview with `--isolated` if one of them may depend on shared state.
 
 ## Investigate failures
 

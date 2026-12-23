@@ -375,7 +375,9 @@ With `mcp.allow_verification_requests = true`, `request_verification` stores a
 request with its commit and the fingerprint of each selected operation, without
 resolving executables or Docker images. `vt requests` resolves the plans in the
 person's environment, checks that they still are the requested operations and
-shows an approval digest. An approved run claims the request in one database
+shows an approval digest. Requests select profiles with the rules of `vt verify` and
+group compatible checks. The digest covers the resolved groups, and each check
+keeps its own outcome. An approved run claims the request in one database
 update before the first command starts, so it runs at most once.
 
 Mapping and manual evidence proposals share that store and that claim. A mapping

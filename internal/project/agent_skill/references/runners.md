@@ -20,6 +20,21 @@ result_format = "exit-code"
 timeout_seconds = 30
 ```
 
+## Reusable groups
+
+A group with a `match_prefix` runs every mapped test under that prefix, so a new test needs only its mapping:
+
+```toml
+[reusable_profiles.cart]
+match_prefix = "example.org/store/cart::"
+command = ["go"]
+result_format = "go-test-json"
+timeout_seconds = 90
+group_by_package = true
+```
+
+It works with `go-test-json`, `pytest` and `junit-xml`. The check is called `cart:<selector>`, and `--profile cart` selects it too. An exact profile for the same test takes precedence. If two groups match a test, choose one with `--profile`, narrow a prefix or add a named check. `group_by_package` (Go), `group_by_file` (pytest) and `group_by_command` (JUnit XML) let batches and requests run distinct tests in one process, each with its own result.
+
 ## Discover profiles
 
 `vt profiles discover --format json` proposes reusable groups for Go and Python tests without a profile. It runs no project code. Show the person the candidates, their `ambiguities` and the diff, and run `vt profiles discover --approve <digest>` only after they accept it. An ambiguous candidate needs their choice with `--select <names>`.
