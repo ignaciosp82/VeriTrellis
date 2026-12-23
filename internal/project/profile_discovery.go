@@ -411,16 +411,8 @@ func (scan *profileScan) read(name string) string {
 // goModules proposes groups for the modules that go test can address from the
 // project root: the root module, or the ones that a root go.work uses.
 func (scan *profileScan) goModules() {
-	modules := map[string]bool{}
-	for _, name := range scan.files {
-		if path.Base(name) == "go.mod" {
-			modules[path.Dir(name)] = true
-		}
-	}
-	usable, workspace := map[string]bool{".": true}, slices.Contains(scan.files, "go.work")
-	if workspace {
-		usable = goWorkUses(scan.read("go.work"))
-	}
+	packages, workspace := newGoPackages(scan.root, scan.files), slices.Contains(scan.files, "go.work")
+	modules, usable := packages.modules, packages.usable
 	orphan := ""
 	for _, name := range scan.files {
 		if strings.HasSuffix(name, "_test.go") && !ignoredGoPath(name) && orphan == "" {

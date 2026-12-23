@@ -32,6 +32,8 @@ pytest-group-reports = { selector = "veritrellis/internal/project::TestPytestGro
 junit-group = { selector = "veritrellis/internal/project::TestJUnitGroup" }
 docker-case-group = { selector = "veritrellis/internal/project::TestDockerCaseGroup" }
 go-long-timeout = { selector = "veritrellis/internal/project::TestReusableGoLongTimeout" }
+migration-layouts = { selector = "veritrellis/internal/project::TestMigrationLayouts" }
+migration-rollback = { selector = "veritrellis/internal/project::TestMigrationRollback" }
 docker-probe = { selector = "veritrellis/internal/project::TestDockerProbeReportsSlowEngine" }
 
 [reusable_profiles.profile-tests]

@@ -12,18 +12,22 @@ import (
 )
 
 type reusableProfile struct {
-	GroupByPackage bool     `toml:"group_by_package"`
-	GroupByFile    bool     `toml:"group_by_file"`
-	GroupByCommand bool     `toml:"group_by_command"`
-	MatchPrefix    string   `toml:"match_prefix"`
-	Command        []string `toml:"command"`
-	ResultFormat   string   `toml:"result_format"`
-	TimeoutSeconds int      `toml:"timeout_seconds"`
-	Image          string   `toml:"image"`
-	Checks         map[string]struct {
-		Selector       string `toml:"selector"`
-		TimeoutSeconds *int   `toml:"timeout_seconds"`
-	} `toml:"checks"`
+	GroupByPackage bool                     `toml:"group_by_package"`
+	GroupByFile    bool                     `toml:"group_by_file"`
+	GroupByCommand bool                     `toml:"group_by_command"`
+	MatchPrefix    string                   `toml:"match_prefix"`
+	Command        []string                 `toml:"command"`
+	ResultFormat   string                   `toml:"result_format"`
+	TimeoutSeconds int                      `toml:"timeout_seconds"`
+	Image          string                   `toml:"image"`
+	Checks         map[string]reusableCheck `toml:"checks"`
+}
+
+type reusableCheck struct {
+	Selector       string `toml:"selector"`
+	TimeoutSeconds *int   `toml:"timeout_seconds"`
+	// comments are written above the check when a migration moves it here.
+	comments []string
 }
 
 // Only the new tables use strict decoding. Existing project settings may

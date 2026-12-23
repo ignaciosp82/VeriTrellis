@@ -600,6 +600,20 @@ requirements:
       - id: PRF-001-04
         files: [internal/project/profile_edit.go, cmd/vt/profiles.go]
         tests: ["veritrellis/cmd/vt::TestDiscoverApply"]
+  - id: PRF-002
+    criteria:
+      - id: PRF-002-01
+        files: [internal/project/profile_migration.go, cmd/vt/profiles_migrate.go]
+        tests: ["veritrellis/cmd/vt::TestMigrationPreview"]
+      - id: PRF-002-02
+        files: [internal/project/profile_migration.go, internal/project/profile_edit.go]
+        tests: ["veritrellis/cmd/vt::TestMigrationApply", "veritrellis/internal/project::TestMigrationLayouts"]
+      - id: PRF-002-03
+        files: [internal/project/profile_migration.go]
+        tests: ["veritrellis/internal/project::TestMigrationRollback"]
+      - id: PRF-002-04
+        files: [internal/project/profile_migration.go]
+        tests: ["veritrellis/cmd/vt::TestMigrationEvidence"]
   - id: REG-001
     criteria:
       - id: REG-001-01
