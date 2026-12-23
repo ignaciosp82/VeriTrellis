@@ -136,7 +136,12 @@ type requestSession struct {
 
 func (p requestProject) connect() requestSession {
 	p.t.Helper()
-	client := mcp.NewClient(&mcp.Implementation{Name: "agent\x1b[2J", Version: "1"}, nil)
+	return p.connectAs("agent\x1b[2J")
+}
+
+func (p requestProject) connectAs(name string) requestSession {
+	p.t.Helper()
+	client := mcp.NewClient(&mcp.Implementation{Name: name, Version: "1"}, nil)
 	command := exec.Command(p.executable, "-test.run=^TestMCPServerSubprocess$", "--", p.root)
 	session, err := client.Connect(p.t.Context(), &mcp.CommandTransport{Command: command}, nil)
 	if err != nil {
@@ -162,22 +167,29 @@ func (s requestSession) tools() map[string]*mcp.Tool {
 // call returns the request in the result, or the error text of the tool.
 func (s requestSession) call(name string, args map[string]any) (project.AgentRequest, string) {
 	s.t.Helper()
+	var request project.AgentRequest
+	problem := s.read(name, args, &request)
+	return request, problem
+}
+
+// read decodes the result of a tool into out, or returns its error text.
+func (s requestSession) read(name string, args map[string]any, out any) string {
+	s.t.Helper()
 	result, err := s.session.CallTool(s.t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
-		return project.AgentRequest{}, err.Error()
+		return err.Error()
 	}
 	if result.IsError {
-		return project.AgentRequest{}, result.Content[0].(*mcp.TextContent).Text
+		return result.Content[0].(*mcp.TextContent).Text
 	}
 	data, err := json.Marshal(result.StructuredContent)
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	var request project.AgentRequest
-	if err := json.Unmarshal(data, &request); err != nil {
+	if err := json.Unmarshal(data, out); err != nil {
 		s.t.Fatal(err)
 	}
-	return request, ""
+	return ""
 }
 
 func (s requestSession) request(args map[string]any) project.AgentRequest {
@@ -230,7 +242,7 @@ func TestVerificationRequestApproval(t *testing.T) {
 	session := p.connect()
 	tools := session.tools()
 	ask := tools["request_verification"]
-	if len(tools) != 11 || ask == nil || ask.Annotations.ReadOnlyHint || *ask.Annotations.DestructiveHint || !tools["get_request"].Annotations.ReadOnlyHint {
+	if len(tools) != 12 || ask == nil || !tools["preview_verification"].Annotations.ReadOnlyHint || ask.Annotations.ReadOnlyHint || *ask.Annotations.DestructiveHint || !tools["get_request"].Annotations.ReadOnlyHint {
 		t.Fatalf("unexpected request tools: %+v", tools)
 	}
 	for want, args := range map[string]map[string]any{

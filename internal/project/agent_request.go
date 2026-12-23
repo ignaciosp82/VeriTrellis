@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os/exec"
 	"slices"
 	"strings"
@@ -56,7 +57,12 @@ type AgentRequest struct {
 
 // RequestPayload is what a request asks for. Its fields depend on the kind.
 type RequestPayload struct {
-	Checks  []RequestedCheck `json:"checks,omitempty"`
+	Checks []RequestedCheck `json:"checks,omitempty"`
+	// Excluded lists what the selection covers but has no check to run.
+	Excluded []UnselectedCheck `json:"excluded,omitempty"`
+	// Isolated asks to run distinct Go cases in separate launches.
+	Isolated bool `json:"isolated,omitempty"`
+
 	Mapping *ProposedMapping `json:"mapping,omitempty"`
 	Review  *ProposedReview  `json:"review,omitempty"`
 	// Suggestion explains a test link that vt suggest ranked.
@@ -73,6 +79,8 @@ type RequestedCheck struct {
 	Command        []string `json:"command"`
 	ResultFormat   string   `json:"result_format"`
 	TimeoutSeconds int      `json:"timeout_seconds"`
+	// GoGroup lists the cases that share the launch of this check.
+	GoGroup []string `json:"go_group,omitempty"`
 	// Operation fingerprints the check without workspace paths or environment,
 	// so the approved run can prove that it is the requested one.
 	Operation   string `json:"operation"`
@@ -82,9 +90,27 @@ type RequestedCheck struct {
 }
 
 // VerificationRequest selects the checks of one requirement, optionally
-// narrowed to a criterion or a profile.
+// narrowed to a criterion and to a profile or reusable group.
 type VerificationRequest struct {
 	Requirement, Criterion, Profile, Reason, Client string
+	Isolated                                        bool
+}
+
+// UnselectedCheck is a mapped or missing check that a selection cannot run.
+type UnselectedCheck struct {
+	BatchCheck
+	// Candidates are the reusable groups that match an ambiguous selector.
+	Candidates []string `json:"candidates,omitempty"`
+}
+
+// VerificationPreview is what a request with the same selection would record.
+// It carries no approval: only vt requests shows one, to a person.
+type VerificationPreview struct {
+	Revision string            `json:"revision"`
+	Checks   []RequestedCheck  `json:"checks"`
+	Excluded []UnselectedCheck `json:"excluded"`
+	// Blocked lists what must be resolved before the selection can be requested.
+	Blocked []UnselectedCheck `json:"blocked"`
 }
 
 // RequestPermissions are the kinds of request that a project accepts from
@@ -110,19 +136,19 @@ func RequestVerification(ctx context.Context, root string, in VerificationReques
 	if err := checkRequest(in.Requirement, &in.Reason); err != nil {
 		return AgentRequest{}, err
 	}
-	snapshot, err := loadVerificationSnapshot(ctx, root)
+	snapshot, preview, err := previewVerification(ctx, root, in)
 	if err != nil {
 		return AgentRequest{}, err
 	}
-	if !snapshot.cfg.MCP.AllowVerificationRequests {
-		return AgentRequest{}, errors.New("BLOCKED: the project does not set mcp.allow_verification_requests = true")
+	if len(preview.Blocked) != 0 {
+		return AgentRequest{}, blockedSelection(preview.Blocked)
 	}
-	checks, err := snapshot.requestedChecks(in)
-	if err != nil {
-		return AgentRequest{}, err
+	if len(preview.Checks) == 0 {
+		return AgentRequest{}, errors.New("the selection has no automated criterion with a mapped test and a configured profile")
 	}
 	request := AgentRequest{Kind: RequestKindVerification, State: RequestPending, Revision: snapshot.revision, Requirement: in.Requirement,
-		Criterion: in.Criterion, Profile: in.Profile, Reason: in.Reason, Client: clip(in.Client), RequestPayload: RequestPayload{Checks: checks}}
+		Criterion: in.Criterion, Profile: in.Profile, Reason: in.Reason, Client: clip(in.Client),
+		RequestPayload: RequestPayload{Checks: preview.Checks, Excluded: preview.Excluded, Isolated: in.Isolated}}
 	return request, recordRequest(ctx, snapshot.root, snapshot.cfg, &request)
 }
 
@@ -137,67 +163,139 @@ func checkRequest(requirement string, reason *string) error {
 	return nil
 }
 
-// requestedChecks lists the checks of a selection as the project declares
-// them, without resolving executables or Docker images.
-func (snapshot *verificationSnapshot) requestedChecks(in VerificationRequest) ([]RequestedCheck, error) {
+// PreviewVerification resolves a selection as RequestVerification would and
+// explains what it leaves out or blocks. It records and runs nothing.
+func PreviewVerification(ctx context.Context, root string, in VerificationRequest) (VerificationPreview, error) {
+	_, preview, err := previewVerification(ctx, root, in)
+	return preview, err
+}
+
+func previewVerification(ctx context.Context, root string, in VerificationRequest) (*verificationSnapshot, VerificationPreview, error) {
+	snapshot, err := loadVerificationSnapshot(ctx, root)
+	if err != nil {
+		return nil, VerificationPreview{}, err
+	}
+	if !snapshot.cfg.MCP.AllowVerificationRequests {
+		return nil, VerificationPreview{}, errors.New("BLOCKED: the project does not set mcp.allow_verification_requests = true")
+	}
+	preview, err := snapshot.preview(in)
+	return snapshot, preview, err
+}
+
+func blockedSelection(blocked []UnselectedCheck) error {
+	first := blocked[0]
+	more := ""
+	if len(blocked) > 1 {
+		more = fmt.Sprintf(" (and %d more, see preview_verification)", len(blocked)-1)
+	}
+	return fmt.Errorf("BLOCKED: %s / %s: %s%s", first.Requirement, first.Criterion, strings.TrimPrefix(first.Reason, "BLOCKED: "), more)
+}
+
+// preview lists the checks of a selection as the project declares them, without
+// resolving executables or Docker images. It selects the profiles that vt
+// verify would.
+func (snapshot *verificationSnapshot) preview(in VerificationRequest) (VerificationPreview, error) {
+	cfg := snapshot.cfg
+	preview := VerificationPreview{Revision: snapshot.revision, Checks: []RequestedCheck{}, Excluded: []UnselectedCheck{}, Blocked: []UnselectedCheck{}}
 	index, ok := snapshot.byID[in.Requirement]
 	if !ok {
-		return nil, fmt.Errorf("unknown requirement %q", in.Requirement)
+		return preview, fmt.Errorf("unknown requirement %q", in.Requirement)
 	}
-	if _, ok := snapshot.cfg.Profiles[in.Profile]; !ok && in.Profile != "" {
-		return nil, fmt.Errorf("unknown verification profile %q", in.Profile)
+	scope, reusable := cfg.automatic[in.Profile]
+	if _, ok := cfg.Profiles[in.Profile]; !ok && !reusable && in.Profile != "" {
+		return preview, fmt.Errorf("unknown verification profile %q", in.Profile)
 	}
 	details := snapshot.details[index]
 	if in.Criterion != "" && !slices.ContainsFunc(details.Criteria, func(c CriterionDetails) bool { return c.ID == in.Criterion }) {
-		return nil, fmt.Errorf("unknown criterion %q for requirement %q", in.Criterion, in.Requirement)
+		return preview, fmt.Errorf("unknown criterion %q for requirement %q", in.Criterion, in.Requirement)
 	}
-	checks := []RequestedCheck{}
+	profiles := cfg.profilesBySelector()
+	var plans []VerificationPlan
 	for _, criterion := range details.Criteria {
-		if in.Criterion != "" && criterion.ID != in.Criterion || len(criterion.ManualSources) != 0 {
+		if in.Criterion != "" && criterion.ID != in.Criterion {
 			continue
 		}
-		if in.Profile == "" {
-			for _, link := range criterion.Tests {
-				if reason := snapshot.cfg.selectionIssues[link.Selector]; reason != "" {
-					return nil, fmt.Errorf("BLOCKED: %s", reason)
-				}
+		unselected := UnselectedCheck{BatchCheck: BatchCheck{Requirement: details.ID, Criterion: criterion.ID}}
+		if len(criterion.ManualSources) != 0 || len(criterion.Tests) == 0 {
+			unselected.Reason = "no mapped tests"
+			if len(criterion.ManualSources) != 0 {
+				unselected.Reason = "manual review"
 			}
+			preview.Excluded = append(preview.Excluded, unselected)
+			continue
 		}
-		for _, name := range snapshot.profileNames() {
-			if in.Profile != "" && name != in.Profile || !slices.ContainsFunc(criterion.Tests, func(link TestLink) bool { return link.Selector == snapshot.cfg.Profiles[name].Selector }) {
+		selectors := map[string]bool{}
+		for _, link := range criterion.Tests {
+			selectors[link.Selector] = true
+		}
+		for _, selector := range slices.Sorted(maps.Keys(selectors)) {
+			item := unselected
+			item.Selector = selector
+			names := profiles[selector]
+			issue := cfg.selectionIssues[selector]
+			switch {
+			case issue != "" && (in.Profile == "" || reusable && len(names) == 0 && strings.HasPrefix(selector, scope.MatchPrefix)):
+				item.Reason = issue
+				if len(names) > 1 {
+					item.Candidates, _, _ = cfg.matchScopes(selector)
+				}
+				preview.Blocked = append(preview.Blocked, item)
+				continue
+			case len(names) == 0 && in.Profile == "":
+				item.Reason = cfg.unsupported(selector)
+				preview.Excluded = append(preview.Excluded, item)
 				continue
 			}
-			if !matchesSource(snapshot.sources, details, criterion) {
-				return nil, fmt.Errorf("criterion %q differs from its source; apply the requirements import again", criterion.ID)
+			if reusable && strings.HasPrefix(selector, scope.MatchPrefix) && !slices.Contains(names, in.Profile+":"+selector) {
+				item.Reason = fmt.Sprintf("%s runs this test instead of group %q", strings.Join(names, ", "), in.Profile)
+				preview.Excluded = append(preview.Excluded, item)
+				continue
 			}
-			check, err := snapshot.requestedCheck(details, criterion, name)
-			if err != nil {
-				return nil, fmt.Errorf("%s / %s [%s]: %w", details.ID, criterion.ID, name, err)
+			for _, name := range names {
+				if in.Profile != "" && name != in.Profile && !(reusable && name == in.Profile+":"+selector) {
+					continue
+				}
+				check, plan, err := snapshot.requestedCheck(details, criterion, name)
+				if err != nil {
+					item.Profile, item.Reason = name, err.Error()
+					preview.Blocked = append(preview.Blocked, item)
+					continue
+				}
+				preview.Checks, plans = append(preview.Checks, check), append(plans, plan)
 			}
-			checks = append(checks, check)
 		}
 	}
-	if len(checks) == 0 {
-		return nil, errors.New("the selection has no automated criterion with a mapped test and a configured profile")
+	if len(preview.Checks) > maxRequestChecks {
+		return preview, fmt.Errorf("the selection has %d checks; request at most %d", len(preview.Checks), maxRequestChecks)
 	}
-	if len(checks) > maxRequestChecks {
-		return nil, fmt.Errorf("the selection has %d checks; request at most %d", len(checks), maxRequestChecks)
+	if !in.Isolated {
+		GroupGoChecks(plans)
+		for i, plan := range plans {
+			preview.Checks[i].GoGroup = plan.GoSelectors()
+		}
 	}
-	return checks, nil
+	return preview, nil
 }
 
-func (snapshot *verificationSnapshot) requestedCheck(details RequirementDetails, criterion CriterionDetails, name string) (RequestedCheck, error) {
+func (snapshot *verificationSnapshot) requestedCheck(details RequirementDetails, criterion CriterionDetails, name string) (RequestedCheck, VerificationPlan, error) {
+	if !matchesSource(snapshot.sources, details, criterion) {
+		return RequestedCheck{}, VerificationPlan{}, fmt.Errorf("criterion %q differs from its source; apply the requirements import again", criterion.ID)
+	}
 	declared, err := validateProfile(snapshot.cfg, name)
 	if err != nil {
-		return RequestedCheck{}, err
+		return RequestedCheck{}, VerificationPlan{}, err
 	}
 	plan, err := buildVerificationPlan(snapshot.root, snapshot.revision, snapshot.cfg.Storage.Database, details, criterion, name, baseProfile(snapshot.cfg, declared), nil)
 	if err != nil {
-		return RequestedCheck{}, err
+		return RequestedCheck{}, VerificationPlan{}, err
 	}
 	operation, _ := plan.contextHashes(snapshot.cfg.Profiles[name])
+	if declared.Image != "" {
+		// Only grouping reads this plan: checks with different images never share a launch.
+		plan.Docker = &DockerPlan{Image: declared.Image}
+	}
 	return RequestedCheck{Requirement: details.ID, Criterion: criterion.ID, Profile: name, Selector: declared.Selector,
-		Command: declared.Command, ResultFormat: declared.ResultFormat, TimeoutSeconds: declared.TimeoutSeconds, Operation: operation}, nil
+		Command: declared.Command, ResultFormat: declared.ResultFormat, TimeoutSeconds: declared.TimeoutSeconds, Operation: operation}, plan, nil
 }
 
 // recordRequest stores a pending request, or returns the identical one that is
@@ -356,13 +454,13 @@ type RequestPlan struct {
 }
 
 // Approval binds a decision to this request and to what it would do: every
-// resolved plan, which covers the project, revision, profile, command,
+// resolved plan and its group, which cover the project, revision, profile, command,
 // executable and environment, the exact change of a mapping file, or the review
 // and the criterion that it judges.
 func (plan RequestPlan) Approval() string {
 	digests := make([]string, 0, len(plan.Plans))
 	for _, item := range plan.Plans {
-		digests = append(digests, item.Approval)
+		digests = append(digests, item.batchDigest())
 	}
 	return fingerprint(struct {
 		Mode, Request, Revision string
@@ -415,6 +513,9 @@ func PrepareRequest(ctx context.Context, root, id string) (RequestPlan, error) {
 		}
 		prepared.Plans = append(prepared.Plans, plan)
 	}
+	if !request.Isolated {
+		GroupGoChecks(prepared.Plans)
+	}
 	return prepared, nil
 }
 
@@ -465,13 +566,21 @@ func (plan RequestPlan) complete(ctx context.Context, approval string, action fu
 func (plan RequestPlan) run(ctx context.Context, request *AgentRequest, report func(VerificationPlan, VerificationResult) error) (*SharedRuns, error) {
 	shared := NewSharedRuns(plan.Plans)
 	request.Checks = slices.Clone(request.Checks)
-	for i, item := range plan.Plans {
+	// One launch records every check of its group, so keep their outcomes even
+	// if the request stops before it reports them.
+	defer func() {
+		for i, item := range plan.Plans {
+			if result, ok := shared.results[item.Approval]; ok {
+				check := &request.Checks[i]
+				check.Result, check.FailureKind, check.EvidenceID, check.GoGroup = result.Outcome, result.FailureKind, result.ID, item.GoSelectors()
+			}
+		}
+	}()
+	for _, item := range plan.Plans {
 		result, err := shared.Execute(ctx, item, item.Approval)
 		if err != nil {
 			return shared, fmt.Errorf("%s / %s [%s]: %w", item.Requirement, item.Criterion, item.Profile, err)
 		}
-		check := &request.Checks[i]
-		check.Result, check.FailureKind, check.EvidenceID = result.Outcome, result.FailureKind, result.ID
 		if err := report(item, result); err != nil {
 			return shared, err
 		}

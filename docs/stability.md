@@ -123,7 +123,7 @@ CI checks that this list matches the CLI, the MCP server, the database and the r
 
 - Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt suggest`, `vt requests`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
-- Opt-in MCP tools: `request_verification`, `propose_mapping`, `propose_manual_evidence`, `get_request`.
+- Opt-in MCP tools: `preview_verification`, `request_verification`, `propose_mapping`, `propose_manual_evidence`, `get_request`.
 - Database schema version: 12.
 - Evidence bundle schema: `veritrellis.evidence/v1`.
 - Release targets: `windows/amd64`, `windows/arm64`, `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`.

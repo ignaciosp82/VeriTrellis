@@ -118,6 +118,16 @@ func printRequest(out io.Writer, request project.AgentRequest) error {
 			}
 		}
 	}
+	if request.Isolated {
+		if _, err := fmt.Fprintln(out, "Isolated: distinct Go cases run in separate launches"); err != nil {
+			return err
+		}
+	}
+	for _, check := range request.Excluded {
+		if _, err := fmt.Fprintf(out, "Excluded: %s / %s: %s\n", check.Requirement, check.Criterion, check.Reason); err != nil {
+			return err
+		}
+	}
 	for _, check := range request.Checks {
 		if check.Result == "" {
 			continue
@@ -171,6 +181,11 @@ func reviewRequest(ctx context.Context, root, id, format string, out io.Writer) 
 	if prepared.Request.Kind == project.RequestKindMapping {
 		for _, test := range prepared.UnprofiledTests() {
 			if _, err := fmt.Fprintf(out, "Note: no profile runs %q, so the criterion stays pending until you add one\n", test); err != nil {
+				return err
+			}
+		}
+		for _, issue := range prepared.SelectionIssues() {
+			if _, err := fmt.Fprintf(out, "Note: this link would block verification: %s\n", issue); err != nil {
 				return err
 			}
 		}

@@ -127,6 +127,23 @@ func (plan RequestPlan) UnprofiledTests() []string {
 	return missing
 }
 
+// SelectionIssues explains the proposed tests that verification would block
+// once linked, because several reusable groups match them or none can run them.
+func (plan RequestPlan) SelectionIssues() []string {
+	explicit := plan.cfg.profilesBySelector()
+	var issues []string
+	for _, test := range plan.Request.Mapping.Tests {
+		if plan.cfg.selectionIssues[test] == "" && len(explicit[test]) != 0 {
+			continue
+		}
+		candidates, _, rejected := plan.cfg.matchScopes(test)
+		if issue := selectionIssue(test, candidates, rejected); issue != "" {
+			issues = append(issues, issue)
+		}
+	}
+	return issues
+}
+
 // ApplyMapping writes an approved proposal to its mapping file. The person
 // commits the change, and only a later verification supplies evidence.
 func (plan RequestPlan) ApplyMapping(ctx context.Context, approval string) (AgentRequest, error) {

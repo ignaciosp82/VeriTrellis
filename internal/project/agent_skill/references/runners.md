@@ -20,6 +20,21 @@ result_format = "exit-code"
 timeout_seconds = 30
 ```
 
+## Reusable groups
+
+A group with a `match_prefix` runs every mapped test under that prefix, so a new test needs only its mapping:
+
+```toml
+[reusable_profiles.cart]
+match_prefix = "example.org/store/cart::"
+command = ["go"]
+result_format = "go-test-json"
+timeout_seconds = 90
+group_by_package = true
+```
+
+It works with `go-test-json`, `pytest` and `junit-xml`. The check is called `cart:<selector>`, and `--profile cart` selects it too. An exact profile for the same test takes precedence. If two groups match a test, choose one with `--profile`, narrow a prefix or add a named check. `group_by_package` lets batches run distinct Go tests of a package in one process, each with its own result.
+
 ## JUnit XML
 
 vt creates an empty directory for each run and deletes it afterwards. Pass it with `{report_dir}` inside any argument, or read `VT_JUNIT_REPORT_DIR` from the tool's configuration. Run the command once and read the XML to find the exact `classname` and `name`, because formats change between tool versions.

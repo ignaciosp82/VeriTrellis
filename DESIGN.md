@@ -664,9 +664,9 @@ Shows which requirements have test coverage and which criteria are pending.
 
 Takes a list of modified files and returns potentially affected requirements.
 
-### 10.7. request_verification and get_request
+### 10.7. preview_verification, request_verification and get_request
 
-Records a request to run the configured checks of a requirement and reads its outcome (Section 13.9). The tools appear only with `mcp.allow_verification_requests = true`, and the server never runs the checks.
+Previews and records a request to run the configured checks of a requirement and reads its outcome (Section 13.9). The tools appear only with `mcp.allow_verification_requests = true`, and the server never runs the checks.
 
 ### 10.8. propose_mapping
 
@@ -1026,7 +1026,7 @@ Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, 
 
 Match Go events by package and test, pytest results by node ID and JUnit XML cases by class and name. A completed run can include passes, failures and skips together. Require an unambiguous result for each approved selector and reconcile results with process completion. Treat missing, ambiguous or truncated output conservatively. Record the group's evidence atomically with a separate record for each mapped check. Exercise timeouts, compilation failures, fixture errors and partial reports. [#138](https://github.com/ignaciosp82/VeriTrellis/issues/138) [#139](https://github.com/ignaciosp82/VeriTrellis/issues/139)
 
-**Adoption.** Discovery should inspect tracked project metadata and test declarations without executing project code. Preview proposed profiles and migration edits before explicit application. Preserve custom settings and history, highlight incompatible evidence and make repeat application safe. MCP requests and agent skills should expose the same selection and approval rules as the CLI. [#140](https://github.com/ignaciosp82/VeriTrellis/issues/140) [#141](https://github.com/ignaciosp82/VeriTrellis/issues/141) [#142](https://github.com/ignaciosp82/VeriTrellis/issues/142)
+**Adoption.** Discovery should inspect tracked project metadata and test declarations without executing project code. Preview proposed profiles and migration edits before explicit application. Preserve custom settings and history, highlight incompatible evidence and make repeat application safe. MCP requests and agent skills expose the same selection and approval rules as the CLI: a preview shows resolved profiles, groups and ambiguity, a request can name a reusable group, and its approval covers the exact groups. [#140](https://github.com/ignaciosp82/VeriTrellis/issues/140) [#141](https://github.com/ignaciosp82/VeriTrellis/issues/141) [#142](https://github.com/ignaciosp82/VeriTrellis/issues/142)
 
 **Acceptance and verification.** Resolve the self-verification configuration path separately on each side of the directory rename. Compare coverage, per-check results, history, gates and badges before and after migration. Exercise single, full and changed runs locally and in Docker. Benchmark identical selections in the repository and a larger fixture with cold and warm caches. Publish profile counts, process launches, elapsed time and peak memory alongside the environment and reproduction steps. The seven package and timeout combinations at the baseline are a planning estimate. Actual group counts depend on isolation and runner compatibility. [#134](https://github.com/ignaciosp82/VeriTrellis/issues/134) [#143](https://github.com/ignaciosp82/VeriTrellis/issues/143) [#144](https://github.com/ignaciosp82/VeriTrellis/issues/144)
 
