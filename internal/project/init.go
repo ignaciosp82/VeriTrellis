@@ -36,8 +36,9 @@ type configuration struct {
 		// MinimumSeverity is the lowest advisory severity that fails an osv-scanner profile.
 		MinimumSeverity string `toml:"minimum_severity,omitempty"`
 	} `toml:"security,omitempty"`
-	Profiles map[string]verificationProfile `toml:"profiles,omitempty"`
-	Git      struct {
+	Profiles         map[string]verificationProfile `toml:"profiles,omitempty"`
+	ReusableProfiles map[string]map[string]any      `toml:"reusable_profiles,omitempty"`
+	Git              struct {
 		BaseRevision string `toml:"base_revision,omitempty"`
 	} `toml:"git,omitempty"`
 	Evidence struct {
@@ -155,6 +156,9 @@ func loadConfiguration(path, defaultName string) (configuration, bool, error) {
 	}
 	if err == nil && cfg.Mutation.MinimumScore != nil {
 		err = validateMinimumScore(*cfg.Mutation.MinimumScore)
+	}
+	if err == nil && len(cfg.ReusableProfiles) > 0 {
+		err = cfg.expandReusableProfiles()
 	}
 	return cfg, true, err
 }

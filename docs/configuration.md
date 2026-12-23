@@ -69,6 +69,33 @@ Each named profile has a selector matching a mapped test, an argument array and 
 | `govulncheck` | Use the module path from `go.mod` and run a [source scan](dependency-scanning.md#go-modules-with-govulncheck) at symbol level with JSON output. |
 | `osv-scanner` | Use the scanned lockfile's path, such as `web/package-lock.json`. The command runs OSV-Scanner with `--format json --all-packages -L` on that file. See [OSV-Scanner reports](#osv-scanner-reports). |
 
+### Reusable profiles
+
+Define shared runner settings once and give each check a unique profile name. Keep the existing [security settings](security.md) for the whole project. For example, with trusted local execution enabled, add the following to `veritrellis.toml`.
+
+```toml
+[reusable_profiles.cart]
+command = ["go"]
+result_format = "go-test-json"
+timeout_seconds = 30
+
+[reusable_profiles.cart.checks]
+add-item = { selector = "example.org/store/cart::TestAdd" }
+checkout = { selector = "example.org/store/cart::TestCheckout", timeout_seconds = 90 }
+```
+
+Map the exact selector in your test mapping file. For a criterion mapped to `example.org/store/cart::TestAdd`, preview the check with `vt verify --requirement CART-001 --criterion CART-001-01 --profile add-item --dry-run`. The group name `cart` organizes settings. Each check name is a regular profile for single, full and changed verification. Adding a test requires both a named entry and a mapping. This form does not group distinct launches.
+
+| Shared result format | Command and selector rules |
+| --- | --- |
+| `go-test-json` | Give only the Go executable. Use a literal import path and a top-level ASCII test name. The first example runs `go test -json -count=1 -run ^TestAdd$ example.org/store/cart`. Use a standalone profile for custom flags or subtests. |
+| `pytest` | Give only the interpreter, e.g. `["python"]`. Each check supplies an exact node such as `tests/test_cart.py::test_total[empty]` to the existing pytest bridge. |
+| `junit-xml` | Give a fixed [report-producing command](#junit-xml-reports). Each selector identifies a case in its output, e.g. `CartTest::total`. The selector never becomes a shell argument. |
+
+Only `timeout_seconds` can override shared settings. Both timeouts must be in 1–86400 seconds. In Docker mode set a pinned `image` on the group and disable networking. Local mode forbids an image. Invalid settings and collisions with any other check or standalone profile fail configuration loading before execution.
+
+Keep `[profiles.<name>]` for custom commands, other formats and per-test exceptions. To move a check between forms, preserve its name, selector and effective arguments and remove the old declaration. Changes to the revision or effective execution plan still require fresh approval. See [the self-verification configuration](../specs/verification.toml) for a working example.
+
 ## Dependency graph
 
 Explicit links only cover the files you map. A shared helper that no criterion names has unknown impact. Supply a dependency graph so `vt diff`, `vt verify --changed`, `vt report` and MCP can follow it to the code that uses it. See the [impact graph example](../examples/impact-graph/).
