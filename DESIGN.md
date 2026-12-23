@@ -1032,6 +1032,112 @@ Match Go events by package and test, pytest results by node ID and JUnit XML cas
 
 **Outside this increment.** General runner plugins, automatic installation of discovered tools and inferring per-test passes from a generic command exit code.
 
+### 13.18. Persistent Verification History
+
+**Proposed work.** [The roadmap](ROADMAP.md#next-releases) schedules local foundations for v0.12.0 and optional sharing for v0.13.0. Later targets are provisional. The names and settings below describe a design for future OpenSpec changes. Current behavior is defined by [EVD-001 through EVD-011](openspec/specs/evidence/spec.md), [the local schema](docs/data-model.md), [history queries](docs/cli/history.md) and [evidence portability](docs/configuration.md#evidence-portability).
+
+#### Local storage and identity
+
+SQLite at `.veritrellis/state.db` remains the zero-configuration default. Local verification, queries and reports work offline. A history service resolves scope, latest applicable evidence, trends and comparisons for the CLI and MCP. A provider contract covers reads, atomic publication, capabilities and recovery. A separate synchronization layer transfers missing data. Providers may execute bounded queries directly or use a local index. Avoid requiring a full remote replica for one query.
+
+| Record | Lifetime and identity |
+| --- | --- |
+| Project and revision | Stable project ID and original Git commit. Distinguish source, prepared snapshot and configuration digests. |
+| Requirement and criterion | Stable logical identity with immutable content versions. Preserve retirement, restoration and original import membership. |
+| Scope | Share identical membership sets. Record which import applied, including an explicit empty scope, independently of the selected checks. |
+| Profile, mapping and context | Share identical definitions. Keep strict and portable context fingerprints, runner, platform and relevant isolation information. |
+| Run | One project-scoped ID per invocation. Record revision, requested selection, timestamps, CI origin, job, platform, attempt and completion independently of pass or failure. |
+| Process and result | One actual launch with its duration and exit status, then individual observed case results, timings, skips, failures and errors. Keep unknown case durations unknown. |
+| Evidence and review | Stable evidence UIDs link results to criterion and mapping versions. Keep each manual decision, provenance, time and original fingerprint. |
+| Artifact | Optional content referenced by digest, subject to privacy, retention and size policies. |
+
+A grouped process running 100 cases produces 100 observed outcomes if all are reported. One case supporting five criteria has five links to the same observation. Missing cases receive no inferred pass. Repeating the same plan 100 times preserves 100 attempts. Transferring one attempt 100 times imports it once. Reject an existing ID with different content. Preserve ordering by original observation time and deterministic tie-breaking across imports. Retain the current distinction between an attempt, a revision trend and evidence eligible for a gate.
+
+**Storage efficiency.** Normalize relational records. Canonicalize immutable objects by type and schema version and address them with SHA-256 within a project. Reverting a definition can reuse its old object. Never collapse separate observations. Use bounded transactions, indexed reads and versioned compressed packs for remote results. Evaluate Zstandard against realistic workloads. Fetch artifact bodies on demand. Bound decoding, object counts, expanded sizes and memory before trusting an input.
+
+**Migration.** Apply transactional schema upgrades following [the compatibility policy](docs/stability.md). Keep UIDs, original times, signer and import metadata, review details, historical scope, scan and mutation results and existing bundle interoperability. Preserve unknown legacy run boundaries as unknown. Do not silently promote local row IDs to cross-workspace identities. Surface omissions for records that cannot be matched. Test interruption, recovery, older supported readers where applicable and rejection of newer unsupported schemas.
+
+**Tracking.** [#146](https://github.com/ignaciosp82/VeriTrellis/issues/146) [#147](https://github.com/ignaciosp82/VeriTrellis/issues/147) [#148](https://github.com/ignaciosp82/VeriTrellis/issues/148) [#149](https://github.com/ignaciosp82/VeriTrellis/issues/149) [#150](https://github.com/ignaciosp82/VeriTrellis/issues/150) [#151](https://github.com/ignaciosp82/VeriTrellis/issues/151) [#152](https://github.com/ignaciosp82/VeriTrellis/issues/152) [#153](https://github.com/ignaciosp82/VeriTrellis/issues/153) [#154](https://github.com/ignaciosp82/VeriTrellis/issues/154) [#155](https://github.com/ignaciosp82/VeriTrellis/issues/155) [#156](https://github.com/ignaciosp82/VeriTrellis/issues/156) [#157](https://github.com/ignaciosp82/VeriTrellis/issues/157)
+
+#### Security and privacy boundaries
+
+Treat imported data, indexes, branches, agent input and PR code as untrusted. A valid signature authenticates a statement. Eligibility also requires an authorized publisher, trustworthy execution provenance, project and scope binding, revision and compatible context. Preserve existing strict matching by default and explicit portable matching. A storage administrator cannot grant verification authority by writing a record. Keep [keyless bundle signing and re-export](https://github.com/ignaciosp82/VeriTrellis/issues/58) separate.
+
+| Threat | Required control and failure behavior |
+| --- | --- |
+| Impersonation or cross-project disclosure | Isolate credentials, namespaces, reads, writes and deduplication by project. Check signer authority against protected policy independent of incoming content. Deny mismatches. |
+| Alteration, replay or incomplete uploads | Bind the signed manifest to run, attempt, source, snapshot, scope, configuration, mappings, context, results and artifact digests. Verify all required references before activation. Reject conflicting identities. |
+| Deletion or replay of an older valid archive | Compare signed checkpoints against a trusted independent anchor. Report freshness as unknown without an anchor. Block decisions requiring a guarantee the provider cannot establish. |
+| Leaked credentials or private results | Allowlist shared fields. Exclude secrets, environment dumps, source, raw console logs and absolute paths by default. Restrict personal and vulnerability details. Review public summaries separately. |
+| Hostile input or excessive resource use | Reject path escapes, invalid formats, unsupported versions and excessive payloads. Limit concurrency and retries. Import never executes commands. |
+| Untrusted jobs and agents | Keep remote access read-only or absent by default. Isolate credentials from subprocesses and untrusted code. Restrict access outside the CLI as well. |
+
+**Roles.** Readers query authorized data. Publishers append automated runs. Reviewers submit manual decisions. Maintainers rebuild indexes, compact and back up. Administrators control access, destructive retention and recovery. Combine roles explicitly. No ordinary role edits published evidence. Append linked corrections. Use provider permissions to enforce restrictions and report any gaps, including direct access outside vt.
+
+**Credentials and key lifecycle.** Use native credentials, protected references, workload identities or short-lived tokens where available. Require verified TLS or SSH for remote transports and appropriate OS permissions for local stores. Keep credentials out of tracked configuration, arguments, diagnostics and evidence. Separate signing keys from storage access. Active keys may sign within scope. Retired keys require independently established publication times for earlier evidence. Quarantine affected evidence after revocation and reassess gates without erasing the audit trail.
+
+**Policy presets.** Local relies on OS permissions and requires no account. Team adds signed sharing, scoped roles and audit events. Enterprise requires independently verified freshness, recovery and provider audit controls with managed identities where supported. Require explicit provider support for mandatory protections. A missing capability must never appear as a successful check. Record identity, operation, project, time, target and decision for publication, rejection, imports, administrative changes and recovery. Keep audit records separate from results and use provider logs for direct access.
+
+**Tracking.** [#158](https://github.com/ignaciosp82/VeriTrellis/issues/158) [#159](https://github.com/ignaciosp82/VeriTrellis/issues/159) [#160](https://github.com/ignaciosp82/VeriTrellis/issues/160) [#161](https://github.com/ignaciosp82/VeriTrellis/issues/161) [#162](https://github.com/ignaciosp82/VeriTrellis/issues/162) [#163](https://github.com/ignaciosp82/VeriTrellis/issues/163) [#164](https://github.com/ignaciosp82/VeriTrellis/issues/164) [#165](https://github.com/ignaciosp82/VeriTrellis/issues/165)
+
+#### Shared history and synchronization
+
+An optional `[history]` configuration selects one shared backend and its location. Keep local observations separate from the official view. Default to explicit synchronization. Scope publication by branch, tag and identity. Keep failed and incomplete attempts distinguishable. Use credential references only. The following example illustrates a future private history repository.
+
+```toml
+[history]
+backend = "git"
+
+[history.git]
+url = "git@github.com:example/private-history.git"
+branch = "vt-history"
+
+[history.publish]
+branches = ["main"]
+tags = true
+pull_requests = false
+```
+
+- **Filesystem.** Support explicit directories, mounted volumes and network shares. Verify containment, ACL expectations, locking and atomic update guarantees. Disable unsafe writes and explain unsupported guarantees.
+- **Git.** Use an isolated orphan branch or dedicated repository through native SSH or HTTPS credentials. Preserve the active branch, index and working tree. Never fall back to publishing private data to the source repository. Use a separate private remote for VeriTrellis evidence and publish only reviewed summaries.
+- **Format.** Version the repository manifest, project-scoped objects, compressed packs and signed run manifests. Derive indexes for revisions, requirements and release references. Rebuild them from verified records. Preserve the current standalone bundle format separately.
+- **Publication.** Discover missing objects, stage and verify dependencies, then atomically publish the manifest or reference. A fully published record may explicitly describe an interrupted run. An interrupted upload must never look complete. Reconcile concurrent writers with conditional updates or fast-forward retries, bounded backoff and no forced pushes.
+- **Retrieval.** Select by revision, tag, branch, date or count. Validate identity, signatures, dependencies and applicable permissions before local activation. Preserve the original signer, timestamps and trust classification. Indicate gaps and unavailable artifacts. Resume interrupted transfers and avoid retransmitting existing objects.
+- **Acceptance.** Exercise a clean second clone, repeated transfers, races, wrong projects, invalid credentials, compromised archives, rollback and lost connectivity on Windows, Linux and macOS. Record network share protocols actually tested and any unsupported guarantees.
+
+**Tracking.** [#166](https://github.com/ignaciosp82/VeriTrellis/issues/166) [#167](https://github.com/ignaciosp82/VeriTrellis/issues/167) [#168](https://github.com/ignaciosp82/VeriTrellis/issues/168) [#169](https://github.com/ignaciosp82/VeriTrellis/issues/169) [#170](https://github.com/ignaciosp82/VeriTrellis/issues/170) [#171](https://github.com/ignaciosp82/VeriTrellis/issues/171) [#172](https://github.com/ignaciosp82/VeriTrellis/issues/172) [#173](https://github.com/ignaciosp82/VeriTrellis/issues/173) [#174](https://github.com/ignaciosp82/VeriTrellis/issues/174) [#175](https://github.com/ignaciosp82/VeriTrellis/issues/175) [#176](https://github.com/ignaciosp82/VeriTrellis/issues/176) [#177](https://github.com/ignaciosp82/VeriTrellis/issues/177)
+
+#### History delivery and validation
+
+The following sequence depends on the provider contract and trust model. Schedule later work only after reviewing the preceding evidence. Analytics can proceed once representative history exists, independently of optional providers.
+
+**v0.14.0 — Persistent CI.** Implement GitHub Actions and GitLab CI templates. Map temporary self-verification snapshots to the real source commits on both sides. Resolve the intended comparison base and reuse only complete, authorized and compatible baseline evidence. Otherwise verify that base or report an unavailable comparison. Always assess the current revision independently. Preserve failed attempts and original CI exit status, report publication errors separately and never turn missing data into a pass.
+
+Run untrusted code without publishing secrets. A protected job must validate the authorized repository, event, workflow, revision, approved selection, result provenance and completeness before signing. Avoid executing PR code in that job. Prefer short-lived credentials. Default official publication to trusted main and release runs. Validate cold start, reuse, regression, recovery, retry, changed profile, platform mismatch, interrupted and concurrent publication and clean-clone recovery on the JavaScript pilot and VeriTrellis.
+
+**v0.15.0 — SQL.** Start with PostgreSQL, then validate MySQL, MariaDB and SQL Server separately on local and remote deployments. Use transactional migrations, project-scoped keys, read-only roles, verified connections and server-side queries. Test concurrent publishers, connection loss, transaction rollback, isolation and parity with SQLite. List only tested managed-service combinations.
+
+**v0.16.0 — Cloud objects.** Implement S3 and configurable compatible endpoints, Azure Blob and Google Cloud Storage. Validate MinIO, Cloudflare R2 and other compatible services individually. Use scoped native identities, temporary credentials where possible, encryption at rest, conditional writes and resumable transfers. Test incomplete uploads, throttling, credential expiry and two writers. Report requests, transferred bytes, cost assumptions and binary size. Separate emulator results from live validation.
+
+**v0.17.0 — Lifecycle.** Keep all results by default. Allow separate artifact policies, protected releases, pinned runs, time and count policies and capacity warnings. Preview impact and require explicit approval for deletion. Collect only unreachable objects after accounting for concurrent uploads and protected references. Distinguish logical Git retention from physical space recovery through planned repository rotation. Test compaction, index rebuilding, independent backup, restore, key rotation and provider migration. Preserve the source until separately retired. Compare UIDs, times, signatures, links, queries and gates before cutover. Evaluate optional client-side authenticated encryption after project-local deduplication and compression, including metadata leakage, key recovery and remote query limits.
+
+**v0.18.0 — Analytics.** Add interactive HTML filters, JSON and bounded read-only MCP queries for requirement timelines, scope changes, coverage, evidence age and type, flaky groups, regressions, recovery time, release comparisons and duration percentiles. Separate retries from revisions, infrastructure errors from failures and missing ranges from observed results. Reconcile dashboards with raw attempts. Require comparable baselines and explicit missing-data policy for historical gates. Validate access control and redaction on every output.
+
+**v0.19.0 — Extensibility.** Publish a versioned external provider protocol, development guide and conformance suite. Evaluate HTTP, SFTP, WebDAV and OCI registries against demand and guarantees. Require explicit provider approval, process isolation, scoped credentials, bounded messages and compatibility negotiation. Defer a hosted service, bespoke user directory, cross-project deduplication, replication and specialized analytics stores.
+
+**Proposed CLI.** Keep existing `vt history <id>`, `--trend` and `--flaky` behavior. Reserve subcommand names only after resolving ambiguity with requirement IDs and testing compatibility.
+
+| Area | Proposed operations under `vt history` |
+| --- | --- |
+| Setup and health | `init`, `providers`, `status`, `stats`, `doctor --security` |
+| Transfer and validation | `push`, `pull`, `sync`, `verify` |
+| Inspection | `runs`, `show`, `compare` |
+| Maintenance | `backup`, `restore`, `migrate`, `compact`, `prune`, `gc`, `rebuild` |
+
+**Measurement plan.** Use 150 checks × 100 runs, 2,000 × 500 and 20,000 × 1,000. Include repeated and changing definitions, manual reviews, mixed outcomes and partial selections. Compare the previous SQLite model on documented hardware with cold and warm caches. Record disk usage, peak memory, launch costs, latency, request counts and bytes. Measure compression and deduplication separately.
+
+Initial targets for calibration are under 500 ms for the latest 100 runs and under 250 ms for one requirement at one million outcomes, under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
+
 ## 14. First Release Scope (MVP)
 
 The first release focuses on a reliable verification engine. Its scope includes:
