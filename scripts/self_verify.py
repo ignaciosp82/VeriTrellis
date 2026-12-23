@@ -16,6 +16,7 @@ import unittest
 DOCKER_IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
 DOCKER_CHECK = ("EXE-006", "EXE-006-01", "docker-boundary")
 DOCKER_JUNIT_CHECK = ("EXE-008", "EXE-008-04", "docker-junit")
+DOCKER_GROUP_CHECKS = [("EXE-013", "EXE-013-05", f"docker-group-{case}") for case in ("first", "second")]
 
 
 CONFIGURATION = "verification"
@@ -72,6 +73,17 @@ image = "{image}"
 command = ["python", "examples/isolation/junit_check.py", "{{report_dir}}"]
 result_format = "junit-xml"
 timeout_seconds = 45
+
+[reusable_profiles.docker-group]
+image = "{image}"
+command = ["python", "examples/isolation/group_check.py", "{{report_dir}}"]
+result_format = "junit-xml"
+timeout_seconds = 45
+group_by_command = true
+
+[reusable_profiles.docker-group.checks]
+docker-group-first = {{ selector = "examples.isolation.group_check::first_case" }}
+docker-group-second = {{ selector = "examples.isolation.group_check::second_case" }}
 """
 
 
@@ -389,8 +401,10 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
         if preview_result.returncode:
             raise RuntimeError(f"vt batch preview failed:\n{preview_result.stdout}{preview_result.stderr}")
         checks = approved_checks(preview)
-        if docker and sorted(checks) != [DOCKER_CHECK, DOCKER_JUNIT_CHECK]:
+        if docker and sorted(checks) != [DOCKER_CHECK, DOCKER_JUNIT_CHECK, *DOCKER_GROUP_CHECKS]:
             raise RuntimeError(f"unexpected Docker verification plan: {checks}")
+        if docker and sum(len(check.get("group", [])) == 2 for check in preview["checks"]) != 2:
+            raise RuntimeError("the Docker checks of one command were not grouped")
 
         reports_before = worktree_reports(root)
         execution_error = None

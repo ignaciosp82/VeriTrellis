@@ -24,6 +24,7 @@ func validateJUnitProfile(profile verificationProfile) error {
 }
 
 type junitCase struct {
+	selector                        string
 	failed, errored, skipped, flaky bool
 }
 
@@ -53,18 +54,23 @@ func ResultLabel(result, failureKind string) string {
 // For a FAILED case it also returns the element that failed it: "failure"
 // when the report has a failure element, otherwise "error".
 func junitOutcome(reports []reportFile, selector string, exitCode int) (string, string) {
+	cases, err := junitCases(reports)
+	if err != nil {
+		return "ERROR", ""
+	}
 	var matches []junitCase
-	for _, report := range reports {
-		cases, err := parseJUnitReport(report.data, selector)
-		if err != nil {
-			return "ERROR", ""
+	for _, item := range cases {
+		if item.selector == selector {
+			matches = append(matches, item)
 		}
-		matches = append(matches, cases...)
 	}
 	if len(matches) != 1 {
 		return "ERROR", ""
 	}
-	match := matches[0]
+	return matches[0].outcome(exitCode)
+}
+
+func (match junitCase) outcome(exitCode int) (string, string) {
 	switch {
 	case match.failed || match.errored:
 		if match.skipped || exitCode == 0 {
@@ -88,11 +94,24 @@ func junitOutcome(reports []reportFile, selector string, exitCode int) (string, 
 	}
 }
 
-func parseJUnitReport(data []byte, selector string) ([]junitCase, error) {
+// junitCases lists every case of the reports in order.
+func junitCases(reports []reportFile) ([]junitCase, error) {
+	var all []junitCase
+	for _, report := range reports {
+		cases, err := parseJUnitReport(report.data)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, cases...)
+	}
+	return all, nil
+}
+
+func parseJUnitReport(data []byte) ([]junitCase, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = true
 	var (
-		matches []junitCase
+		cases   []junitCase
 		stack   []string
 		current *junitCase
 		depth   int
@@ -140,13 +159,11 @@ func parseJUnitReport(data []byte, selector string) ([]junitCase, error) {
 						testname = strings.TrimSpace(attr.Value)
 					}
 				}
-				if classname+"::"+testname == selector {
-					current, depth = &junitCase{}, len(stack)
-				}
+				current, depth = &junitCase{selector: classname + "::" + testname}, len(stack)
 			}
 		case xml.EndElement:
 			if current != nil && len(stack) == depth {
-				matches = append(matches, *current)
+				cases = append(cases, *current)
 				current = nil
 			}
 			stack = stack[:len(stack)-1]
@@ -155,7 +172,7 @@ func parseJUnitReport(data []byte, selector string) ([]junitCase, error) {
 	if !root {
 		return nil, errors.New("empty JUnit XML report")
 	}
-	return matches, nil
+	return cases, nil
 }
 
 func insideSuite(stack []string) bool {

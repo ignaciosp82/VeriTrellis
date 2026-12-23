@@ -27,21 +27,27 @@ func validatePytestProfile(profile verificationProfile) error {
 }
 
 func pytestOutcome(reportPath, selector string, exitCode int) string {
-	if err := checkLocation(reportPath, false); err != nil {
-		return "ERROR"
-	}
-	file, err := os.Open(reportPath)
+	data, err := readPytestFile(reportPath, 16<<10)
 	if err != nil {
 		return "ERROR"
 	}
-	defer file.Close()
-
-	const limit = 16 << 10
-	data, err := io.ReadAll(io.LimitReader(file, limit+1))
-	if err != nil || len(data) > limit {
-		return "ERROR"
-	}
 	return decodePytestOutcome(data, selector, exitCode)
+}
+
+func readPytestFile(reportPath string, limit int64) ([]byte, error) {
+	if err := checkLocation(reportPath, false); err != nil {
+		return nil, err
+	}
+	file, err := os.Open(reportPath)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err == nil && int64(len(data)) > limit {
+		err = errors.New("the pytest report exceeds its size limit")
+	}
+	return data, err
 }
 
 func decodePytestOutcome(data []byte, selector string, exitCode int) string {

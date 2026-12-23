@@ -17,7 +17,7 @@ func verifyAll(ctx context.Context, root, approval string, dryRun, isolated bool
 		return err
 	}
 	if !isolated {
-		project.GroupGoChecks(batch.Plans)
+		project.GroupChecks(batch.Plans)
 	}
 	if dryRun {
 		if err := printBatchPreview(out, batch, format); err != nil {
@@ -103,7 +103,7 @@ func displaySelector(selector string) string {
 
 func printSelectedChecks(out io.Writer, plans []project.VerificationPlan) error {
 	for _, plan := range plans {
-		if err := printGoGroup(out, plan); err != nil {
+		if err := printGroup(out, plan); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTest: %s\nTimeout: %d seconds\nExecution: %s\n",
@@ -114,9 +114,9 @@ func printSelectedChecks(out io.Writer, plans []project.VerificationPlan) error 
 	return nil
 }
 
-func printGoGroup(out io.Writer, plan project.VerificationPlan) error {
-	if selectors := plan.GoSelectors(); len(selectors) > 0 {
-		_, err := fmt.Fprintf(out, "Go group: %q\n", selectors)
+func printGroup(out io.Writer, plan project.VerificationPlan) error {
+	if selectors := plan.GroupSelectors(); len(selectors) > 0 {
+		_, err := fmt.Fprintf(out, "Group: %q\n", selectors)
 		return err
 	}
 	return nil
