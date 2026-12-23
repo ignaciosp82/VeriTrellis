@@ -60,7 +60,7 @@ type RequestPayload struct {
 	Checks []RequestedCheck `json:"checks,omitempty"`
 	// Excluded lists what the selection covers but has no check to run.
 	Excluded []UnselectedCheck `json:"excluded,omitempty"`
-	// Isolated asks to run distinct Go cases in separate launches.
+	// Isolated asks to run distinct cases in separate launches.
 	Isolated bool `json:"isolated,omitempty"`
 
 	Mapping *ProposedMapping `json:"mapping,omitempty"`
@@ -79,8 +79,8 @@ type RequestedCheck struct {
 	Command        []string `json:"command"`
 	ResultFormat   string   `json:"result_format"`
 	TimeoutSeconds int      `json:"timeout_seconds"`
-	// GoGroup lists the cases that share the launch of this check.
-	GoGroup []string `json:"go_group,omitempty"`
+	// Group lists the cases that share the launch of this check.
+	Group []string `json:"group,omitempty"`
 	// Operation fingerprints the check without workspace paths or environment,
 	// so the approved run can prove that it is the requested one.
 	Operation   string `json:"operation"`
@@ -269,9 +269,9 @@ func (snapshot *verificationSnapshot) preview(in VerificationRequest) (Verificat
 		return preview, fmt.Errorf("the selection has %d checks; request at most %d", len(preview.Checks), maxRequestChecks)
 	}
 	if !in.Isolated {
-		GroupGoChecks(plans)
+		GroupChecks(plans)
 		for i, plan := range plans {
-			preview.Checks[i].GoGroup = plan.GoSelectors()
+			preview.Checks[i].Group = plan.GroupSelectors()
 		}
 	}
 	return preview, nil
@@ -290,6 +290,11 @@ func (snapshot *verificationSnapshot) requestedCheck(details RequirementDetails,
 		return RequestedCheck{}, VerificationPlan{}, err
 	}
 	operation, _ := plan.contextHashes(snapshot.cfg.Profiles[name])
+	// The preview groups checks as the review will, so complete what only the
+	// resolution of a profile adds to its command.
+	if declared.ResultFormat == "pytest" {
+		plan.Command = append(slices.Clone(declared.Command), "-B", "-c", pytestBridge, declared.Selector)
+	}
 	if declared.Image != "" {
 		// Only grouping reads this plan: checks with different images never share a launch.
 		plan.Docker = &DockerPlan{Image: declared.Image}
@@ -514,7 +519,7 @@ func PrepareRequest(ctx context.Context, root, id string) (RequestPlan, error) {
 		prepared.Plans = append(prepared.Plans, plan)
 	}
 	if !request.Isolated {
-		GroupGoChecks(prepared.Plans)
+		GroupChecks(prepared.Plans)
 	}
 	return prepared, nil
 }
@@ -572,7 +577,7 @@ func (plan RequestPlan) run(ctx context.Context, request *AgentRequest, report f
 		for i, item := range plan.Plans {
 			if result, ok := shared.results[item.Approval]; ok {
 				check := &request.Checks[i]
-				check.Result, check.FailureKind, check.EvidenceID, check.GoGroup = result.Outcome, result.FailureKind, result.ID, item.GoSelectors()
+				check.Result, check.FailureKind, check.EvidenceID, check.Group = result.Outcome, result.FailureKind, result.ID, item.GroupSelectors()
 			}
 		}
 	}()

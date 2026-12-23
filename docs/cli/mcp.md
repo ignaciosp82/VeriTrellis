@@ -53,8 +53,8 @@ A default session lists only these queries. Three
 `request_verification` records a request to run the mapped
 checks of a `requirement`, optionally one `criterion` or `profile`, with a
 `reason`, and runs nothing. `profile` accepts a reusable group, and `isolated: true`
-asks for separate launches of distinct Go cases. `preview_verification` takes the same
-selection and returns the resolved `checks`, with `go_group` for the cases that share a
+asks for separate launches of distinct cases. `preview_verification` takes the same
+selection and returns the resolved `checks`, with `group` for the cases that share a
 launch, the `excluded` criteria and the `blocked` checks, with the `candidates` of an
 ambiguous selector. It records nothing and returns no approval. `propose_mapping` records a proposal to link existing
 `tests` to a `criterion`, and changes no file. `propose_manual_evidence` drafts the

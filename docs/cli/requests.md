@@ -57,8 +57,8 @@ environment. The approved run records the same evidence as
 [vt verify](verify.md) and stores the result and evidence ID of each check in
 the request, where the agent reads them.
 
-Compatible Go checks of a [reusable group](../configuration.md#grouping-go-checks)
-share one launch, shown in the `Go group` line. The digest covers the exact group,
+Compatible checks of a [reusable group](../configuration.md#grouping-checks)
+share one launch, shown in the `Group` line. The digest covers the exact group,
 and each check still gets its own result. A request with the line `Isolated` runs
 them separately. `Excluded` lines show what the agent's selection covers but
 cannot run, such as a criterion without tests.

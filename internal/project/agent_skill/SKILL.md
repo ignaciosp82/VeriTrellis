@@ -51,7 +51,7 @@ A criterion that needs human judgment is mapped with `manual: true` and no tests
 - `vt diff --base <revision> --format json` compares the head with an ancestor: affected checks, regressions, removed requirements and changed files with unknown impact.
 - `vt verify --changed --base <revision> --dry-run --format json` selects checks linked to changed files. With an `[impact].graph`, it also selects checks inferred through dependencies and shows the path. `--explicit-only` skips inferred checks.
 - Files with unknown impact (`not_in_graph`, `no_linked_dependents`) are not unaffected. Say so, and offer `vt verify --all` or new links.
-- `vt verify --all --dry-run --format json` previews every configured check. Review blocked and excluded entries before approving. Checks with the same `go_group` run in one `go test` process and keep separate results. Preview with `--isolated` if one of them may depend on shared state.
+- `vt verify --all --dry-run --format json` previews every configured check. Review blocked and excluded entries before approving. Checks with the same `group` run in one process and keep separate results. Preview with `--isolated` if one of them may depend on shared state.
 
 ## Investigate failures
 

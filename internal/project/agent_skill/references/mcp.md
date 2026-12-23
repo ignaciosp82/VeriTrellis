@@ -33,7 +33,7 @@ The project can allow each of these tools under `[mcp]`. If one is missing, it i
 3. Call the tool with a short, factual reason, and give the person the ID: they review it with `vt requests --id <id>` and approve it there. Do not approve your own request.
 4. Later, call `get_request`. A `COMPLETED` verification means the checks ran: read the `result` of each check, also when several shared a launch. A completed mapping is an uncommitted change in the worktree, not evidence. Treat `PENDING`, `REJECTED`, `STALE` and `INTERRUPTED` as missing evidence. Do not poll in a loop or repeat a rejected request.
 
-`profile` accepts a profile name or a reusable group. Checks with the same `go_group` run in one process. Pass `isolated: true` to ask for separate launches, for example after a grouped `ERROR`. An approval covers only the reviewed selection, grouping and commit. To add or change checks, make a new request.
+`profile` accepts a profile name or a reusable group. Checks with the same `group` run in one process. Pass `isolated: true` to ask for separate launches, for example after a grouped `ERROR`. An approval covers only the reviewed selection, grouping and commit. To add or change checks, make a new request.
 
 Read the test before proposing a mapping, and say in the reason which assertion covers the criterion. In a manual review, describe only what was really observed, and say if you observed it or the person told you.
 

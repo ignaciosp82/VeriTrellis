@@ -382,7 +382,7 @@ requirements:
     criteria:
       - id: MCP-009-01
         files: [internal/project/agent_request.go, internal/localmcp/requests.go]
-        tests: ["veritrellis/cmd/vt::TestVerificationRequestPreview"]
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestPreview", "veritrellis/cmd/vt::TestVerificationRequestRunnerGroups"]
       - id: MCP-009-02
         files: [internal/project/agent_request.go, cmd/vt/requests.go]
         tests: ["veritrellis/cmd/vt::TestVerificationRequestGroups"]

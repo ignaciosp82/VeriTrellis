@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -111,15 +113,15 @@ func TestVerificationRequestGroups(t *testing.T) {
 		t.Fatalf("unexpected requests: %+v %+v %+v", grouped, isolated, narrow)
 	}
 	for i, check := range grouped.Checks {
-		if !slices.Equal(check.GoGroup, members) || len(isolated.Checks[i].GoGroup) != 0 || len(narrow.Checks[0].GoGroup) != 0 {
+		if !slices.Equal(check.Group, members) || len(isolated.Checks[i].Group) != 0 || len(narrow.Checks[0].Group) != 0 {
 			t.Fatalf("unexpected groups: %+v and %+v", check, isolated.Checks[i])
 		}
 	}
 	review := p.ok("requests", "--id", grouped.ID)
-	if strings.Count(review, "Go group: ") != 3 || !strings.Contains(review, "^(TestAdd|TestBuy)$") {
+	if strings.Count(review, "Group: ") != 3 || !strings.Contains(review, "^(TestAdd|TestBuy)$") {
 		t.Fatalf("the review hides the group:\n%s", review)
 	}
-	if review := p.ok("requests", "--id", isolated.ID); strings.Contains(review, "Go group: ") || !strings.Contains(review, "Isolated: ") {
+	if review := p.ok("requests", "--id", isolated.ID); strings.Contains(review, "Group: ") || !strings.Contains(review, "Isolated: ") {
 		t.Fatalf("unexpected isolated review:\n%s", review)
 	}
 
@@ -155,7 +157,7 @@ func TestVerificationRequestGroups(t *testing.T) {
 	}
 	seen := map[int64]bool{}
 	for _, check := range done.Checks {
-		if check.Result != "PASSED" || check.EvidenceID == 0 || seen[check.EvidenceID] || !slices.Equal(check.GoGroup, members) {
+		if check.Result != "PASSED" || check.EvidenceID == 0 || seen[check.EvidenceID] || !slices.Equal(check.Group, members) {
 			t.Fatalf("unexpected check: %+v", done.Checks)
 		}
 		seen[check.EvidenceID] = true
@@ -185,8 +187,58 @@ func TestVerificationRequestGroups(t *testing.T) {
 		t.Fatalf("unexpected mixed outcome: %s %+v", problem, done)
 	}
 	for _, check := range done.Checks {
-		if check.Result != want[check.Selector] || len(check.GoGroup) != 3 {
+		if check.Result != want[check.Selector] || len(check.Group) != 3 {
 			t.Fatalf("unexpected mixed check: %+v", check)
+		}
+	}
+}
+
+// TestVerificationRequestRunnerGroups shows an agent the same pytest and JUnit
+// XML groups that the person reviews.
+func TestVerificationRequestRunnerGroups(t *testing.T) {
+	p := newRequestProject(t, allowRequests)
+	executable := filepath.ToSlash(p.executable)
+	p.configure(allowRequests + fmt.Sprintf(`
+[reusable_profiles.py]
+command = [%[1]q]
+result_format = "pytest"
+match_prefix = "tests/"
+timeout_seconds = 30
+group_by_file = true
+
+[reusable_profiles.xml]
+command = [%[1]q, "{report_dir}"]
+result_format = "junit-xml"
+match_prefix = "cart::"
+timeout_seconds = 30
+group_by_command = true
+`, executable))
+	python := []string{"tests/test_cart.py::test_add", "tests/test_cart.py::test_buy"}
+	junit := []string{"cart::adds", "cart::pays"}
+	p.write("mapping.yaml", fmt.Sprintf("requirements:\n  - id: ORD-001\n    criteria:\n      - id: ORD-001-01\n        tests: [%q, %q]\n      - id: ORD-001-02\n        tests: [%q, %q, tests/test_other.py::test_sell]\n",
+		python[0], junit[0], python[1], junit[1]))
+	p.commit("Map runners")
+	session := p.connect()
+	args := map[string]any{"requirement": "ORD-001"}
+	preview := session.preview(args)
+	args["reason"] = "Check"
+	request := session.request(args)
+	var review struct{ Checks []previewCheck }
+	if err := json.Unmarshal([]byte(p.ok("requests", "--id", request.ID, "--format", "json")), &review); err != nil {
+		t.Fatal(err)
+	}
+	if len(preview.Checks) != 5 || len(review.Checks) != 5 {
+		t.Fatalf("unexpected selection: %+v %+v", preview, review)
+	}
+	for i, check := range preview.Checks {
+		var want []string
+		if slices.Contains(python, check.Selector) {
+			want = python
+		} else if slices.Contains(junit, check.Selector) {
+			want = junit
+		}
+		if !slices.Equal(check.Group, want) || !slices.Equal(review.Checks[i].Group, want) || review.Checks[i].Selector != check.Selector {
+			t.Fatalf("the preview and the review differ: %+v %+v", check, review.Checks[i])
 		}
 	}
 }
@@ -250,7 +302,7 @@ func TestAgentRequestWorkflow(t *testing.T) {
 			selection["reason"] = "Check as " + agent
 			request := session.request(selection)
 			if request.Client != agent || !slices.EqualFunc(request.Checks, preview.Checks, func(a, b project.RequestedCheck) bool {
-				return a.Operation == b.Operation && slices.Equal(a.GoGroup, b.GoGroup)
+				return a.Operation == b.Operation && slices.Equal(a.Group, b.Group)
 			}) {
 				t.Fatalf("the request differs from its preview: %+v", request)
 			}

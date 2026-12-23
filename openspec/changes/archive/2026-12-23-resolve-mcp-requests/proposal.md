@@ -8,7 +8,7 @@
 
 - Add `preview_verification`, a read-only tool of the verification permission, with resolved checks, groups, exclusions and ambiguity.
 - Accept a reusable group as `profile` and an `isolated` option in requests.
-- Group compatible Go checks of a request and bind the approval to the groups.
+- Group compatible checks of a request and bind the approval to the groups.
 - Keep every recorded result of a shared launch in the request, also when it is interrupted.
 - Warn the reviewer when a proposed link would be ambiguous.
 - Update the skill and exercise it as Codex, Claude Code and OpenCode.

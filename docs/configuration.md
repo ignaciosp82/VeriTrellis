@@ -336,7 +336,7 @@ allow_manual_evidence_proposals = true
 
 A request waits until a person decides it with [vt requests](cli/requests.md). The server never runs checks, edits files or records evidence. Any of the settings also enables `get_request`, which returns the decision and its outcome.
 
-A verification request follows the same [selector resolution](#automatic-selector-resolution) as `vt verify`. An ambiguous or invalid selector blocks it. `profile` can name a reusable group, which also settles the ambiguity. Compatible Go checks are [grouped](#grouping-go-checks) unless the request sets `isolated`. `preview_verification` shows the selection, the groups and what is blocked or excluded before anything is recorded.
+A verification request follows the same [selector resolution](#automatic-selector-resolution) as `vt verify`. An ambiguous or invalid selector blocks it. `profile` can name a reusable group, which also settles the ambiguity. Compatible checks are [grouped](#grouping-checks) unless the request sets `isolated`. `preview_verification` shows the selection, the groups and what is blocked or excluded before anything is recorded.
 
 Proposed tests must exist. vt knows the selectors of configured profiles, the Go tests and the pytest functions and the methods of `Test` and `unittest.TestCase` classes in files that Git tracks or does not ignore. It reads the files and runs no test framework.
 

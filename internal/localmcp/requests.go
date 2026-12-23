@@ -13,7 +13,7 @@ type verificationRequestInput struct {
 	Requirement string `json:"requirement" jsonschema:"Imported requirement ID to verify"`
 	Criterion   string `json:"criterion,omitempty" jsonschema:"Only this criterion. Defaults to every automated criterion of the requirement"`
 	Profile     string `json:"profile,omitempty" jsonschema:"Only this configured verification profile, or a reusable group with match_prefix. Defaults to every profile of the mapped tests"`
-	Isolated    bool   `json:"isolated,omitempty" jsonschema:"Run distinct Go cases in separate launches instead of one per package group"`
+	Isolated    bool   `json:"isolated,omitempty" jsonschema:"Run distinct cases in separate launches instead of one per group"`
 	Reason      string `json:"reason" jsonschema:"Why the checks should run, for the person who decides. At most 500 bytes"`
 }
 
@@ -21,7 +21,7 @@ type verificationPreviewInput struct {
 	Requirement string `json:"requirement" jsonschema:"Imported requirement ID to preview"`
 	Criterion   string `json:"criterion,omitempty" jsonschema:"Only this criterion. Defaults to every criterion of the requirement"`
 	Profile     string `json:"profile,omitempty" jsonschema:"Only this configured verification profile, or a reusable group with match_prefix. Defaults to every profile of the mapped tests"`
-	Isolated    bool   `json:"isolated,omitempty" jsonschema:"Preview distinct Go cases in separate launches"`
+	Isolated    bool   `json:"isolated,omitempty" jsonschema:"Preview distinct cases in separate launches"`
 }
 
 type mappingProposalInput struct {
@@ -68,7 +68,7 @@ func addRequestTools(server *mcp.Server, root string, allowed project.RequestPer
 }
 
 func addVerificationRequest(server *mcp.Server, root string) {
-	addRequest(server, "preview_verification", "Preview a verification request", "Show what request_verification would ask for with the same selection: the resolved selector, profile and command of each check, go_group for the cases that share a launch, excluded criteria, and blocked checks with the reusable groups that match an ambiguous selector. It records and runs nothing and gives no approval.", true,
+	addRequest(server, "preview_verification", "Preview a verification request", "Show what request_verification would ask for with the same selection: the resolved selector, profile and command of each check, group for the cases that share a launch, excluded criteria, and blocked checks with the reusable groups that match an ambiguous selector. It records and runs nothing and gives no approval.", true,
 		func(ctx context.Context, _ string, in verificationPreviewInput) (project.VerificationPreview, error) {
 			return project.PreviewVerification(ctx, root, project.VerificationRequest{
 				Requirement: in.Requirement, Criterion: in.Criterion, Profile: in.Profile, Isolated: in.Isolated})

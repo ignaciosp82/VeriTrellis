@@ -119,7 +119,7 @@ func printRequest(out io.Writer, request project.AgentRequest) error {
 		}
 	}
 	if request.Isolated {
-		if _, err := fmt.Fprintln(out, "Isolated: distinct Go cases run in separate launches"); err != nil {
+		if _, err := fmt.Fprintln(out, "Isolated: distinct cases run in separate launches"); err != nil {
 			return err
 		}
 	}

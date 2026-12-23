@@ -376,7 +376,7 @@ request with its commit and the fingerprint of each selected operation, without
 resolving executables or Docker images. `vt requests` resolves the plans in the
 person's environment, checks that they still are the requested operations and
 shows an approval digest. Requests select profiles with the rules of `vt verify` and
-group compatible Go checks. The digest covers the resolved groups, and each check
+group compatible checks. The digest covers the resolved groups, and each check
 keeps its own outcome. An approved run claims the request in one database
 update before the first command starts, so it runs at most once.
 
