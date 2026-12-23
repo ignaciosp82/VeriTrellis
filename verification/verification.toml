@@ -2,7 +2,7 @@
 name = "VeriTrellis"
 
 [paths]
-mappings = ["specs/test-mappings.yaml"]
+mappings = ["verification/test-mappings.yaml"]
 
 [security]
 execution_mode = "local"

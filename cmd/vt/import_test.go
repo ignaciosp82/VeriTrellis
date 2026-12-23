@@ -32,7 +32,7 @@ func TestImportOpenSpecProject(t *testing.T) {
 		"### Notes\n#### Scenario: DEMO-001-98 Unrelated\n")
 	writeSpec("openspec/changes/proposal/spec.md", "## Requirements\n\n### Requirement: IMP-999 Pending change\n")
 	writeSpec("veritrellis.toml", "[paths]\nmappings = [\"specs/test-mappings.yaml\"]\n")
-	mappings := readFile(t, filepath.Join("..", "..", "specs", "test-mappings.yaml"))
+	mappings := readFile(t, filepath.Join("..", "..", "verification", "test-mappings.yaml"))
 	writeSpec("specs/test-mappings.yaml", mappings)
 	command := func(args ...string) (string, error) {
 		t.Helper()

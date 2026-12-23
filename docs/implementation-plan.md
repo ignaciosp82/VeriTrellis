@@ -35,19 +35,19 @@ For changes that touch requirement discovery or storage, initialize the
 copy, scan the current specs, preview the import, apply it, and verify that
 an identical reimport reports the same requirements as unchanged.
 
-To check the project's first test mapping, copy `specs/test-mappings.yaml`
+To check the project's first test mapping, copy `verification/test-mappings.yaml`
 into the isolated project and add this to its `veritrellis.toml`:
 
 ```toml
 [paths]
-mappings = ["specs/test-mappings.yaml"]
+mappings = ["verification/test-mappings.yaml"]
 ```
 
 Run `vt requirement IMP-002` and confirm that `IMP-002-01` links to
 `veritrellis/cmd/vt::TestImportOpenSpecProject`.
 
 For the execution check, work in a disposable Git copy of the source and use
-`specs/verification.toml` as its root `veritrellis.toml`. Commit the fixture,
+`verification/verification.toml` as its root `veritrellis.toml`. Commit the fixture,
 initialize it, and import the requirements. Preview the check with
 `vt verify --requirement IMP-002 --criterion IMP-002-01 --profile import-scenario --dry-run`.
 Review the command and rerun it with `--approve <digest>` in place of
@@ -61,7 +61,7 @@ The approved verification test now inspects the stored result for
 [manual criterion](test-mappings.md#manual-review) in a disposable project.
 Confirm that the review returns to pending on another revision.
 
-The [self-verification inventory](../specs/coverage-gaps.json) lists criteria
+The [self-verification inventory](../verification/coverage-gaps.json) lists criteria
 still pending in the main job. Remove an entry when its test is linked and
 passes. Inspect the complete report as well as the selected checks.
 

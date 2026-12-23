@@ -62,7 +62,7 @@ Each named profile has a selector matching a mapped test, an argument array and 
 | result_format | Selector and command |
 | --- | --- |
 | `exit-code` (default) | A project-defined selector. Exit zero passes and a normal nonzero exit fails. |
-| `go-test-json` | Use `package::TestName` and a matching `go test -json -count=1 -run ...` invocation. See [project profiles](../specs/verification.toml). |
+| `go-test-json` | Use `package::TestName` and a matching `go test -json -count=1 -run ...` invocation. See [project profiles](../verification/verification.toml). |
 | `pytest` | Use an exact node such as `tests/test_views.py::test_restore[compact]`. Set `command = ["python"]`. The interpreter must have pytest installed. |
 | `junit-xml` | Use `classname::name` from the report. The command writes JUnit XML to `{report_dir}` or `VT_JUNIT_REPORT_DIR`. See [JUnit XML reports](#junit-xml-reports). |
 | `mutation-json` | Use the mutated file or directory, such as `src/cart.ts`. The command writes one mutation testing JSON report to `{report_dir}` or `VT_REPORT_DIR`. See [Mutation reports](#mutation-reports). |
@@ -94,7 +94,7 @@ Map the exact selector in your test mapping file. For a criterion mapped to `exa
 
 Only `timeout_seconds` can override shared settings. Both timeouts must be in 1–86400 seconds. From 600 seconds, the Go command also gets `-timeout` with one more minute, because `go test` otherwise stops a test binary after 10 minutes. In Docker mode set a pinned `image` on the group and disable networking. Local mode forbids an image. Invalid settings and collisions with any other check or standalone profile fail configuration loading before execution.
 
-Keep `[profiles.<name>]` for custom commands, other formats and per-test exceptions. To move a check between forms, preserve its name, selector and effective arguments and remove the old declaration. Changes to the revision or effective execution plan still require fresh approval. See [the self-verification configuration](../specs/verification.toml) for a working example.
+Keep `[profiles.<name>]` for custom commands, other formats and per-test exceptions. To move a check between forms, preserve its name, selector and effective arguments and remove the old declaration. Changes to the revision or effective execution plan still require fresh approval. See [the self-verification configuration](../verification/verification.toml) for a working example.
 
 ### Automatic selector resolution
 

@@ -1,5 +1,5 @@
 # Mappings used only by the Docker self-verification
-# (scripts/self_verify.py --docker), next to specs/test-mappings.yaml.
+# (scripts/self_verify.py --docker), next to verification/test-mappings.yaml.
 requirements:
   - id: EXE-008
     criteria:

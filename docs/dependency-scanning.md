@@ -209,7 +209,7 @@ the newest available.
   database metadata and `not_called` IDs. The inventory includes the root
   module and the standard library when listed in the SBOM.
 
-[VeriTrellis's profile](../specs/verification.toml) invokes the pinned tool
+[VeriTrellis's profile](../verification/verification.toml) invokes the pinned tool
 from a separate Go module. Its [offline fixtures](../examples/go-vulncheck/)
 exercise known outcomes independently of live advisories.
 
