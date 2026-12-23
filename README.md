@@ -151,6 +151,13 @@ See [test mappings](docs/test-mappings.md) and [profiles](docs/configuration.md#
 | `govulncheck` | Check a Go module for calls to vulnerable symbols. See [Go dependency scans](docs/dependency-scanning.md#go-modules-with-govulncheck). |
 | `osv-scanner` | One lockfile scanned by OSV-Scanner, failing at `security.minimum_severity`. See [OSV-Scanner reports](docs/configuration.md#osv-scanner-reports). |
 
+One [reusable profile](docs/configuration.md#reusable-profiles) can run every Go,
+pytest or JUnit XML test under a prefix, so a new test needs only its mapping. It
+can also [group](docs/configuration.md#grouping-checks) the checks of a package,
+file or command in one process and still record each result on its own.
+`vt profiles discover` proposes these profiles and `vt profiles migrate` moves
+repeated ones into them.
+
 Criteria that need human judgment are marked `manual: true` and recorded with
 `vt evidence add-manual`. See [security and execution](docs/security.md).
 

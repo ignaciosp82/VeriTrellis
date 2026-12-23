@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -118,6 +119,10 @@ func projectFiles(ctx context.Context, root string) ([]string, error) {
 	cmd.Dir, cmd.Env = root, gitReadEnvironment()
 	output, err := cmd.Output()
 	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && bytes.Contains(exit.Stderr, []byte("not a git repository")) {
+			return nil, errors.New("this command reads the files of a Git repository, run git init first")
+		}
 		return nil, fmt.Errorf("list project files: %w", err)
 	}
 	files := strings.FieldsFunc(string(output), func(r rune) bool { return r == 0 })

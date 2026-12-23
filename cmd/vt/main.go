@@ -210,7 +210,7 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	changed := flags.Bool("changed", false, "select checks affected by changed files")
 	explicitOnly := flags.Bool("explicit-only", false, "with --changed, skip checks inferred through impact.graph")
 	all := flags.Bool("all", false, "select all configured automated checks")
-	isolated := flags.Bool("isolated", false, "run distinct Go cases separately in a batch")
+	isolated := flags.Bool("isolated", false, "run the cases of a batch separately instead of in groups")
 	base := flags.String("base", "", "base revision for --changed")
 	if err := flags.Parse(args); err != nil {
 		return err
