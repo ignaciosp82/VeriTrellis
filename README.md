@@ -306,6 +306,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt release verify`](docs/cli/release-verify.md) | Assess a release candidate against the previous release. |
 | [`vt integrate`](docs/cli/integrate.md) | Install or update the project skill for coding agents. |
 | [`vt profiles discover`](docs/cli/profiles-discover.md) | Propose reusable profiles for tests that no profile runs. |
+| [`vt profiles migrate`](docs/cli/profiles-migrate.md) | Move repeated profiles into reusable ones without changing their checks. |
 | [`vt suggest`](docs/cli/suggest.md) | Suggest existing tests for criteria without tests. |
 | [`vt requests`](docs/cli/requests.md) | Review and approve what agents request: verification runs, test links and manual reviews. |
 | [`vt mcp serve`](docs/cli/mcp.md) | Serve read-only project queries over MCP stdio. |

@@ -75,6 +75,17 @@ func (group reusableProfile) render(name string) []string {
 	if group.Image != "" {
 		lines = append(lines, "image = "+tomlString(group.Image))
 	}
+	if len(group.Checks) > 0 {
+		lines = append(lines, "", "["+table+".checks]")
+	}
+	for _, name := range slices.Sorted(maps.Keys(group.Checks)) {
+		check := group.Checks[name]
+		entry := tomlKey(name) + " = { selector = " + tomlString(check.Selector)
+		if check.TimeoutSeconds != nil {
+			entry += fmt.Sprintf(", timeout_seconds = %d", *check.TimeoutSeconds)
+		}
+		lines = append(append(lines, check.comments...), entry+" }")
+	}
 	return lines
 }
 

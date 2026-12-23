@@ -25,6 +25,8 @@ group-boundaries = { selector = "veritrellis/internal/project::TestGoGroupBounda
 group-evidence = { selector = "veritrellis/internal/project::TestGoGroupEvidenceGuard" }
 group-events = { selector = "veritrellis/internal/project::TestGoGroupIgnoresInformationalEvents" }
 go-long-timeout = { selector = "veritrellis/internal/project::TestReusableGoLongTimeout" }
+migration-layouts = { selector = "veritrellis/internal/project::TestMigrationLayouts" }
+migration-rollback = { selector = "veritrellis/internal/project::TestMigrationRollback" }
 docker-probe = { selector = "veritrellis/internal/project::TestDockerProbeReportsSlowEngine" }
 
 [reusable_profiles.profile-tests]

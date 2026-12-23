@@ -94,7 +94,7 @@ Map the exact selector in your test mapping file. For a criterion mapped to `exa
 
 Only `timeout_seconds` can override shared settings. Both timeouts must be in 1–86400 seconds. From 600 seconds, the Go command also gets `-timeout` with one more minute, because `go test` otherwise stops a test binary after 10 minutes. In Docker mode set a pinned `image` on the group and disable networking. Local mode forbids an image. Invalid settings and collisions with any other check or standalone profile fail configuration loading before execution.
 
-Keep `[profiles.<name>]` for custom commands, other formats and per-test exceptions. To move a check between forms, preserve its name, selector and effective arguments and remove the old declaration. Changes to the revision or effective execution plan still require fresh approval. See [the self-verification configuration](../verification/verification.toml) for a working example.
+Keep `[profiles.<name>]` for custom commands, other formats and per-test exceptions. [`vt profiles migrate`](cli/profiles-migrate.md) moves repeated profiles for you and shows the diff. To move a check by hand, preserve its name, selector and effective arguments and remove the old declaration. Changes to the revision or effective execution plan still require fresh approval. See [the self-verification configuration](../verification/verification.toml) for a working example.
 
 ### Discovering profiles
 
