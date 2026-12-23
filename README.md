@@ -346,6 +346,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 - [Data model](docs/data-model.md)
 - [Stability and compatibility](docs/stability.md): what stays compatible across releases
 - [Self-verification](docs/self-verification.md)
+- [Grouping benchmark](docs/grouping-benchmark.md): grouped and standalone runs compared
 - [Troubleshooting](docs/troubleshooting.md)
 - [Style guide](docs/style-guide.md)
 - [Specifications](openspec/specs/), [design](DESIGN.md) and [roadmap](ROADMAP.md)

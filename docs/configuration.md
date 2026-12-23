@@ -142,7 +142,7 @@ A full or changed batch can run several checks of a reusable profile in one proc
 
 The checks must also agree on executable, revision, environment, timeout and Docker settings. They share a single timeout. Standalone profiles and individual verification never join a group. Use [`--isolated`](cli/verify.md) for tests that need independent processes.
 
-Review membership and arguments before approval. A changed grouping requires a new digest. Each mapping keeps its own evidence, including when several criteria use one test.
+Review membership and arguments before approval. A changed grouping requires a new digest. Each mapping keeps its own evidence, including when several criteria use one test. The [grouping benchmark](grouping-benchmark.md) compares results, time and memory with standalone profiles.
 
 #### Go packages
 
