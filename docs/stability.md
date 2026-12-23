@@ -107,6 +107,7 @@ These may change in any release:
 - The agent skill installed by [vt integrate](cli/integrate.md). Rerun it after upgrading.
 - Examples, repository scripts and the downstream CI templates, which are pinned to a release.
 - Behavior that is documented as experimental or in preview.
+- Which groups `vt profiles discover` proposes, their names and notes. Its approval and JSON fields are stable.
 - Which tests `vt suggest` lists, their scores and rationale. Its approval and decision records are stable.
 
 ## Deprecation
@@ -121,7 +122,7 @@ Features still in progress join these rules when they ship in a release. Until t
 
 CI checks that this list matches the CLI, the MCP server, the database and the release script.
 
-- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt suggest`, `vt requests`, `vt mcp serve`.
+- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt profiles discover`, `vt suggest`, `vt requests`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
 - Opt-in MCP tools: `preview_verification`, `request_verification`, `propose_mapping`, `propose_manual_evidence`, `get_request`.
 - Database schema version: 12.

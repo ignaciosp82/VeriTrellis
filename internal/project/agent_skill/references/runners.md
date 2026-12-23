@@ -35,6 +35,10 @@ group_by_package = true
 
 It works with `go-test-json`, `pytest` and `junit-xml`. The check is called `cart:<selector>`, and `--profile cart` selects it too. An exact profile for the same test takes precedence. If two groups match a test, choose one with `--profile`, narrow a prefix or add a named check. `group_by_package` (Go), `group_by_file` (pytest) and `group_by_command` (JUnit XML) let batches and requests run distinct tests in one process, each with its own result.
 
+## Discover profiles
+
+`vt profiles discover --format json` proposes reusable groups for Go and Python tests without a profile. It runs no project code. Show the person the candidates, their `ambiguities` and the diff, and run `vt profiles discover --approve <digest>` only after they accept it. An ambiguous candidate needs their choice with `--select <names>`.
+
 ## JUnit XML
 
 vt creates an empty directory for each run and deletes it afterwards. Pass it with `{report_dir}` inside any argument, or read `VT_JUNIT_REPORT_DIR` from the tool's configuration. Run the command once and read the XML to find the exact `classname` and `name`, because formats change between tool versions.

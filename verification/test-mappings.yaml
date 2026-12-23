@@ -586,6 +586,20 @@ requirements:
         files: [internal/project/docker.go, internal/project/check_groups.go]
         tests:
           - "veritrellis/internal/project::TestDockerCaseGroup"
+  - id: PRF-001
+    criteria:
+      - id: PRF-001-01
+        files: [internal/project/profile_discovery.go]
+        tests: ["veritrellis/cmd/vt::TestDiscoverMixedProject"]
+      - id: PRF-001-02
+        files: [internal/project/profile_discovery.go]
+        tests: ["veritrellis/cmd/vt::TestDiscoverAmbiguity"]
+      - id: PRF-001-03
+        files: [internal/project/profile_discovery.go, cmd/vt/profiles.go]
+        tests: ["veritrellis/cmd/vt::TestDiscoverPreviewOnly"]
+      - id: PRF-001-04
+        files: [internal/project/profile_edit.go, cmd/vt/profiles.go]
+        tests: ["veritrellis/cmd/vt::TestDiscoverApply"]
   - id: REG-001
     criteria:
       - id: REG-001-01

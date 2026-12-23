@@ -96,6 +96,10 @@ Only `timeout_seconds` can override shared settings. Both timeouts must be in 1â
 
 Keep `[profiles.<name>]` for custom commands, other formats and per-test exceptions. To move a check between forms, preserve its name, selector and effective arguments and remove the old declaration. Changes to the revision or effective execution plan still require fresh approval. See [the self-verification configuration](../verification/verification.toml) for a working example.
 
+### Discovering profiles
+
+[`vt profiles discover`](cli/profiles-discover.md) reads the project's Go and Python tests and proposes groups like the ones below for those without a profile. It shows the reason for each group and the diff of `veritrellis.toml`, and adds them when you approve it.
+
 ### Automatic selector resolution
 
 To add new tests through mappings alone, set a literal `match_prefix` on a reusable group. It must end in `::`, `/` or `.`. A group with a prefix can omit the checks table.

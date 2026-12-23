@@ -38,4 +38,4 @@ If initialization fails, check the project root and database path in [configurat
 
 ## Related commands
 
-[vt scan](scan.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)
+[vt scan](scan.md) · [vt profiles discover](profiles-discover.md) · [Command index](README.md) · [Troubleshooting](../troubleshooting.md)

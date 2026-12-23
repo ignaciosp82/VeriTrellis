@@ -21,6 +21,7 @@ Run commands from the project root. Use `vt --version` to identify the installed
 | [`vt gate`](gate.md) | Evaluate quality policies against recorded evidence. |
 | [`vt release verify`](release-verify.md) | Assess a release candidate against the previous release. |
 | [`vt integrate`](integrate.md) | Install or update the project skill for coding agents. |
+| [`vt profiles discover`](profiles-discover.md) | Propose reusable profiles for tests that no profile runs. |
 | [`vt suggest`](suggest.md) | Suggest existing tests for criteria without tests. |
 | [`vt requests`](requests.md) | Review and approve what agents request: verification runs, test links and manual reviews. |
 | [`vt mcp serve`](mcp.md) | Serve read-only project queries over MCP stdio. |
