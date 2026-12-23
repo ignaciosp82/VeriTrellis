@@ -95,6 +95,7 @@ func showRequirement(ctx context.Context, root string, args []string, out io.Wri
 }
 
 type previewCheck struct {
+	GoGroup      []string `json:"go_group,omitempty"`
 	Project      string   `json:"project"`
 	Revision     string   `json:"revision"`
 	Requirement  string   `json:"requirement"`
@@ -144,6 +145,7 @@ func previewChecks(plans []project.VerificationPlan) []previewCheck {
 	checks := make([]previewCheck, 0, len(plans))
 	for _, plan := range plans {
 		checks = append(checks, previewCheck{
+			GoGroup: plan.GoSelectors(),
 			Project: plan.Root, Revision: plan.Revision, Requirement: plan.Requirement, Criterion: plan.Criterion,
 			Profile: plan.Profile, Selector: plan.Selector, Command: plan.DisplayCommand(),
 			ResultFormat: plan.ResultFormat, MinimumSeverity: plan.MinimumSeverity, MinimumScore: plan.MinimumScore, TimeoutSeconds: plan.TimeoutSeconds, Execution: executionDescription(plan),

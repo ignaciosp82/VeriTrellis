@@ -83,7 +83,7 @@ func printDiff(out io.Writer, report project.RevisionDiff) error {
 	return err
 }
 
-func verifyChanged(ctx context.Context, root, base, approval string, dryRun, explicitOnly bool, format string, out io.Writer) error {
+func verifyChanged(ctx context.Context, root, base, approval string, dryRun, explicitOnly, isolated bool, format string, out io.Writer) error {
 	compare := project.CompareRevisions
 	if explicitOnly {
 		// Explicit selection does not depend on the graph, so a broken graph must not block it.
@@ -92,6 +92,9 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 	report, err := compare(ctx, root, base)
 	if err != nil {
 		return err
+	}
+	if !isolated {
+		project.GroupGoChecks(report.Plans)
 	}
 	const blocked = "BLOCKED: an affected verification profile cannot be prepared"
 	for _, check := range report.Checks {
@@ -126,6 +129,9 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 	}
 	if dryRun {
 		for i, plan := range report.Plans {
+			if err := printGoGroup(out, plan); err != nil {
+				return err
+			}
 			origin := ""
 			if path := report.PlanImpact(i); path != nil {
 				origin = " (inferred via " + impactChain(path) + ")"

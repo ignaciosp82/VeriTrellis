@@ -93,7 +93,7 @@ func (diff RevisionDiff) PlanImpact(i int) []string {
 func (diff RevisionDiff) Approval() string {
 	var digests []string
 	for _, plan := range diff.Plans {
-		digests = append(digests, plan.Approval)
+		digests = append(digests, plan.batchDigest())
 	}
 	return fingerprint(struct {
 		Base, Head string

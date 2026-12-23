@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate [--agent <name>]... [--force] [--check] | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt history --flaky [--all] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | "+releaseUsage+" | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] [--explicit-only] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> [--profile <name>] (--dry-run [--format text|json] | --approve <digest>) | "+suggestUsage+" | vt requests [--all] [--format text|json] | vt requests --id <id> [--approve <digest> [--author <name>] | --reject] [--format text|json] | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate [--agent <name>]... [--force] [--check] | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt history --flaky [--all] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | "+releaseUsage+" | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>] | vt diff [--base <revision>] [--format text|json] | vt verify --all [--isolated] (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--isolated] [--base <revision>] [--explicit-only] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> [--profile <name>] (--dry-run [--format text|json] | --approve <digest>) | "+suggestUsage+" | vt requests [--all] [--format text|json] | vt requests --id <id> [--approve <digest> [--author <name>] | --reject] [--format text|json] | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -206,6 +206,7 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 	changed := flags.Bool("changed", false, "select checks affected by changed files")
 	explicitOnly := flags.Bool("explicit-only", false, "with --changed, skip checks inferred through impact.graph")
 	all := flags.Bool("all", false, "select all configured automated checks")
+	isolated := flags.Bool("isolated", false, "run distinct Go cases separately in a batch")
 	base := flags.String("base", "", "base revision for --changed")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -220,13 +221,16 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 		if *changed || *explicitOnly || *base != "" || *requirement != "" || *criterion != "" || *profile != "" {
 			return errors.New("--all cannot be combined with --changed, --explicit-only, --base, --requirement, --criterion or --profile")
 		}
-		return verifyAll(ctx, root, *approval, *dryRun, *format, out)
+		return verifyAll(ctx, root, *approval, *dryRun, *isolated, *format, out)
 	}
 	if *changed {
 		if *requirement != "" || *criterion != "" || *profile != "" {
 			return errors.New("--changed selects checks without --requirement, --criterion or --profile")
 		}
-		return verifyChanged(ctx, root, *base, *approval, *dryRun, *explicitOnly, *format, out)
+		return verifyChanged(ctx, root, *base, *approval, *dryRun, *explicitOnly, *isolated, *format, out)
+	}
+	if *isolated {
+		return errors.New("--isolated requires --all or --changed")
 	}
 	if *requirement == "" || *criterion == "" || *base != "" || *explicitOnly {
 		return errors.New("select a requirement and criterion, then use --dry-run or --approve <digest>")

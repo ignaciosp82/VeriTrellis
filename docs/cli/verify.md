@@ -6,8 +6,8 @@ Preview and approve automated checks.
 
 ```text
 vt verify --requirement <id> --criterion <id> [--profile <name>] MODE
-vt verify --all MODE
-vt verify --changed [--base <revision>] [--explicit-only] MODE
+vt verify --all [--isolated] MODE
+vt verify --changed [--isolated] [--base <revision>] [--explicit-only] MODE
 MODE = --dry-run [--format text|json] | --approve <digest>
 ```
 
@@ -19,6 +19,7 @@ MODE = --dry-run [--format text|json] | --approve <digest>
 | `--criterion` | Criterion ID for a single check. |
 | `--profile` | Optional when exactly one check matches. Choose a concrete profile or a [reusable group](../configuration.md#automatic-selector-resolution) covering one mapped check. |
 | `--all` | Select all configured automated checks. Review blocked and excluded entries. |
+| `--isolated` | With `--all` or `--changed`, run distinct Go cases separately. Identical checks can still share a launch. This flag does not change Docker or networking policy. |
 | `--changed` | Select checks affected by explicit links to changed files and, with a [dependency graph](../configuration.md#dependency-graph), checks inferred through dependencies. Unlinked files can have unknown impact. |
 | `--explicit-only` | Only with changed selection. Skip inferred checks; they stay listed in the comparison. An invalid dependency graph does not block this selection. |
 | `--base` | Optional ancestor revision. Defaults to git.base_revision or the first parent. Only with changed selection. |
@@ -32,9 +33,12 @@ Use a clean commit, [mapped tests](../test-mappings.md) and an authorized [runne
 
 ## Examples
 
+For [grouped Go checks](../configuration.md#grouping-go-checks), inspect the `Go group` line or the `go_group` array on each grouped JSON check. Each member shows the same filtered command. To investigate shared state or a timeout, preview again with `--isolated` and use the new digest with the same flags.
+
 ```sh
 vt verify --all --dry-run --format json
 vt verify --all --approve DIGEST_FROM_PREVIEW
+vt verify --changed --isolated --dry-run --format json
 vt verify --changed --base HEAD~1 --dry-run
 vt verify --changed --explicit-only --dry-run
 vt verify --requirement DIS-001 --criterion DIS-001-01 --profile negative-discount --dry-run
