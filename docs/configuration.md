@@ -141,7 +141,21 @@ group_by_package = true
 
 With `TestAdd` and `TestCheckout` selected, the command is `go test -json -count=1 -run ^(TestAdd|TestCheckout)$ example.org/store/cart` as an argument array. The filtered tests share a process and a single timeout. Plans must agree on package, flags, executable, revision, environment, timeout and Docker settings. Each filter contains at most 64 distinct cases and 4096 bytes. Standalone commands, explicit subtest profiles, oversized single names and individual verification remain separate. Use [`--isolated`](cli/verify.md) for tests requiring independent processes.
 
-Review membership and arguments before approval. A changed grouping requires a new digest. Each mapping retains its own evidence, including when multiple criteria use one test. Missing, duplicate or incomplete case results prevent passing credit. A failing package currently reports successful siblings as `ERROR` until confirmed in isolation. An explicitly skipped case remains `SKIPPED`.
+Review membership and arguments before approval. A changed grouping requires a new digest. Each mapping retains its own evidence, including when multiple criteria use one test.
+
+Each test gets the outcome that `go test` reports for it:
+
+| In the package run | Recorded |
+| --- | --- |
+| The test passes, and so does the package or another test of the group fails | `PASSED` |
+| The test fails, or one of its subtests does | `FAILED` |
+| The test is skipped | `SKIPPED` |
+| The test does not exist, or a panic or early exit stops it | `ERROR` for that test |
+| The package fails with no failed test: compilation, `TestMain`, an early exit or the `go test` time limit | `ERROR` for every test that passed or did not finish |
+| The output is truncated, malformed, repeated or contradicts the exit code | `ERROR` for the group |
+| The run exceeds the profile timeout | `TIMEOUT` for the group |
+
+The exit code and the duration in each record belong to the shared process, so a `PASSED` record can show exit code 1. If the package also has a cleanup step that can fail, confirm its tests with `--isolated`.
 
 For a cold Go build in Docker, the compiler may exhaust the 64 MiB temporary directory. If this happens, set `ENV GOTMPDIR=/work` in the runner image and pin its new image ID. This uses the existing 128 MiB work volume and leaves the network and mount restrictions in place.
 

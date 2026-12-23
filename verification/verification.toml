@@ -24,6 +24,8 @@ group_by_package = true
 group-boundaries = { selector = "veritrellis/internal/project::TestGoGroupBoundaries" }
 group-evidence = { selector = "veritrellis/internal/project::TestGoGroupEvidenceGuard" }
 group-events = { selector = "veritrellis/internal/project::TestGoGroupIgnoresInformationalEvents" }
+group-mixed-results = { selector = "veritrellis/internal/project::TestGoGroupMixedResults" }
+group-unsafe-results = { selector = "veritrellis/internal/project::TestGoGroupUnsafeResults" }
 go-long-timeout = { selector = "veritrellis/internal/project::TestReusableGoLongTimeout" }
 docker-probe = { selector = "veritrellis/internal/project::TestDockerProbeReportsSlowEngine" }
 

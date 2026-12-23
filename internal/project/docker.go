@@ -161,6 +161,8 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	case isScanner(plan.ResultFormat):
 		output.limit = osvOutputLimit
 		cmd.Stderr = &diagnostics
+	default:
+		output.limit = plan.goOutputLimit()
 	}
 	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" || writesReports || isScanner(plan.ResultFormat) {
 		cmd.Stdout = &output
