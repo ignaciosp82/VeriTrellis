@@ -11,10 +11,13 @@ import (
 	"veritrellis/internal/project"
 )
 
-func verifyAll(ctx context.Context, root, approval string, dryRun bool, format string, out io.Writer) error {
+func verifyAll(ctx context.Context, root, approval string, dryRun, isolated bool, format string, out io.Writer) error {
 	batch, err := project.PrepareAllVerification(ctx, root)
 	if err != nil {
 		return err
+	}
+	if !isolated {
+		project.GroupGoChecks(batch.Plans)
 	}
 	if dryRun {
 		if err := printBatchPreview(out, batch, format); err != nil {
@@ -100,10 +103,21 @@ func displaySelector(selector string) string {
 
 func printSelectedChecks(out io.Writer, plans []project.VerificationPlan) error {
 	for _, plan := range plans {
+		if err := printGoGroup(out, plan); err != nil {
+			return err
+		}
 		if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTest: %s\nTimeout: %d seconds\nExecution: %s\n",
 			plan.Requirement, plan.Criterion, plan.Profile, plan.DisplayCommand(), displaySelector(plan.Selector), plan.TimeoutSeconds, executionDescription(plan)); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func printGoGroup(out io.Writer, plan project.VerificationPlan) error {
+	if selectors := plan.GoSelectors(); len(selectors) > 0 {
+		_, err := fmt.Fprintf(out, "Go group: %q\n", selectors)
+		return err
 	}
 	return nil
 }

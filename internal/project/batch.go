@@ -31,7 +31,7 @@ func (batch VerificationBatch) Approval() string {
 	}
 	digests := make([]string, 0, len(batch.Plans))
 	for _, plan := range batch.Plans {
-		digests = append(digests, plan.Approval)
+		digests = append(digests, plan.batchDigest())
 	}
 	return fingerprint(struct {
 		Mode, Revision string

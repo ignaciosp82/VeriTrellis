@@ -186,7 +186,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	}
 	switch {
 	case plan.ResultFormat == "go-test-json" && result.Outcome != "ERROR":
-		result.Outcome = output.outcome(plan.Selector, result.Outcome)
+		result.readGoResults(plan, output)
 	case plan.ResultFormat == "pytest" && !output.truncated && result.Outcome != "ERROR":
 		result.Outcome = decodePytestOutcome(output.data.Bytes(), plan.Selector, code)
 	case plan.ResultFormat == mutationFormat && result.Outcome == "ERROR":
