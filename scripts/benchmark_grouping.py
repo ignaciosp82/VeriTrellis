@@ -324,15 +324,17 @@ def go_only(configuration):
 
 
 def repository(vt, source, base, repeat, root):
-    def show(revision):
+    def show(revision, file="verification.toml"):
         for name in ("verification", "specs"):
-            result = subprocess.run(["git", "show", f"{revision}:{name}/verification.toml"], cwd=source, capture_output=True, text=True, encoding="utf-8")
+            result = subprocess.run(["git", "show", f"{revision}:{name}/{file}"], cwd=source, capture_output=True, text=True, encoding="utf-8")
             if result.returncode == 0:
                 return result.stdout.replace('"specs/', '"verification/')
-        raise RuntimeError(f"{revision} has no self-verification configuration")
+        raise RuntimeError(f"{revision} has no self-verification {file}")
 
     archive = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=source, check=True, capture_output=True).stdout
     subprocess.run(["tar", "-xf", "-", "-C", str(root)], input=archive, check=True)
+    # Newer tests have no standalone profile, so both layouts run the checks of the older revision.
+    (root / "verification/test-mappings.yaml").write_text(show(base, "test-mappings.yaml"), encoding="utf-8")
     layouts = {"standalone": go_only(show(base)), "grouped": go_only(show("HEAD"))}
     project = Project(vt, root)
     (root / "veritrellis.toml").write_text(layouts["standalone"], encoding="utf-8")
