@@ -62,8 +62,12 @@ func testInventory(ctx context.Context, root string, cfg configuration) ([]local
 	add := func(selector, source, body string) {
 		if !seen[selector] {
 			seen[selector] = true
-			slices.Sort(profiles[selector])
-			tests = append(tests, localTest{Selector: selector, Source: source, Profiles: profiles[selector], label: selector + texts[selector], body: body})
+			runners := profiles[selector]
+			if len(runners) == 0 {
+				runners = cfg.scopedProfiles(selector)
+			}
+			slices.Sort(runners)
+			tests = append(tests, localTest{Selector: selector, Source: source, Profiles: runners, label: selector + texts[selector], body: body})
 		}
 	}
 	modules := map[string]string{}

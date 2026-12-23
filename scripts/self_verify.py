@@ -103,6 +103,9 @@ def summarize(preview, results, passed, counts=None):
     ]
     outcomes = [results.get(check) for check in checks]
     exclusions = [check["reason"] for check in preview.get("excluded", [])]
+    # With reusable scopes configured, vt explains the selector instead.
+    unprofiled = sum(reason == "no configured profile" or reason.startswith("unsupported selector ")
+                     for reason in exclusions)
     missing = outcomes.count(None)
     passing = outcomes.count("PASSED")
     coverage = ""
@@ -120,7 +123,7 @@ def summarize(preview, results, passed, counts=None):
         f"| Blocked during preview | {len(preview.get('blocked', []))} |\n"
         f"| Excluded: manual review | {exclusions.count('manual review')} |\n"
         f"| Excluded: no mapped tests | {exclusions.count('no mapped tests')} |\n"
-        f"| Excluded: no configured profile | {exclusions.count('no configured profile')} |\n\n"
+        f"| Excluded: no configured profile | {unprofiled} |\n\n"
         "See the job log and available report artifacts for details.\n"
     )
 
@@ -206,13 +209,14 @@ class SelectionTest(unittest.TestCase):
         preview = {"checks": [
             {"requirement": "REQ-001", "criterion": criterion, "profile": "smoke"}
             for criterion in ("pass", "fail", "missing")
-        ], "excluded": [{"reason": "manual review"}]}
+        ], "excluded": [{"reason": "manual review"}, {"reason": "no configured profile"},
+                        {"reason": 'unsupported selector "a::b". Check match_prefix for cli-tests or define an explicit profile'}]}
         results = {("REQ-001", "pass", "smoke"): "PASSED", ("REQ-001", "fail", "smoke"): "FAILED"}
         summary = summarize(preview, results, False)
         for expected in (
             "· Failed", "| Selected | 3 |", "| Passed with current evidence | 1 |",
             "| Nonpassing current evidence | 1 |", "| Missing current evidence | 1 |",
-            "| Excluded: manual review | 1 |",
+            "| Excluded: manual review | 1 |", "| Excluded: no configured profile | 2 |",
         ):
             self.assertIn(expected, summary)
 

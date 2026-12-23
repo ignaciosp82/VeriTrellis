@@ -96,6 +96,12 @@ An approved Docker check SHALL execute a Git revision export with networking and
 - **WHEN** the operator requests verification
 - **THEN** VeriTrellis reports `BLOCKED`, starts no local test process, and creates no verification evidence
 
+#### Scenario: EXE-006-03 Tell a slow engine from a missing one
+
+- **GIVEN** a Docker engine that does not answer within the probe limit
+- **WHEN** the operator requests verification
+- **THEN** VeriTrellis reports `BLOCKED`, says that the engine did not answer in time and starts no check
+
 ### Requirement: EXE-007 Verify all configured automated checks
 
 VeriTrellis SHALL preview and execute all criterion checks with configured profiles through an explicitly approved batch, and SHALL run each distinct check command of the batch once while recording evidence for every criterion.
@@ -180,6 +186,12 @@ VeriTrellis SHALL accept opt-in reusable Go, pytest and JUnit XML profiles with 
 - **WHEN** an equivalent reusable declaration replaces a supported profile with the same check name and effective settings
 - **THEN** commands, defaults and evidence matching remain equivalent for the same revision and context and changed execution settings invalidate the match
 
+#### Scenario: EXE-009-04 Apply long Go timeouts
+
+- **GIVEN** a reusable Go profile with a timeout of 600 seconds or more
+- **WHEN** its checks are planned alone or in a group
+- **THEN** the command raises the 10 minute limit of `go test` above the profile timeout, and shorter timeouts keep the same command
+
 ### Requirement: EXE-010 Resolve mapped selectors deterministically
 
 VeriTrellis SHALL resolve mapped selectors against opt-in reusable runner scopes, preserving explicit bindings and requiring an unambiguous selection before approval.
@@ -223,3 +235,9 @@ VeriTrellis SHALL combine compatible opted-in Go checks in approved full and cha
 - **GIVEN** a revalidated local or Docker Go group
 - **WHEN** the approved command completes
 - **THEN** the engine launches once and records each mapping atomically with its own case outcome and gives no passing credit to missing or ambiguous output
+
+#### Scenario: EXE-011-04 Accept informational test events
+
+- **GIVEN** a grouped test that emits attributes or other events that decide no outcome
+- **WHEN** the package run completes
+- **THEN** those events change no outcome and every selected case keeps its own result

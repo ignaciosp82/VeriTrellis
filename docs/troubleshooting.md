@@ -10,6 +10,7 @@ Start with `vt --version`, `vt --help` and `git status --short` in the project r
 | Check excluded | Inspect [requirement details](cli/requirement.md). Compare criterion ID, test selector and profile with the [mapping](test-mappings.md). |
 | Dirty worktree | Review uncommitted changes. Store report output outside the checkout and commit intended changes before collecting evidence. |
 | Execution blocked | Check the selected execution mode, local executable or Docker image. Review the [security model](security.md). |
+| Docker engine did not answer | The local engine took more than 20 seconds to reply. Check that Docker has finished starting and repeat the command. |
 | Approval mismatch | Preview the same selection again and review the new command and revision before approving. |
 | Historical pass but current status pending | Compare the latest attempt with current source, revision, profile and environment. Reimport changed criteria and verify again. |
 | Missing comparison | Fetch the ancestor and collect both revisions in one database. See [diff](cli/diff.md). |

@@ -460,6 +460,9 @@ requirements:
       - id: EXE-006-02
         tests:
           - "veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"
+      - id: EXE-006-03
+        tests:
+          - "veritrellis/internal/project::TestDockerProbeReportsSlowEngine"
   - id: EXE-008
     criteria:
       - id: EXE-008-01
@@ -494,6 +497,9 @@ requirements:
       - id: EXE-009-03
         tests:
           - "veritrellis/internal/project::TestReusableProfileCompatibility"
+      - id: EXE-009-04
+        tests:
+          - "veritrellis/internal/project::TestReusableGoLongTimeout"
   - id: EXE-010
     criteria:
       - id: EXE-010-01
@@ -520,6 +526,10 @@ requirements:
         tests:
           - "veritrellis/internal/project::TestGoGroupEvidenceGuard"
           - "veritrellis/cmd/vt::TestGoGroupApproval"
+      - id: EXE-011-04
+        files: [internal/project/go_test_results.go]
+        tests:
+          - "veritrellis/internal/project::TestGoGroupIgnoresInformationalEvents"
   - id: REG-001
     criteria:
       - id: REG-001-01
@@ -764,3 +774,5 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestSuggestionDecisions"]
       - id: SUG-001-05
         tests: ["veritrellis/internal/project::TestPythonTests"]
+      - id: SUG-001-06
+        tests: ["veritrellis/cmd/vt::TestSelectorScopesInProposals"]

@@ -55,30 +55,15 @@ func (cfg *configuration) resolveMappedProfiles(root string) error {
 			}
 		}
 	}
-	groups := slices.Sorted(maps.Keys(cfg.automatic))
 	cfg.selectionIssues = make(map[string]string)
 	for _, selector := range slices.Sorted(maps.Keys(selectors)) {
-		var candidates, rejected []string
-		for _, name := range groups {
-			group := cfg.automatic[name]
-			if !strings.HasPrefix(selector, group.MatchPrefix) {
-				continue
-			}
-			if strings.IndexFunc(selector, func(r rune) bool { return !strconv.IsPrint(r) }) >= 0 {
-				rejected = append(rejected, name+" (non-printable characters)")
-				continue
-			}
-			profile, err := group.bind(*cfg, selector, group.TimeoutSeconds)
-			if err != nil {
-				rejected = append(rejected, fmt.Sprintf("%s (%v)", name, err))
-				continue
-			}
+		candidates, profiles, rejected := cfg.matchScopes(selector)
+		for i, name := range candidates {
 			key := name + ":" + selector
 			if _, exists := cfg.Profiles[key]; exists {
 				return fmt.Errorf("generated profile %q collides with an explicit name, rename the explicit check", key)
 			}
-			cfg.Profiles[key] = profile
-			candidates = append(candidates, name)
+			cfg.Profiles[key] = profiles[i]
 		}
 		switch {
 		case len(candidates) > 1:
@@ -88,6 +73,38 @@ func (cfg *configuration) resolveMappedProfiles(root string) error {
 		}
 	}
 	return nil
+}
+
+// matchScopes binds a selector to every reusable group whose scope covers it,
+// in name order, and explains the groups that cannot run it.
+func (cfg configuration) matchScopes(selector string) (names []string, profiles []verificationProfile, rejected []string) {
+	for _, name := range slices.Sorted(maps.Keys(cfg.automatic)) {
+		group := cfg.automatic[name]
+		if !strings.HasPrefix(selector, group.MatchPrefix) {
+			continue
+		}
+		if strings.IndexFunc(selector, func(r rune) bool { return !strconv.IsPrint(r) }) >= 0 {
+			rejected = append(rejected, name+" (non-printable characters)")
+			continue
+		}
+		profile, err := group.bind(cfg, selector, group.TimeoutSeconds)
+		if err != nil {
+			rejected = append(rejected, fmt.Sprintf("%s (%v)", name, err))
+			continue
+		}
+		names, profiles = append(names, name), append(profiles, profile)
+	}
+	return names, profiles, rejected
+}
+
+// scopedProfiles names the profiles that a selector without an explicit one
+// gets from the reusable scopes once a criterion maps it.
+func (cfg configuration) scopedProfiles(selector string) []string {
+	names, _, _ := cfg.matchScopes(selector)
+	for i := range names {
+		names[i] += ":" + selector
+	}
+	return names
 }
 
 func (cfg configuration) unsupported(selector string) string {

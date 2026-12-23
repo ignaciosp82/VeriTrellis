@@ -39,3 +39,9 @@ The CLI SHALL rank existing local tests for criteria without tests with a determ
 - **GIVEN** Python files with multi-line strings, nested functions, nested classes, `unittest.TestCase` classes and conditional definitions
 - **WHEN** vt lists the local tests
 - **THEN** it names the tests that pytest collects by default and none that only appear in a string or inside a function
+
+#### Scenario: SUG-001-06 Recognize tests covered by a reusable scope
+
+- **GIVEN** a reusable profile whose `match_prefix` covers an unmapped test
+- **WHEN** a person lists suggestions or reviews a mapping proposal for that test
+- **THEN** vt names the profile that will run it and asks for a new profile only for tests outside every scope
