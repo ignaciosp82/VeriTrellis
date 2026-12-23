@@ -1016,6 +1016,22 @@ Verify individual test cases from any tool that writes JUnit XML. Jest, Vitest, 
 
 **Tracking.** [#39](https://github.com/ignaciosp82/VeriTrellis/issues/39), [#40](https://github.com/ignaciosp82/VeriTrellis/issues/40)
 
+### 13.17. Reusable Verification Profiles and Grouped Execution
+
+**Proposed for [v0.11.0](https://github.com/ignaciosp82/VeriTrellis/milestone/7).** At commit `bbf90c1`, self-verification defines 120 profiles. Of these, 92 repeat the same Go command pattern across four packages. The [current shared-run rules](openspec/specs/safe-execution/spec.md) let multiple criteria reuse one check. The proposal extends this to distinct checks that a runner can execute together and identify individually.
+
+**Profiles and selectors.** A reusable profile defines the runner, execution environment, timeout and isolation policy. The mapping identifies a test by its selector. Resolve a unique compatible profile or request an explicit choice when several match. Keep existing named profiles, custom commands and per-test exceptions usable. A test added to a supported package should need only a mapping when the existing profile covers it. [#135](https://github.com/ignaciosp82/VeriTrellis/issues/135) [#136](https://github.com/ignaciosp82/VeriTrellis/issues/136)
+
+**Execution and evidence.** For example, two mapped Go tests in one package could share a single filtered `go test -json` invocation. Group only compatible plans on the same revision. Preview the exact selection, arguments and execution context. Revalidate every plan before launch and require fresh approval when the selection changes. Offer isolated execution and split groups that exceed command or runner limits. [#137](https://github.com/ignaciosp82/VeriTrellis/issues/137)
+
+Match Go events by package and test, pytest results by node ID and JUnit XML cases by class and name. A completed run can include passes, failures and skips together. Require an unambiguous result for each approved selector and reconcile results with process completion. Treat missing, ambiguous or truncated output conservatively. Record the group's evidence atomically with a separate record for each mapped check. Exercise timeouts, compilation failures, fixture errors and partial reports. [#138](https://github.com/ignaciosp82/VeriTrellis/issues/138) [#139](https://github.com/ignaciosp82/VeriTrellis/issues/139)
+
+**Adoption.** Discovery should inspect tracked project metadata and test declarations without executing project code. Preview proposed profiles and migration edits before explicit application. Preserve custom settings and history, highlight incompatible evidence and make repeat application safe. MCP requests and agent skills should expose the same selection and approval rules as the CLI. [#140](https://github.com/ignaciosp82/VeriTrellis/issues/140) [#141](https://github.com/ignaciosp82/VeriTrellis/issues/141) [#142](https://github.com/ignaciosp82/VeriTrellis/issues/142)
+
+**Acceptance and verification.** Resolve the self-verification configuration path separately on each side of the directory rename. Compare coverage, per-check results, history, gates and badges before and after migration. Exercise single, full and changed runs locally and in Docker. Benchmark identical selections in the repository and a larger fixture with cold and warm caches. Publish profile counts, process launches, elapsed time and peak memory alongside the environment and reproduction steps. The seven package and timeout combinations at the baseline are a planning estimate. Actual group counts depend on isolation and runner compatibility. [#134](https://github.com/ignaciosp82/VeriTrellis/issues/134) [#143](https://github.com/ignaciosp82/VeriTrellis/issues/143) [#144](https://github.com/ignaciosp82/VeriTrellis/issues/144)
+
+**Outside this increment.** General runner plugins, automatic installation of discovered tools and inferring per-test passes from a generic command exit code.
+
 ## 14. First Release Scope (MVP)
 
 The first release focuses on a reliable verification engine. Its scope includes:
