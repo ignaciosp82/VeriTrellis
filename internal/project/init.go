@@ -138,9 +138,19 @@ func loadConfiguration(path, defaultName string) (configuration, bool, error) {
 		return cfg, true, errors.New("configuration must be a regular file")
 	}
 	data, err := os.ReadFile(path)
-	if err == nil {
-		err = toml.Unmarshal(data, &cfg)
+	if err != nil {
+		return cfg, true, err
 	}
+	cfg, err = parseConfiguration(data, defaultName)
+	return cfg, true, err
+}
+
+func parseConfiguration(data []byte, defaultName string) (configuration, error) {
+	var cfg configuration
+	cfg.Project.Name = defaultName
+	cfg.Project.Root = "."
+	cfg.Storage.Database = defaultDatabase
+	err := toml.Unmarshal(data, &cfg)
 	if err == nil && (cfg.Project.Name == "" || cfg.Project.Root != ".") {
 		err = errors.New("project name must be nonempty and project root must be '.'")
 	}
@@ -162,7 +172,7 @@ func loadConfiguration(path, defaultName string) (configuration, bool, error) {
 	if err == nil && len(cfg.ReusableProfiles) > 0 {
 		err = cfg.expandReusableProfiles()
 	}
-	return cfg, true, err
+	return cfg, err
 }
 
 func publishConfiguration(path string, data []byte) error {
