@@ -1,0 +1,31 @@
+name: Grouping benchmark
+on: push
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, args: "--packages 10 --tests 30 --repeat 3"}
+          - {os: ubuntu-latest, args: "--repository 0260020 --repeat 2"}
+          - {os: windows-latest, args: "--packages 4 --tests 20 --repeat 2"}
+          - {os: macos-26-intel, args: "--packages 4 --tests 20 --repeat 2"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version-file: go.mod}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - shell: bash
+        run: |
+          python -m pip install pytest -r examples/http-contract/requirements.txt
+          go build -o "$RUNNER_TEMP/vt.exe" ./cmd/vt
+          (cd examples/go-vulncheck/tools 2>/dev/null && go mod download) || true
+          python -B scripts/benchmark_grouping.py "$RUNNER_TEMP/vt.exe" ${{ matrix.args }}
