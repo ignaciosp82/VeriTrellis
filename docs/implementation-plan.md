@@ -49,7 +49,7 @@ Run `vt requirement IMP-002` and confirm that `IMP-002-01` links to
 For the execution check, work in a disposable Git copy of the source and use
 `verification/verification.toml` as its root `veritrellis.toml`. Commit the fixture,
 initialize it, and import the requirements. Preview the check with
-`vt verify --requirement IMP-002 --criterion IMP-002-01 --profile import-scenario --dry-run`.
+`vt verify --requirement IMP-002 --criterion IMP-002-01 --dry-run`.
 Review the command and rerun it with `--approve <digest>` in place of
 `--dry-run`. Inspect the historical result with `vt requirement IMP-002`.
 Confirm `vt status --format json` reports `IMP-002-01` as verified and
@@ -68,13 +68,13 @@ passes. Inspect the complete report as well as the selected checks.
 For generic Markdown, copy `DESIGN.md` into the disposable Git project
 and add it to `[paths].specifications`. Verify that `vt scan` lists its
 `CA-xxx` headings, and that `vt requirement CA-002` points to the original
-heading after import. Use the `import-markdown` profile for `IMP-002-02`
-to verify that marked examples are excluded.
+heading after import. Verify `IMP-002-02`
+to confirm that marked examples are excluded.
 
 For native YAML, copy `examples/requirements.vt.yaml` into the disposable Git
 project and add it to `[paths].specifications`. Scan, import and inspect
-`REQ-PREFERENCES`. Use the `import-native` profile for `IMP-008-01` and
-`IMP-008-02` to verify accepted input and rejection of an unsupported version.
+`REQ-PREFERENCES`. Verify `IMP-008-01` and
+`IMP-008-02` to confirm accepted input and rejection of an unsupported version.
 
 Record which checks the current binary can perform. As criterion mappings
 and authorized execution become available, use `vt` to run mapped tests and

@@ -10,6 +10,14 @@ Separately, self-verification scans VeriTrellis's own Go module with [govulnchec
 
 The job builds vt from the proposed source, verifies the parent's plan, then imports and verifies the proposed specifications in the same disposable database. The reports use snapshot IDs because verification uses a selected set of project files and a dedicated configuration. See `self-verification-revisions.json` for their source commits. Checks introduced on the proposed revision can lack base evidence. A standalone single-snapshot run has no parent and cannot report evolution.
 
+## Adding a check
+
+A Go test in `cmd/vt` or `internal/` needs only an entry in [`verification/test-mappings.yaml`](../verification/test-mappings.yaml). The [reusable profiles](configuration.md#reusable-profiles) in [`verification/verification.toml`](../verification/verification.toml) find its package by prefix. Mapped tests of one package run in one process, and each criterion gets the result of its own test. Name a test under `checks` only when it needs its own timeout. It then runs apart from the group. Scripts and other tools keep standalone profiles.
+
+The timeout of a group covers all its tests. Raise it when a package gets close to the limit. To investigate one test, preview it with `vt verify --requirement <id> --criterion <id> --dry-run`, or use `--isolated` with `--all`.
+
+A parent from before this layout ran each Go test with a different command, and evidence belongs to a command. For such a parent, `self_verify.py` uses the proposed profiles with the parent's own code, requirements and mappings, so the comparison keeps its base results. Later parents use their own profiles.
+
 ## External pilot evidence
 
 Four mapped checks validate [recorded pilot results](../verification/pilot-receipts.json) offline. These checks cover named published versions. They do not execute the branch binary on a remote provider or predict whether the next release will pass. The HTML pilot cards identify the version and date. The template fingerprint records the local inputs reviewed at capture time. It does not prove that earlier releases shipped that template.
