@@ -4,8 +4,8 @@
 - [x] Verify regression and recovery using the candidate.
 - [x] Assess both tagged revisions with the official candidate.
 - [x] Publish stable from the tested commit and verify its archives.
-- [ ] Exercise the stable templates and refresh pilot evidence.
-- [ ] Update documentation and validate the release change.
+- [x] Exercise the stable templates and refresh pilot evidence.
+- [x] Update documentation and validate the release change.
 
 ## Candidate
 
@@ -19,3 +19,4 @@ The [v0.10.0 workflow](https://github.com/ignaciosp82/VeriTrellis/actions/runs/5
 
 - The pilot confirmed [REGRESSION](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164991216) and [FIXED](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164996440).
 - GitHub Actions passed the [three-platform matrix](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164958091) and recorded the [expected Linux failure](https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164965007).
+- GitLab CE 19.6.3 and Runner 19.7.0 replayed both merge requests with the official Linux amd64 package in a disposable instance. Two earlier jobs failed before running vt because the image download was cut off, and are not used.
