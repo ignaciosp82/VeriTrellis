@@ -1,10 +1,12 @@
 package project
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -62,5 +64,12 @@ func TestLocalTestInventory(t *testing.T) {
 	}
 	if index := slices.IndexFunc(tests, func(test localTest) bool { return test.Selector == "example.com/app::TestRoot" }); !slices.Equal(tests[index].Profiles, []string{"root"}) {
 		t.Fatalf("unexpected profiles: %+v", tests[index])
+	}
+}
+
+func TestInventoryWithoutRepository(t *testing.T) {
+	_, err := projectFiles(context.Background(), t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "run git init first") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }
