@@ -378,6 +378,25 @@ requirements:
     criteria:
       - id: MCP-008-01
         tests: ["veritrellis/cmd/vt::TestManualEvidenceProposal"]
+  - id: MCP-009
+    criteria:
+      - id: MCP-009-01
+        files: [internal/project/agent_request.go, internal/localmcp/requests.go]
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestPreview", "veritrellis/cmd/vt::TestVerificationRequestRunnerGroups"]
+      - id: MCP-009-02
+        files: [internal/project/agent_request.go, cmd/vt/requests.go]
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestGroups"]
+      - id: MCP-009-03
+        files: [internal/project/agent_request.go]
+        tests: ["veritrellis/cmd/vt::TestVerificationRequestGroups"]
+      - id: MCP-009-04
+        files: [internal/project/agent_proposal.go, cmd/vt/requests.go]
+        tests: ["veritrellis/cmd/vt::TestMappingProposalAmbiguity"]
+  - id: AGT-002
+    criteria:
+      - id: AGT-002-01
+        files: [internal/project/agent_skill/references/mcp.md, internal/localmcp/requests.go]
+        tests: ["veritrellis/cmd/vt::TestAgentRequestWorkflow"]
   - id: AGT-001
     criteria:
       - id: AGT-001-01

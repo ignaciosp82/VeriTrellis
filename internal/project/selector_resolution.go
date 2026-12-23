@@ -65,14 +65,23 @@ func (cfg *configuration) resolveMappedProfiles(root string) error {
 			}
 			cfg.Profiles[key] = profiles[i]
 		}
-		switch {
-		case len(candidates) > 1:
-			cfg.selectionIssues[selector] = fmt.Sprintf("ambiguous selector %q matches %s. Choose --profile for a single check or add a named check for batches", selector, strings.Join(candidates, ", "))
-		case len(candidates) == 0 && len(rejected) > 0:
-			cfg.selectionIssues[selector] = fmt.Sprintf("invalid selector %q for %s. Correct the mapping or runner settings", selector, strings.Join(rejected, ", "))
+		if issue := selectionIssue(selector, candidates, rejected); issue != "" {
+			cfg.selectionIssues[selector] = issue
 		}
 	}
 	return nil
+}
+
+// selectionIssue explains why a selector without an explicit profile needs a
+// decision before a batch can run it.
+func selectionIssue(selector string, candidates, rejected []string) string {
+	switch {
+	case len(candidates) > 1:
+		return fmt.Sprintf("ambiguous selector %q matches %s. Choose --profile for a single check or add a named check for batches", selector, strings.Join(candidates, ", "))
+	case len(candidates) == 0 && len(rejected) > 0:
+		return fmt.Sprintf("invalid selector %q for %s. Correct the mapping or runner settings", selector, strings.Join(rejected, ", "))
+	}
+	return ""
 }
 
 // matchScopes binds a selector to every reusable group whose scope covers it,

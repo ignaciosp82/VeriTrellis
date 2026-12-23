@@ -21,7 +21,11 @@ func TestProposalPermissions(t *testing.T) {
 		p.commit(setting)
 		session := p.connect()
 		tools := session.tools()
-		if len(tools) != 11 || tools[tool] == nil || tools["get_request"] == nil {
+		want := 11
+		if tool == "request_verification" {
+			want++ // preview_verification comes with it.
+		}
+		if len(tools) != want || tools[tool] == nil || tools["get_request"] == nil {
 			t.Fatalf("%s offers %d tools", setting, len(tools))
 		}
 		p.configure("")
