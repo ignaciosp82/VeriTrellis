@@ -53,9 +53,9 @@ If the base import is unknown, the original definition cannot be established or 
 ## Examples
 
 ```sh
-git checkout v0.9.0-rc.1
-vt release verify --base v0.8.0 --target v0.9.0-rc.1 --policy release.toml --report-url report.html
-vt release verify --base v0.8.0 --format json > ../release-assessment.json
+git checkout v0.10.0-rc.2
+vt release verify --base v0.9.0 --target v0.10.0-rc.2 --policy release.toml --report-url report.html
+vt release verify --base v0.9.0 --format json > ../release-assessment.json
 ```
 
 ## Example output

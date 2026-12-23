@@ -974,7 +974,7 @@ Give maintainers a consolidated assessment for a release candidate. Current repo
 
 A base import snapshot can establish that a criterion is new. For a revised criterion, both executions must pass and the original definition alone must explain the difference in verification context. The release assessment lists those checks under `scope_changes`. The standalone gate and badges share this proof while reports preserve the raw comparison ([#109](https://github.com/ignaciosp82/VeriTrellis/issues/109)).
 
-**Example.** `vt release verify --base v0.8.0 --target v0.9.0-rc.1 --policy release.toml`
+**Example.** `vt release verify --base v0.9.0 --target v0.10.0-rc.2 --policy release.toml`
 
 **Dependencies.** Revision reports, quality gates and portable evidence for distributed builds.
 
@@ -1132,6 +1132,7 @@ The original plan delivered the MVP in six phases: foundations, requirements eng
 | [v0.7.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.7.0) | Native OSV-Scanner results with `security.minimum_severity` (13.2), govulncheck on VeriTrellis's own Go module, a security badge, and `vt gate` plus badges in the downstream CI templates (13.5). |
 | [v0.8.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.8.0) | Release verification with verified scope changes, `vt history --flaky`, stricter evidence and dependency checks, and [v1.0 stability commitments](docs/stability.md). |
 | [v0.9.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.9.0) | Native govulncheck results and Go modules in the security badge (13.2), gates and badges that recognize verified scope changes (13.10), faster batches, status, MCP pages and release checks on large projects, and builds with Go 1.27.5. |
+| [v0.10.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.10.0) | Mutation reports as evidence and their badge, `vt suggest` for criteria without tests, and agent requests through MCP that a person approves: verification runs, test mappings and manual reviews. |
 
 ## 17. Out of Scope
 
