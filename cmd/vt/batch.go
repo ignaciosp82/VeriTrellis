@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 
 	"veritrellis/internal/project"
 )
@@ -88,10 +89,19 @@ func printBatchPreview(out io.Writer, batch project.VerificationBatch, format st
 	return nil
 }
 
+func displaySelector(selector string) string {
+	for _, r := range selector {
+		if !strconv.IsPrint(r) {
+			return strconv.Quote(selector)
+		}
+	}
+	return selector
+}
+
 func printSelectedChecks(out io.Writer, plans []project.VerificationPlan) error {
 	for _, plan := range plans {
-		if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTimeout: %d seconds\nExecution: %s\n",
-			plan.Requirement, plan.Criterion, plan.Profile, plan.DisplayCommand(), plan.TimeoutSeconds, executionDescription(plan)); err != nil {
+		if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]\nCommand: %q\nTest: %s\nTimeout: %d seconds\nExecution: %s\n",
+			plan.Requirement, plan.Criterion, plan.Profile, plan.DisplayCommand(), displaySelector(plan.Selector), plan.TimeoutSeconds, executionDescription(plan)); err != nil {
 			return err
 		}
 	}

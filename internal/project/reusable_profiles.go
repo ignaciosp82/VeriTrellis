@@ -12,6 +12,7 @@ import (
 )
 
 type reusableProfile struct {
+	MatchPrefix    string   `toml:"match_prefix"`
 	Command        []string `toml:"command"`
 	ResultFormat   string   `toml:"result_format"`
 	TimeoutSeconds int      `toml:"timeout_seconds"`
@@ -43,12 +44,26 @@ func (cfg *configuration) expandReusableProfiles() error {
 		if err := group.expand(cfg); err != nil {
 			return fmt.Errorf("reusable_profiles.%s: %w", name, err)
 		}
+		if group.MatchPrefix != "" {
+			if strings.TrimSpace(name) != name || name == "" || strings.HasPrefix(name, "-") || strings.ContainsAny(name, ":\r\n") {
+				return fmt.Errorf("invalid automatic profile name %q", name)
+			}
+			if cfg.automatic == nil {
+				cfg.automatic = make(map[string]reusableProfile)
+			}
+			cfg.automatic[name] = group
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(cfg.automatic)) {
+		if _, exists := cfg.Profiles[name]; exists {
+			return fmt.Errorf("automatic group %q conflicts with a profile name, rename the group", name)
+		}
 	}
 	return nil
 }
 
 func (group reusableProfile) expand(cfg *configuration) error {
-	if len(group.Checks) == 0 {
+	if len(group.Checks) == 0 && group.MatchPrefix == "" {
 		return fmt.Errorf("checks must contain at least one named selector")
 	}
 	if group.TimeoutSeconds < 1 || group.TimeoutSeconds > 86400 {
@@ -68,6 +83,11 @@ func (group reusableProfile) expand(cfg *configuration) error {
 	if cfg.Security.ExecutionMode == "local" && group.Image != "" {
 		return fmt.Errorf("image requires Docker execution mode")
 	}
+	if group.MatchPrefix != "" {
+		if err := group.validateScope(); err != nil {
+			return err
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(group.Checks)) {
 		if strings.TrimSpace(name) == "" || strings.HasPrefix(name, "-") {
 			return fmt.Errorf("invalid check name %q", name)
@@ -80,16 +100,22 @@ func (group reusableProfile) expand(cfg *configuration) error {
 		if check.TimeoutSeconds != nil {
 			timeout = *check.TimeoutSeconds
 		}
-		command, err := group.commandFor(check.Selector)
+		profile, err := group.bind(*cfg, check.Selector, timeout)
 		if err != nil {
 			return fmt.Errorf("checks.%s: %w", name, err)
 		}
-		cfg.Profiles[name] = verificationProfile{Command: command, Selector: check.Selector, TimeoutSeconds: timeout, Image: group.Image, ResultFormat: group.ResultFormat}
-		if _, err := validateProfile(*cfg, name); err != nil {
-			return fmt.Errorf("checks.%s: %w", name, err)
-		}
+		cfg.Profiles[name] = profile
 	}
 	return nil
+}
+
+func (group reusableProfile) bind(cfg configuration, selector string, timeout int) (verificationProfile, error) {
+	command, err := group.commandFor(selector)
+	if err != nil {
+		return verificationProfile{}, err
+	}
+	profile := verificationProfile{Command: command, Selector: selector, TimeoutSeconds: timeout, Image: group.Image, ResultFormat: group.ResultFormat}
+	return validateDeclaration(cfg, profile)
 }
 
 // Go takes an exact import path and top-level test. Never interpolate a

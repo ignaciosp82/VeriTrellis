@@ -494,6 +494,17 @@ requirements:
       - id: EXE-009-03
         tests:
           - "veritrellis/internal/project::TestReusableProfileCompatibility"
+  - id: EXE-010
+    criteria:
+      - id: EXE-010-01
+        tests:
+          - "veritrellis/cmd/vt::TestSelectorResolution"
+      - id: EXE-010-02
+        tests:
+          - "veritrellis/cmd/vt::TestSelectorAmbiguity"
+      - id: EXE-010-03
+        tests:
+          - "veritrellis/cmd/vt::TestSelectorDiagnostics"
   - id: REG-001
     criteria:
       - id: REG-001-01

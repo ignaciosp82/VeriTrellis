@@ -96,6 +96,36 @@ Only `timeout_seconds` can override shared settings. Both timeouts must be in 1â
 
 Keep `[profiles.<name>]` for custom commands, other formats and per-test exceptions. To move a check between forms, preserve its name, selector and effective arguments and remove the old declaration. Changes to the revision or effective execution plan still require fresh approval. See [the self-verification configuration](../specs/verification.toml) for a working example.
 
+### Automatic selector resolution
+
+To add new tests through mappings alone, set a literal `match_prefix` on a reusable group. It must end in `::`, `/` or `.`. A group with a prefix can omit the checks table.
+
+```toml
+[reusable_profiles.store]
+match_prefix = "example.org/store/cart::"
+command = ["go"]
+result_format = "go-test-json"
+timeout_seconds = 30
+
+[reusable_profiles.views]
+match_prefix = "tests/views/"
+command = ["python"]
+result_format = "pytest"
+timeout_seconds = 45
+```
+
+With those settings, map `example.org/store/cart::TestAdd` directly under a criterion. A preview of that criterion selects `store:example.org/store/cart::TestAdd`. The selector must also pass the runner's validation. Pytest receives an exact node as one argument. For JUnit XML use a class prefix such as `com.example.CartTest::` and a fixed report-producing command.
+
+1. Existing standalone profiles and named checks for the exact selector take precedence. Existing batches retain all such explicit checks.
+2. With one compatible group, the concrete name is `group:selector`. Single, full and changed previews show that name, selector and argument vector. Review the plan before approval.
+3. For an overlap, choose a group with `--profile store` or pass the concrete name for a single check. If a criterion has multiple checks, use a concrete name. For batches, narrow the prefixes or add one named check under the preferred group.
+4. Invalid selectors inside a scope and ambiguous matches block approval of a batch that selects them. A selector outside all scopes has no runner. It is excluded from full runs and reported as `NO_PROFILE` in comparisons. Add a matching scope or an explicit profile.
+
+```sh
+vt verify --requirement CART-001 --criterion CART-001-01 --dry-run
+vt verify --requirement CART-001 --criterion CART-001-01 --profile store --dry-run --format json
+```
+
 ## Dependency graph
 
 Explicit links only cover the files you map. A shared helper that no criterion names has unknown impact. Supply a dependency graph so `vt diff`, `vt verify --changed`, `vt report` and MCP can follow it to the code that uses it. See the [impact graph example](../examples/impact-graph/).

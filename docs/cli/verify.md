@@ -5,7 +5,7 @@ Preview and approve automated checks.
 ## Usage
 
 ```text
-vt verify --requirement <id> --criterion <id> --profile <name> MODE
+vt verify --requirement <id> --criterion <id> [--profile <name>] MODE
 vt verify --all MODE
 vt verify --changed [--base <revision>] [--explicit-only] MODE
 MODE = --dry-run [--format text|json] | --approve <digest>
@@ -17,7 +17,7 @@ MODE = --dry-run [--format text|json] | --approve <digest>
 | --- | --- |
 | `--requirement` | Requirement ID for a single check. |
 | `--criterion` | Criterion ID for a single check. |
-| `--profile` | Matching profile name for a single check. |
+| `--profile` | Optional when exactly one check matches. Choose a concrete profile or a [reusable group](../configuration.md#automatic-selector-resolution) covering one mapped check. |
 | `--all` | Select all configured automated checks. Review blocked and excluded entries. |
 | `--changed` | Select checks affected by explicit links to changed files and, with a [dependency graph](../configuration.md#dependency-graph), checks inferred through dependencies. Unlinked files can have unknown impact. |
 | `--explicit-only` | Only with changed selection. Skip inferred checks; they stay listed in the comparison. An invalid dependency graph does not block this selection. |
