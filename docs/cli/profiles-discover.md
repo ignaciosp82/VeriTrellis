@@ -76,7 +76,7 @@ A candidate is ambiguous, and is not selected by default, when:
 - The repository holds several Python projects, which may need different interpreters.
 - A mapped test in the scope cannot run in the group and would block full verification.
 
-The timeout is always 120 seconds. Edit it, the command or `group_by_package` after
+The timeout is always 120 seconds. Edit it, the command or the [grouping](../configuration.md#grouping-checks) after
 applying. The execution mode is never changed: set it as described in
 [security](../security.md).
 

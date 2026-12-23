@@ -161,6 +161,8 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	case isScanner(plan.ResultFormat):
 		output.limit = osvOutputLimit
 		cmd.Stderr = &diagnostics
+	default:
+		output.limit = plan.goOutputLimit()
 	}
 	if plan.ResultFormat == "go-test-json" || plan.ResultFormat == "pytest" || writesReports || isScanner(plan.ResultFormat) {
 		cmd.Stdout = &output
@@ -212,7 +214,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	case plan.ResultFormat == "go-test-json" && result.Outcome != "ERROR":
 		result.readGoResults(plan, output)
 	case plan.ResultFormat == "pytest" && !output.truncated && result.Outcome != "ERROR":
-		result.Outcome = decodePytestOutcome(output.data.Bytes(), plan.Selector, code)
+		result.readPytestReport(plan, output.data.Bytes())
 	case plan.ResultFormat == mutationFormat && result.Outcome == "ERROR":
 		result.Outcome, result.Mutation = mutationOutcome(nil, nil, plan, result.Outcome, nil)
 	case plan.ResultFormat == mutationFormat:
@@ -226,7 +228,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 		if output.truncated || err != nil {
 			result.Outcome = "ERROR"
 		} else {
-			result.Outcome, result.FailureKind = junitOutcome(reports, plan.Selector, code)
+			result.readJUnitReports(plan, reports)
 		}
 	case isScanner(plan.ResultFormat):
 		result.Outcome, result.Scan = scanOutcome(plan, result, output, diagnostics)

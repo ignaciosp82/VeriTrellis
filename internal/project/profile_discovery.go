@@ -529,7 +529,7 @@ func (scan *profileScan) pythonProjects() {
 	}
 	for _, project := range slices.Sorted(maps.Keys(byProject)) {
 		unit := profileUnit{name: "python", format: "pytest", command: []string{"python"}, tests: byProject[project],
-			notes: []string{"Runs the python on PATH, which needs pytest and the project's dependencies"}}
+			notes: []string{"Runs the python on PATH, which needs pytest and the project's dependencies", "Each test runs in its own process. Set group_by_file = true if tests of a file can share one"}}
 		unit.index()
 		if project != "." {
 			unit.name += "-" + profileSlug(path.Base(project))

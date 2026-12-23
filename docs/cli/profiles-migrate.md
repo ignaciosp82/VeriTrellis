@@ -57,7 +57,7 @@ Approval: af3aa6f2…
 Without `--approve` no file changes. Every profile keeps its name, selector and
 timeout, so mappings, `--profile` and history still work. Comments move with their
 profile. Checks keep running in separate processes: set
-[`group_by_package`](../configuration.md#grouping-go-checks) yourself if you want to
+a [grouping option](../configuration.md#grouping-checks) yourself if you want to
 combine them.
 
 vt migrates `go-test-json`, `pytest` and `junit-xml` profiles when at least two share

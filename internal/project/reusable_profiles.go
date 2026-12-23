@@ -13,6 +13,8 @@ import (
 
 type reusableProfile struct {
 	GroupByPackage bool                     `toml:"group_by_package"`
+	GroupByFile    bool                     `toml:"group_by_file"`
+	GroupByCommand bool                     `toml:"group_by_command"`
 	MatchPrefix    string                   `toml:"match_prefix"`
 	Command        []string                 `toml:"command"`
 	ResultFormat   string                   `toml:"result_format"`
@@ -68,8 +70,17 @@ func (cfg *configuration) expandReusableProfiles() error {
 }
 
 func (group reusableProfile) expand(cfg *configuration) error {
-	if group.GroupByPackage && group.ResultFormat != "go-test-json" {
-		return fmt.Errorf("group_by_package requires go-test-json")
+	for _, option := range []struct {
+		name, format string
+		enabled      bool
+	}{
+		{"group_by_package", "go-test-json", group.GroupByPackage},
+		{"group_by_file", "pytest", group.GroupByFile},
+		{"group_by_command", "junit-xml", group.GroupByCommand},
+	} {
+		if option.enabled && group.ResultFormat != option.format {
+			return fmt.Errorf("%s requires %s", option.name, option.format)
+		}
 	}
 	if len(group.Checks) == 0 && group.MatchPrefix == "" {
 		return fmt.Errorf("checks must contain at least one named selector")
@@ -122,7 +133,7 @@ func (group reusableProfile) bind(cfg configuration, selector string, timeout in
 	if err != nil {
 		return verificationProfile{}, err
 	}
-	profile := verificationProfile{Command: command, Selector: selector, TimeoutSeconds: timeout, Image: group.Image, ResultFormat: group.ResultFormat, groupGo: group.GroupByPackage}
+	profile := verificationProfile{Command: command, Selector: selector, TimeoutSeconds: timeout, Image: group.Image, ResultFormat: group.ResultFormat, groupable: group.GroupByPackage || group.GroupByFile || group.GroupByCommand}
 	return validateDeclaration(cfg, profile)
 }
 

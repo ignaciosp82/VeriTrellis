@@ -20,11 +20,11 @@ Each verification job publishes selected outcomes and exclusions in the
 GitHub Actions summary and retains JSON, standalone HTML and exclusions
 as artifacts. Missing or nonpassing current evidence keeps the job failed.
 
-The separate Docker job runs `EXE-006-01` and the container case of
-`EXE-008-04` with `python scripts/self_verify.py --docker --report <path>`.
-The helper loads the digest-pinned image if needed and configures both
+The separate Docker job runs `EXE-006-01`, the container case of
+`EXE-008-04` and the grouped checks of `EXE-013-05` with `python scripts/self_verify.py --docker --report <path>`.
+The helper loads the digest-pinned image if needed and configures the
 profiles with its local image ID. The approved `vt` plan runs without
-network access or host mounts. The `junit-xml` profile writes its report
+network access or host mounts. The `junit-xml` profiles write their reports
 through `{report_dir}` inside the container, and the helper fails if a
 report reaches the worktree. CI retains the JSON report and requires
 current passing evidence.
