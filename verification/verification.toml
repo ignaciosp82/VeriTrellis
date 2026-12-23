@@ -8,60 +8,40 @@ mappings = ["verification/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+# Go tests of these packages need only a mapping. Each package runs in one
+# process, so the timeout covers all its mapped tests. Checks with their own
+# timeout are named and run apart from the rest.
 [reusable_profiles.cli-tests]
 match_prefix = "veritrellis/cmd/vt::"
 command = ["go"]
 result_format = "go-test-json"
-timeout_seconds = 180
+timeout_seconds = 480
+group_by_package = true
 
-[reusable_profiles.go-batch-tests]
+[reusable_profiles.cli-tests.checks]
+interactive-report = { selector = "veritrellis/cmd/vt::TestInteractiveReport", timeout_seconds = 180 }
+release-verification = { selector = "veritrellis/cmd/vt::TestReleaseVerification", timeout_seconds = 180 }
+evidence-portability = { selector = "veritrellis/cmd/vt::TestEvidencePortability", timeout_seconds = 180 }
+badges-1 = { selector = "veritrellis/cmd/vt::TestBadgeExport", timeout_seconds = 180 }
+badges-2 = { selector = "veritrellis/cmd/vt::TestBadgeUncertainty", timeout_seconds = 180 }
+
+[reusable_profiles.go-tests]
+match_prefix = "veritrellis/internal/"
 command = ["go"]
 result_format = "go-test-json"
 timeout_seconds = 120
 group_by_package = true
 
-[reusable_profiles.go-batch-tests.checks]
-group-boundaries = { selector = "veritrellis/internal/project::TestGoGroupBoundaries" }
-group-evidence = { selector = "veritrellis/internal/project::TestGoGroupEvidenceGuard" }
-group-events = { selector = "veritrellis/internal/project::TestGoGroupIgnoresInformationalEvents" }
-group-mixed-results = { selector = "veritrellis/internal/project::TestGoGroupMixedResults" }
-group-unsafe-results = { selector = "veritrellis/internal/project::TestGoGroupUnsafeResults" }
-case-group-boundaries = { selector = "veritrellis/internal/project::TestCaseGroupBoundaries" }
-pytest-group = { selector = "veritrellis/internal/project::TestPytestGroup" }
-pytest-group-reports = { selector = "veritrellis/internal/project::TestPytestGroupReports" }
-junit-group = { selector = "veritrellis/internal/project::TestJUnitGroup" }
-docker-case-group = { selector = "veritrellis/internal/project::TestDockerCaseGroup" }
-go-long-timeout = { selector = "veritrellis/internal/project::TestReusableGoLongTimeout" }
-migration-layouts = { selector = "veritrellis/internal/project::TestMigrationLayouts" }
-migration-rollback = { selector = "veritrellis/internal/project::TestMigrationRollback" }
-docker-probe = { selector = "veritrellis/internal/project::TestDockerProbeReportsSlowEngine" }
-
-[reusable_profiles.profile-tests]
-command = ["go"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[reusable_profiles.profile-tests.checks]
-profile-expansion = { selector = "veritrellis/internal/project::TestReusableProfileExpansion" }
-profile-validation = { selector = "veritrellis/internal/project::TestReusableProfileValidation" }
-profile-compatibility = { selector = "veritrellis/internal/project::TestReusableProfileCompatibility" }
+[reusable_profiles.go-tests.checks]
+go-native = { selector = "veritrellis/internal/project::TestGoVulncheck", timeout_seconds = 180 }
+impact-graph-traversal = { selector = "veritrellis/internal/project::TestImpactGraphTraversal", timeout_seconds = 60 }
+shared-impact-reach = { selector = "veritrellis/internal/project::TestSharedImpactReach", timeout_seconds = 60 }
+read-git-blob-limit = { selector = "veritrellis/internal/project::TestReadGitBlobLimit", timeout_seconds = 60 }
 
 [profiles.retirement]
 selector = "retirement"
 command = ["python", "-B", "scripts/retirement.py"]
 evidence_type = "test"
-timeout_seconds = 180
-
-[profiles.init-project]
-selector = "veritrellis/cmd/vt::TestInitGitProject"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestInitGitProject$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.interactive-report]
-selector = "veritrellis/cmd/vt::TestInteractiveReport"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestInteractiveReport$", "./cmd/vt"]
-result_format = "go-test-json"
 timeout_seconds = 180
 
 [profiles.cli-reference]
@@ -70,77 +50,17 @@ command = ["python", "-B", "scripts/check_cli_docs.py"]
 evidence_type = "documentation"
 timeout_seconds = 180
 
-[profiles.quality-gates]
-selector = "veritrellis/internal/project::TestQualityGates"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestQualityGates$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
 [profiles.release-assessment]
 selector = "release-assessment"
 command = ["python", "-B", "scripts/release_assessment.py"]
 evidence_type = "test"
 timeout_seconds = 180
 
-[profiles.release-decision]
-selector = "veritrellis/internal/project::TestReleaseDecision"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestReleaseDecision$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.release-verification]
-selector = "veritrellis/cmd/vt::TestReleaseVerification"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestReleaseVerification$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 180
-
-[profiles.osv-outcomes]
-selector = "veritrellis/internal/project::TestOSVOutcomes"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVOutcomes$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.osv-rejects-incoherent-reports]
-selector = "veritrellis/internal/project::TestOSVRejectsIncoherentReports"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVRejectsIncoherentReports$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.osv-profile-settings]
-selector = "veritrellis/internal/project::TestOSVProfileSettings"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVProfileSettings$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.osv-valid-scan]
-selector = "veritrellis/internal/project::TestValidScan"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestValidScan$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.osv-scan-migration]
-selector = "veritrellis/internal/project::TestScanMigration"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestScanMigration$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.osv-scanner-evidence]
-selector = "veritrellis/cmd/vt::TestOSVScannerEvidence"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestOSVScannerEvidence$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
 [profiles.go-live]
 selector = "veritrellis"
 command = ["go", "-C", "examples/go-vulncheck/tools", "tool", "govulncheck", "-format", "json", "-C", "../../..", "./..."]
 result_format = "govulncheck"
 timeout_seconds = 300
-
-[profiles.go-native]
-selector = "veritrellis/internal/project::TestGoVulncheck"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestGoVulncheck$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 180
 
 [profiles.go-vulncheck]
 selector = "examples/go-vulncheck/policy.py::test_go_module"
@@ -154,305 +74,17 @@ command = ["python", "-B", "examples/go-vulncheck/check_vulncheck.py"]
 evidence_type = "analysis"
 timeout_seconds = 300
 
-[profiles.select-importer]
-selector = "veritrellis/cmd/vt::TestExplicitImporter"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestExplicitImporter$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
 [profiles.ci-check-selection]
 selector = "ci-check-selection"
 command = ["python", "scripts/self_verify.py", "--test-selection"]
 evidence_type = "test"
 timeout_seconds = 30
 
-[profiles.verify-approval]
-selector = "veritrellis/cmd/vt::TestApprovedVerification"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestApprovedVerification$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.shared-batch-runs]
-selector = "veritrellis/cmd/vt::TestSharedBatchRuns"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestSharedBatchRuns$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.evidence-portability]
-selector = "veritrellis/cmd/vt::TestEvidencePortability"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidencePortability$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 180
-
-[profiles.indirect-impact]
-selector = "veritrellis/cmd/vt::TestIndirectImpact"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestIndirectImpact$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.indirect-impact-without-graph]
-selector = "veritrellis/cmd/vt::TestIndirectImpactWithoutGraph"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestIndirectImpactWithoutGraph$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.impact-graph-traversal]
-selector = "veritrellis/internal/project::TestImpactGraphTraversal"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImpactGraphTraversal$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 60
-
-[profiles.shared-impact-reach]
-selector = "veritrellis/internal/project::TestSharedImpactReach"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestSharedImpactReach$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 60
-
-[profiles.read-git-blob-limit]
-selector = "veritrellis/internal/project::TestReadGitBlobLimit"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestReadGitBlobLimit$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 60
-
-[profiles.verification-trend]
-selector = "veritrellis/cmd/vt::TestVerificationTrend"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationTrend$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.trend-chart]
-selector = "veritrellis/cmd/vt::TestTrendChart"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestTrendChart$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.evidence-context]
-selector = "veritrellis/internal/project::TestEvidenceContextHashes"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceContextHashes$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
 [profiles.release-package]
 selector = "release-package"
 command = ["python", "scripts/release.py", "self-test"]
 evidence_type = "artifact"
 timeout_seconds = 180
-
-[profiles.import-scenario]
-selector = "veritrellis/cmd/vt::TestImportOpenSpecProject"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportOpenSpecProject$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-markdown]
-selector = "veritrellis/cmd/vt::TestImportGenericMarkdown"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportGenericMarkdown$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-native]
-selector = "veritrellis/cmd/vt::TestImportNativeFormat"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportNativeFormat$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-spec-kit]
-selector = "veritrellis/cmd/vt::TestImportSpecKit"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecKit$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-byte-order-mark]
-selector = "veritrellis/internal/requirements::TestByteOrderMarkIsIgnored"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestByteOrderMarkIsIgnored$", "./internal/requirements"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-grouped-success]
-selector = "veritrellis/internal/requirements::TestSpecKitGroupsSuccessOutcomes"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestSpecKitGroupsSuccessOutcomes$", "./internal/requirements"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-spectorque-subsections]
-selector = "veritrellis/internal/requirements::TestSpecTorqueIgnoresAcceptanceSubsections"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestSpecTorqueIgnoresAcceptanceSubsections$", "./internal/requirements"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-spec-kitty]
-selector = "veritrellis/cmd/vt::TestImportSpecKitty"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecKitty$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-kiro]
-selector = "veritrellis/cmd/vt::TestImportKiro"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportKiro$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-bmad]
-selector = "veritrellis/cmd/vt::TestImportBMAD"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportBMAD$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-zeespec]
-selector = "veritrellis/cmd/vt::TestImportZeeSpec"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportZeeSpec$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.import-spectorque]
-selector = "veritrellis/cmd/vt::TestImportSpecTorque"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestImportSpecTorque$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.pytest-runner]
-selector = "veritrellis/internal/project::TestPytestRunner"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestPytestRunner$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-outcomes]
-selector = "veritrellis/internal/project::TestJUnitOutcomes"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitOutcomes$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-rejects-ambiguous-and-unsafe-reports]
-selector = "veritrellis/internal/project::TestJUnitRejectsAmbiguousAndUnsafeReports"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitRejectsAmbiguousAndUnsafeReports$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-report-directory]
-selector = "veritrellis/internal/project::TestJUnitReportDirectory"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitReportDirectory$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-report-archive]
-selector = "veritrellis/internal/project::TestJUnitReportArchive"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitReportArchive$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-example]
-selector = "veritrellis/cmd/vt::TestJUnitExample"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitExample$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-runner]
-selector = "veritrellis/internal/project::TestJUnitRunner"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitRunner$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-docker-bootstrap]
-selector = "veritrellis/internal/project::TestJUnitDockerBootstrap"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitDockerBootstrap$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-docker-placeholder]
-selector = "veritrellis/internal/project::TestDockerJUnitReportPlaceholder"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestDockerJUnitReportPlaceholder$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.failure-kind-migration]
-selector = "veritrellis/internal/project::TestFailureKindMigration"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestFailureKindMigration$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.evidence-lookup-index]
-selector = "veritrellis/internal/project::TestEvidenceLookupIndex"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceLookupIndex$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.batched-history]
-selector = "veritrellis/internal/project::TestBatchedHistory"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestBatchedHistory$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.junit-failure-kind]
-selector = "veritrellis/cmd/vt::TestJUnitFailureKind"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestJUnitFailureKind$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.docker-unavailable]
-selector = "veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestVerifyBlocksUnavailableDocker$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.revision-comparison]
-selector = "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestChangedVerificationReportsRegression$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-without-project]
-selector = "veritrellis/cmd/vt::TestMCPServerWithoutProject"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMCPServerWithoutProject$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-pagination]
-selector = "veritrellis/internal/localmcp::TestPageRequirementsReturnsEveryRequirementOnce"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestPageRequirementsReturnsEveryRequirementOnce$", "./internal/localmcp"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-cursor-rejection]
-selector = "veritrellis/internal/localmcp::TestPageRequirementsRejectsForeignCursors"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestPageRequirementsRejectsForeignCursors$", "./internal/localmcp"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-page-snapshots]
-selector = "veritrellis/internal/localmcp::TestStatusPagesEvaluateOncePerSnapshot"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesEvaluateOncePerSnapshot$", "./internal/localmcp"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-page-reevaluation]
-selector = "veritrellis/internal/localmcp::TestStatusPagesReevaluateChangedInputs"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesReevaluateChangedInputs$", "./internal/localmcp"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-page-without-token]
-selector = "veritrellis/internal/localmcp::TestStatusPagesWithoutToken"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesWithoutToken$", "./internal/localmcp"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-page-bounds]
-selector = "veritrellis/internal/localmcp::TestStatusPagesBoundSnapshots"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestStatusPagesBoundSnapshots$", "./internal/localmcp"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.status-token]
-selector = "veritrellis/internal/project::TestReadOnlyStatusToken"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestReadOnlyStatusToken$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.verification-history]
-selector = "veritrellis/cmd/vt::TestVerificationHistory"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationHistory$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
 
 [profiles.actions-evolution-summary]
 selector = "actions-evolution-summary"
@@ -564,42 +196,6 @@ evidence_type = "receipt"
 evidence_origin = "github-actions"
 timeout_seconds = 30
 
-[profiles.legacy-evidence]
-selector = "veritrellis/internal/project::TestLegacyEvidenceClassification"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestLegacyEvidenceClassification$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.evidence-support]
-selector = "veritrellis/internal/project::TestEvidenceSupport"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceSupport$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.badges-1]
-selector = "veritrellis/cmd/vt::TestBadgeExport"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestBadgeExport$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 180
-
-[profiles.badges-2]
-selector = "veritrellis/cmd/vt::TestBadgeUncertainty"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestBadgeUncertainty$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 180
-
-[profiles.security-badge]
-selector = "veritrellis/cmd/vt::TestSecurityBadge"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestSecurityBadge$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.dependency-scan-summary]
-selector = "veritrellis/internal/project::TestDependencyScanSummary"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestDependencyScanSummary$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
 [profiles.badges-3]
 selector = "badge-pilot"
 command = ["python", "-B", "scripts/gate_pilot.py"]
@@ -612,164 +208,8 @@ command = ["python", "-B", "scripts/template_gate_pilot.py"]
 evidence_type = "test"
 timeout_seconds = 300
 
-[profiles.agent-skill]
-selector = "veritrellis/cmd/vt::TestIntegrateAgentSkill"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestIntegrateAgentSkill$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.flaky-checks]
-selector = "veritrellis/cmd/vt::TestFlakyChecks"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestFlakyChecks$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
 [profiles.evidence-integrity]
 selector = "evidence-integrity"
 command = ["python", "-B", "scripts/evidence_integrity.py"]
 evidence_type = "test"
 timeout_seconds = 240
-
-[profiles.evidence-integrity-unit]
-selector = "veritrellis/internal/project::TestEvidenceIntegrity"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestEvidenceIntegrity$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.release-history-reads]
-selector = "veritrellis/internal/project::TestReleaseHistoryReads"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestReleaseHistoryReads$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.flaky-listed-attempts]
-selector = "veritrellis/internal/project::TestTestQualityListedAttempts"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestTestQualityListedAttempts$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.flaky-pages]
-selector = "veritrellis/internal/localmcp::TestFlakyChecksPages"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestFlakyChecksPages$", "./internal/localmcp"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.batch-run-groups]
-selector = "veritrellis/cmd/vt::TestBatchRunGroups"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestBatchRunGroups$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mutation-outcomes]
-selector = "veritrellis/internal/project::TestMutationOutcomes"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationOutcomes$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mutation-rejections]
-selector = "veritrellis/internal/project::TestMutationRejectsReports"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationRejectsReports$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mutation-bounds]
-selector = "veritrellis/internal/project::TestMutationSummaryBounds"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationSummaryBounds$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mutation-migration]
-selector = "veritrellis/internal/project::TestMutationMigration"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationMigration$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mutation-evidence]
-selector = "veritrellis/cmd/vt::TestMutationReportEvidence"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationReportEvidence$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mutation-summary]
-selector = "veritrellis/internal/project::TestMutationScoreSummary"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationScoreSummary$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mutation-badge]
-selector = "veritrellis/cmd/vt::TestMutationBadge"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMutationBadge$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-request-disabled]
-selector = "veritrellis/cmd/vt::TestVerificationRequestsDisabled"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationRequestsDisabled$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-request-approval]
-selector = "veritrellis/cmd/vt::TestVerificationRequestApproval"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationRequestApproval$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-request-denied]
-selector = "veritrellis/cmd/vt::TestVerificationRequestDenied"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestVerificationRequestDenied$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-proposal-permissions]
-selector = "veritrellis/cmd/vt::TestProposalPermissions"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestProposalPermissions$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-mapping-proposal]
-selector = "veritrellis/cmd/vt::TestMappingProposal"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMappingProposal$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mcp-review-proposal]
-selector = "veritrellis/cmd/vt::TestManualEvidenceProposal"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestManualEvidenceProposal$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.mapping-edit]
-selector = "veritrellis/internal/project::TestMappingEdit"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestMappingEdit$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.test-inventory]
-selector = "veritrellis/internal/project::TestLocalTestInventory"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestLocalTestInventory$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.suggestion-decisions]
-selector = "veritrellis/cmd/vt::TestSuggestionDecisions"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestSuggestionDecisions$", "./cmd/vt"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.suggestion-ranking]
-selector = "veritrellis/internal/project::TestSuggestionRanking"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestSuggestionRanking$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.python-tests]
-selector = "veritrellis/internal/project::TestPythonTests"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestPythonTests$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120
-
-[profiles.request-outcome-waits]
-selector = "veritrellis/internal/project::TestRequestOutcomeWaits"
-command = ["go", "test", "-json", "-count=1", "-run", "^TestRequestOutcomeWaits$", "./internal/project"]
-result_format = "go-test-json"
-timeout_seconds = 120

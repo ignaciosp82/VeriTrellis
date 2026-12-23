@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 
 
@@ -38,6 +39,23 @@ def install_configuration(root):
     if moved:
         text = text.replace(f'"{LEGACY_CONFIGURATION}/', f'"{CONFIGURATION}/')
     (root / "veritrellis.toml").write_text(text, encoding="utf-8")
+
+
+def standalone_go_profiles(configuration):
+    return {name for name, profile in tomllib.loads(configuration).get("profiles", {}).items()
+            if profile.get("result_format") == "go-test-json"}
+
+
+def align_go_profiles(parent, proposed):
+    """Run a parent from before #143 with the proposed profiles.
+
+    Its standalone Go profiles used other commands, and evidence belongs to a
+    command, so no Go check would match across the migration. The parent keeps
+    its own code, requirements and mappings. Later parents keep their profiles.
+    """
+    text = (proposed / "veritrellis.toml").read_text(encoding="utf-8")
+    if standalone_go_profiles((parent / "veritrellis.toml").read_text(encoding="utf-8")) and not standalone_go_profiles(text):
+        (parent / "veritrellis.toml").write_text(text, encoding="utf-8")
 
 
 def docker_configuration():
@@ -201,6 +219,34 @@ class SelectionTest(unittest.TestCase):
                 self.assertTrue((root / CONFIGURATION / "test-mappings.yaml").is_file())
                 # Checks of the older revision still read their original path.
                 self.assertTrue((root / directory / "test-mappings.yaml").is_file())
+
+    def test_go_checks_need_only_a_mapping(self):
+        directory = Path(__file__).resolve().parents[1] / CONFIGURATION
+        text = (directory / "verification.toml").read_text(encoding="utf-8")
+        self.assertEqual(standalone_go_profiles(text), set())
+        groups = [group for group in tomllib.loads(text)["reusable_profiles"].values()
+                  if group["result_format"] == "go-test-json"]
+        self.assertTrue(all(group["group_by_package"] for group in groups))
+        mapped = set(re.findall(r"veritrellis/[\w/]+::\w+", (directory / "test-mappings.yaml").read_text(encoding="utf-8")))
+        self.assertTrue(mapped)
+        for selector in mapped:
+            self.assertEqual(sum(selector.startswith(group["match_prefix"]) for group in groups), 1, selector)
+        named = {check["selector"] for group in groups for check in group.get("checks", {}).values()}
+        self.assertLessEqual(named, mapped)
+
+    def test_parent_before_the_go_migration(self):
+        legacy = '[profiles.go]\nresult_format = "go-test-json"\n'
+        other = '[profiles.smoke]\nselector = "smoke"\n'
+        migrated = other + '[reusable_profiles.go]\nresult_format = "go-test-json"\n'
+        later = migrated + 'timeout_seconds = 5\n'
+        for parent, proposed, expected in ((legacy, migrated, migrated), (migrated, later, migrated), (legacy, legacy + other, legacy)):
+            with self.subTest(parent=parent, proposed=proposed), tempfile.TemporaryDirectory() as work:
+                before, after = Path(work) / "parent", Path(work) / "proposed"
+                for path, text in ((before, parent), (after, proposed)):
+                    path.mkdir()
+                    (path / "veritrellis.toml").write_text(text, encoding="utf-8")
+                align_go_profiles(before, after)
+                self.assertEqual((before / "veritrellis.toml").read_text(encoding="utf-8"), expected)
 
     def test_container_junit_check_rejects_reports_in_the_worktree(self):
         script = Path(__file__).resolve().parents[1] / "examples/isolation/junit_check.py"
@@ -366,6 +412,7 @@ def verify(source, output, run_data, docker=False, pilots=False, compare_parent=
             with tarfile.open(archive) as base_tree:
                 base_tree.extractall(root, filter="data")
             install_configuration(root)
+            align_go_profiles(root, proposed)
 
         git("init", "--quiet")
         git("config", "--local", "core.autocrlf", "false")

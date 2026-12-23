@@ -762,6 +762,12 @@ requirements:
     criteria:
       - id: CI-010-01
         tests: ["template-gate-pilot"]
+  - id: CI-011
+    criteria:
+      - id: CI-011-01
+        tests: ["ci-check-selection"]
+      - id: CI-011-02
+        tests: ["ci-check-selection"]
   - id: RPT-006
     criteria:
       - id: RPT-006-01
