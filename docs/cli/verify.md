@@ -33,7 +33,7 @@ Use a clean commit, [mapped tests](../test-mappings.md) and an authorized [runne
 
 ## Examples
 
-For [grouped Go checks](../configuration.md#grouping-go-checks), inspect the `Go group` line or the `go_group` array on each grouped JSON check. Each member shows the same filtered command. To investigate shared state or a timeout, preview again with `--isolated` and use the new digest with the same flags.
+For [grouped checks](../configuration.md#grouping-checks), inspect the `Group` line or the `group` array on each grouped JSON check. Each member shows the same command. To investigate shared state or a timeout, preview again with `--isolated` and use the new digest with the same flags.
 
 ```sh
 vt verify --all --dry-run --format json

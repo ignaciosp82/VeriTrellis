@@ -6,3 +6,9 @@ requirements:
       - id: EXE-008-04
         tests:
           - "examples.isolation.junit_check::report_leaves_through_report_dir"
+  - id: EXE-013
+    criteria:
+      - id: EXE-013-05
+        tests:
+          - "examples.isolation.group_check::first_case"
+          - "examples.isolation.group_check::second_case"

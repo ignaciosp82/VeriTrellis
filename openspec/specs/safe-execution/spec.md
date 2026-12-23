@@ -241,3 +241,59 @@ VeriTrellis SHALL combine compatible opted-in Go checks in approved full and cha
 - **GIVEN** a grouped test that emits attributes or other events that decide no outcome
 - **WHEN** the package run completes
 - **THEN** those events change no outcome and every selected case keeps its own result
+
+### Requirement: EXE-012 Attribute grouped Go results to each case
+
+VeriTrellis SHALL read the event stream of a grouped Go run once and record the outcome of each approved case from its own events, giving no passing credit that the stream and the process exit do not support.
+
+#### Scenario: EXE-012-01 Tell the cases of a failing package apart
+
+- **GIVEN** a completed package run with a nonzero exit where some selected cases pass, others fail or are skipped, and some have subtests
+- **WHEN** VeriTrellis reads the events
+- **THEN** each case gets the outcome reported for its exact package and name, a passing case stays `PASSED` beside a failed one, and subtests, other packages and unselected cases decide nothing for it
+
+#### Scenario: EXE-012-02 Give no credit to unsupported results
+
+- **GIVEN** a compilation error, a package failure that no selected case explains, or a missing, unfinished, duplicate, contradictory, malformed or truncated result
+- **WHEN** VeriTrellis settles the group
+- **THEN** a missing or unfinished case is an `ERROR` of its own, an unexplained failure leaves no case `PASSED`, and an unreliable stream makes every case an `ERROR`
+
+#### Scenario: EXE-012-03 Record a mixed group for every mapping
+
+- **GIVEN** an approved batch whose package run mixes outcomes and supports several criteria with one case
+- **WHEN** the run completes, exceeds its timeout or is interrupted
+- **THEN** a completed run records separate evidence for every mapping in one transaction and keeps it in history and reports, a timeout records `TIMEOUT` for every mapping, and an interruption records nothing
+
+### Requirement: EXE-013 Group pytest and JUnit XML checks
+
+VeriTrellis SHALL combine compatible checks of opted-in pytest and JUnit XML profiles in approved full and changed batches, and SHALL record each approved case from its own result in the shared report.
+
+#### Scenario: EXE-013-01 Group only what one process can run
+
+- **GIVEN** pytest nodes and JUnit XML cases of reusable profiles with and without grouping
+- **WHEN** planning a batch
+- **THEN** nodes of one file and cases of one report command share a bounded process with an unchanged execution context, different files, commands, contexts, custom profiles and oversized nodes stay separate, and an option for another runner is rejected
+
+#### Scenario: EXE-013-02 Attribute pytest results to exact nodes
+
+- **GIVEN** a grouped file with passing, failing, skipped and parameterized nodes, fixture errors and missing nodes
+- **WHEN** the process ends
+- **THEN** only the approved nodes run, each gets its own outcome, a missing or duplicate node is an `ERROR` of its own, and a collection error, an interruption, an invalid report, a shared cleanup error or an exit status that no node explains leaves no node `PASSED`
+
+#### Scenario: EXE-013-03 Attribute JUnit XML results to exact cases
+
+- **GIVEN** reports with passing, failing, erroring, skipped, flaky, duplicate and missing cases
+- **WHEN** VeriTrellis reads them for a group
+- **THEN** each approved `classname::name` gets its own outcome with its failure kind, ambiguous or flaky cases are an `ERROR`, other cases create no result, and absent or unsafe reports or an exit status that contradicts them leave every case an `ERROR`
+
+#### Scenario: EXE-013-04 Record both runners in one batch
+
+- **GIVEN** an approved batch with a pytest group and a JUnit XML group
+- **WHEN** the operator runs it with mixed results, without a report and past its timeout
+- **THEN** each group starts one process and every mapping gets its own evidence, with `TIMEOUT` for each check of a group that exceeds its limit
+
+#### Scenario: EXE-013-05 Group checks inside a container
+
+- **GIVEN** grouped checks in Docker mode
+- **WHEN** the shared command runs in the constrained container
+- **THEN** one container returns the report and each check gets the result of its own case

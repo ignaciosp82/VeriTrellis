@@ -59,29 +59,29 @@ func (output *goTestOutput) outcome(selector, processOutcome string) string {
 	return result
 }
 
+// goOutputLimit gives every case of a group the output allowance that it has
+// when it runs alone, within a bound for the whole process.
+func (plan VerificationPlan) goOutputLimit() int {
+	if plan.group == nil || plan.ResultFormat != "go-test-json" {
+		return 0
+	}
+	return min(len(plan.group.selectors)*(4<<20), 64<<20)
+}
+
 func (result *VerificationResult) readGoResults(plan VerificationPlan, output goTestOutput) {
-	if plan.goGroup == nil {
+	if plan.group == nil {
 		result.Outcome = output.outcome(plan.Selector, result.Outcome)
 		return
 	}
-	result.goCases = output.groupOutcomes(plan.goGroup.selectors, result.Outcome)
+	result.cases = output.groupOutcomes(plan.group.selectors, result.Outcome)
 }
 
-func (result VerificationResult) forCheck(plan VerificationPlan) VerificationResult {
-	if plan.goGroup != nil && result.Outcome != "TIMEOUT" {
-		result.Outcome = result.goCases[plan.Selector]
-		if result.Outcome == "" {
-			result.Outcome = "ERROR"
-		}
-		result.goCases = nil
-	}
-	return result
-}
-
-// Require a complete package stream and exactly one terminal event per
-// selected top-level case. A process exit alone never verifies a case. Other
-// actions, such as output or attr, describe a case without deciding it.
-func (output *goTestOutput) groupOutcomes(selectors []string, process string) map[string]string {
+// groupOutcomes reads the package stream once and decides each selected
+// top-level case by its own events. A broken stream decides nothing: it was
+// truncated, malformed, left the package unfinished, repeated a case or
+// contradicts the process exit. Other actions, such as output or attr,
+// describe a case without deciding it.
+func (output *goTestOutput) groupOutcomes(selectors []string, process string) map[string]caseResult {
 	if output.truncated || len(selectors) == 0 {
 		return nil
 	}
@@ -90,6 +90,7 @@ func (output *goTestOutput) groupOutcomes(selectors []string, process string) ma
 	for _, s := range selectors {
 		cases[s] = ""
 	}
+	failedSubtests := make(map[string]bool)
 	scanner := bufio.NewScanner(bytes.NewReader(output.data.Bytes()))
 	scanner.Buffer(make([]byte, 4096), 4<<20)
 	started, complete := false, false
@@ -119,6 +120,12 @@ func (output *goTestOutput) groupOutcomes(selectors []string, process string) ma
 			}
 			continue
 		}
+		if parent, _, subtest := strings.Cut(event.Test, "/"); subtest {
+			if event.Action == "fail" {
+				failedSubtests[pkg+"::"+parent] = true
+			}
+			continue
+		}
 		key := pkg + "::" + event.Test
 		state, selected := cases[key]
 		if !selected {
@@ -132,36 +139,45 @@ func (output *goTestOutput) groupOutcomes(selectors []string, process string) ma
 			if state != "" {
 				return nil
 			}
-			cases[key] = "running"
+			cases[key] = goCaseRunning
 		case "pass", "skip", "fail":
-			if state != "running" {
+			if state != goCaseRunning {
 				return nil
 			}
-			switch event.Action {
-			case "pass":
-				// A failing process may reflect a package-level error.
-				if process == "PASSED" {
-					cases[key] = "PASSED"
-				} else {
-					cases[key] = "ERROR"
-				}
-			case "fail":
-				if process != "FAILED" {
-					return nil
-				}
-				cases[key] = "FAILED"
-			case "skip":
-				cases[key] = "SKIPPED"
-			}
+			cases[key] = map[string]string{"pass": "PASSED", "skip": "SKIPPED", "fail": "FAILED"}[event.Action]
 		}
 	}
 	if scanner.Err() != nil || !complete {
 		return nil
 	}
-	for _, state := range cases {
-		if state == "" || state == "running" {
-			return nil
+	return settleGoCases(cases, failedSubtests, process)
+}
+
+const goCaseRunning = "running"
+
+// settleGoCases reconciles the case results of a complete stream with the
+// process exit. A case that never ran or never finished is an error of its own.
+// A failing process only leaves its passing cases credible when a selected case
+// explains the failure. Otherwise the package itself failed, for example in
+// TestMain or by exiting early.
+func settleGoCases(cases map[string]string, failedSubtests map[string]bool, process string) map[string]caseResult {
+	explained := process == "PASSED"
+	for key, state := range cases {
+		if state == "FAILED" {
+			if process == "PASSED" {
+				return nil
+			}
+			explained = true
+		} else if state != goCaseRunning && failedSubtests[key] {
+			return nil // go test fails the parent of a failing subtest.
 		}
 	}
-	return cases
+	results := make(map[string]caseResult, len(cases))
+	for key, state := range cases {
+		if state == "" || state == goCaseRunning || state == "PASSED" && !explained {
+			state = "ERROR"
+		}
+		results[key] = caseResult{Outcome: state}
+	}
+	return results
 }
