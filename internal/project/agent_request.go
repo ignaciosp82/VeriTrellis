@@ -156,6 +156,13 @@ func (snapshot *verificationSnapshot) requestedChecks(in VerificationRequest) ([
 		if in.Criterion != "" && criterion.ID != in.Criterion || len(criterion.ManualSources) != 0 {
 			continue
 		}
+		if in.Profile == "" {
+			for _, link := range criterion.Tests {
+				if reason := snapshot.cfg.selectionIssues[link.Selector]; reason != "" {
+					return nil, fmt.Errorf("BLOCKED: %s", reason)
+				}
+			}
+		}
 		for _, name := range snapshot.profileNames() {
 			if in.Profile != "" && name != in.Profile || !slices.ContainsFunc(criterion.Tests, func(link TestLink) bool { return link.Selector == snapshot.cfg.Profiles[name].Selector }) {
 				continue

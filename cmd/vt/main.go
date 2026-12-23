@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 		return err
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate [--agent <name>]... [--force] [--check] | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt history --flaky [--all] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | "+releaseUsage+" | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] [--explicit-only] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> --profile <name> (--dry-run [--format text|json] | --approve <digest>) | "+suggestUsage+" | vt requests [--all] [--format text|json] | vt requests --id <id> [--approve <digest> [--author <name>] | --reject] [--format text|json] | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
+		_, err := fmt.Fprintln(out, "Usage: vt init | vt mcp serve [--project <path>] | vt integrate [--agent <name>]... [--force] [--check] | vt scan | vt requirements import [--apply] | vt requirement [--format text|json] <id> | vt history [--format text|json] <requirement-id> | vt history --trend [--limit n] [--format text|json] | vt history --flaky [--all] [--format text|json] | vt status [--format text|json] | vt gate --policy <file> [--base <revision>] [--format text|json] | "+releaseUsage+" | vt badges --output <directory> [--format svg|json|all] [--base <revision>] [--policy <file>] [--report-url <url>] | vt report [--format markdown|json|html] [--base <revision>] [--pilots <file>] [--trend <n>] | vt diff [--base <revision>] [--format text|json] | vt verify --all (--dry-run [--format text|json] | --approve <digest>) | vt verify --changed [--base <revision>] [--explicit-only] (--dry-run [--format text|json] | --approve <digest>) | vt verify --requirement <id> --criterion <id> [--profile <name>] (--dry-run [--format text|json] | --approve <digest>) | "+suggestUsage+" | vt requests [--all] [--format text|json] | vt requests --id <id> [--approve <digest> [--author <name>] | --reject] [--format text|json] | vt evidence add-manual --requirement <id> --criterion <id> --author <name> --result passed|failed --description <text> | vt evidence export --output <file> [--revision <revision>] [--key-env <name>] | vt evidence import [--dry-run] <bundle> | vt evidence keygen --output <file>")
 		return err
 	}
 	if args[0] == "mcp" {
@@ -228,8 +228,8 @@ func verify(ctx context.Context, root string, args []string, out io.Writer) erro
 		}
 		return verifyChanged(ctx, root, *base, *approval, *dryRun, *explicitOnly, *format, out)
 	}
-	if *requirement == "" || *criterion == "" || *profile == "" || *base != "" || *explicitOnly {
-		return errors.New("select a requirement, criterion and profile, then use --dry-run or --approve <digest>")
+	if *requirement == "" || *criterion == "" || *base != "" || *explicitOnly {
+		return errors.New("select a requirement and criterion, then use --dry-run or --approve <digest>")
 	}
 	plan, err := project.PrepareVerification(ctx, root, *requirement, *criterion, *profile)
 	if err != nil {

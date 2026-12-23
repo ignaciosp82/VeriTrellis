@@ -38,6 +38,8 @@ type configuration struct {
 	} `toml:"security,omitempty"`
 	Profiles         map[string]verificationProfile `toml:"profiles,omitempty"`
 	ReusableProfiles map[string]map[string]any      `toml:"reusable_profiles,omitempty"`
+	automatic        map[string]reusableProfile
+	selectionIssues  map[string]string
 	Git              struct {
 		BaseRevision string `toml:"base_revision,omitempty"`
 	} `toml:"git,omitempty"`

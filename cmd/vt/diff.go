@@ -130,8 +130,8 @@ func verifyChanged(ctx context.Context, root, base, approval string, dryRun, exp
 			if path := report.PlanImpact(i); path != nil {
 				origin = " (inferred via " + impactChain(path) + ")"
 			}
-			if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]%s\nCommand: %q\nTimeout: %d seconds\n",
-				plan.Requirement, plan.Criterion, plan.Profile, origin, plan.DisplayCommand(), plan.TimeoutSeconds); err != nil {
+			if _, err := fmt.Fprintf(out, "Selected: %s / %s [%s]%s\nCommand: %q\nTest: %s\nTimeout: %d seconds\n",
+				plan.Requirement, plan.Criterion, plan.Profile, origin, plan.DisplayCommand(), displaySelector(plan.Selector), plan.TimeoutSeconds); err != nil {
 				return err
 			}
 		}

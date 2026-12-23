@@ -136,11 +136,7 @@ func PrepareAllVerification(ctx context.Context, root string) (VerificationBatch
 	}
 	cfg, revision := snapshot.cfg, snapshot.revision
 	batch := VerificationBatch{Revision: revision, Excluded: []BatchCheck{}, Blocked: []BatchCheck{}}
-	profiles := make(map[string][]string)
-	for _, name := range slices.Sorted(maps.Keys(cfg.Profiles)) {
-		selector := cfg.Profiles[name].Selector
-		profiles[selector] = append(profiles[selector], name)
-	}
+	profiles := cfg.profilesBySelector()
 	for _, item := range snapshot.details {
 		for _, criterion := range item.Criteria {
 			scope := BatchCheck{Requirement: item.ID, Criterion: criterion.ID}
@@ -160,9 +156,14 @@ func PrepareAllVerification(ctx context.Context, root string) (VerificationBatch
 			}
 			for _, selector := range slices.Sorted(maps.Keys(selectors)) {
 				scope.Selector = selector
+				if reason := cfg.selectionIssues[selector]; reason != "" {
+					scope.Reason = reason
+					batch.Blocked = append(batch.Blocked, scope)
+					continue
+				}
 				names := profiles[selector]
 				if len(names) == 0 {
-					scope.Reason = "no configured profile"
+					scope.Reason = cfg.unsupported(selector)
 					batch.Excluded = append(batch.Excluded, scope)
 				}
 				for _, name := range names {

@@ -8,6 +8,12 @@ mappings = ["specs/test-mappings.yaml"]
 execution_mode = "local"
 allow_network = true
 
+[reusable_profiles.cli-tests]
+match_prefix = "veritrellis/cmd/vt::"
+command = ["go"]
+result_format = "go-test-json"
+timeout_seconds = 180
+
 [reusable_profiles.profile-tests]
 command = ["go"]
 result_format = "go-test-json"

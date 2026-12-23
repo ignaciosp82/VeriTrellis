@@ -186,7 +186,7 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 			reach = newImpactReach(graph, changed)
 		}
 	}
-	names := slices.Sorted(maps.Keys(cfg.Profiles))
+	bySelector := cfg.profilesBySelector()
 	type profileResult struct {
 		profile resolvedProfile
 		err     error
@@ -243,12 +243,12 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 				case impactPath != nil:
 					check.Impact, check.ImpactPath = "inferred", impactPath
 				}
-				mapped := false
-				for _, name := range names {
-					if cfg.Profiles[name].Selector != selector {
-						continue
-					}
-					mapped = true
+				if reason := cfg.selectionIssues[selector]; reason != "" {
+					check.State, check.Reason = "BLOCKED", reason
+					report.Checks = append(report.Checks, check)
+					continue
+				}
+				for _, name := range bySelector[selector] {
 					check.Profile, check.Reason, check.State = name, "", ""
 					check.BaseEvidence, check.HeadEvidence = 0, 0
 					resolved, ok := profiles[name]
@@ -281,8 +281,11 @@ func compareRevisions(ctx context.Context, root, base string, cfg configuration,
 					}
 					report.Checks = append(report.Checks, check)
 				}
-				if !mapped {
+				if len(bySelector[selector]) == 0 {
 					check.State = "NO_PROFILE"
+					if len(cfg.automatic) > 0 {
+						check.Reason = cfg.unsupported(selector)
+					}
 					report.Checks = append(report.Checks, check)
 				}
 			}

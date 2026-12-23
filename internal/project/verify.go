@@ -80,10 +80,6 @@ func PrepareVerification(ctx context.Context, root, requirementID, criterionID, 
 	if err != nil {
 		return VerificationPlan{}, err
 	}
-	profile, err := resolveProfile(ctx, cfg, profileName)
-	if err != nil {
-		return VerificationPlan{}, err
-	}
 	revision, err := cleanRevision(ctx, root, cfg.Storage.Database)
 	if err != nil {
 		return VerificationPlan{}, err
@@ -97,6 +93,14 @@ func PrepareVerification(ctx context.Context, root, requirementID, criterionID, 
 		return VerificationPlan{}, fmt.Errorf("unknown criterion %q for requirement %q", criterionID, requirementID)
 	}
 	criterion := details.Criteria[index]
+	profileName, err = cfg.selectProfile(criterion, profileName)
+	if err != nil {
+		return VerificationPlan{}, err
+	}
+	profile, err := resolveProfile(ctx, cfg, profileName)
+	if err != nil {
+		return VerificationPlan{}, err
+	}
 	items, err := scanRequirements(root, cfg.Paths.Specifications, cfg.Paths.Importer)
 	if err != nil {
 		return VerificationPlan{}, err
@@ -123,6 +127,11 @@ func verificationConfiguration(root string) (string, configuration, error) {
 	if !exists {
 		return "", configuration{}, errors.New("initialize the project with vt init first")
 	}
+	if len(cfg.automatic) > 0 {
+		if err := cfg.resolveMappedProfiles(root); err != nil {
+			return "", configuration{}, err
+		}
+	}
 	return root, cfg, nil
 }
 
@@ -140,16 +149,20 @@ func baseProfile(cfg configuration, profile verificationProfile) resolvedProfile
 // validateProfile checks the execution policy and the declaration of a profile
 // without resolving its executable or image.
 func validateProfile(cfg configuration, name string) (verificationProfile, error) {
+	profile, ok := cfg.Profiles[name]
+	if !ok {
+		return verificationProfile{}, fmt.Errorf("unknown verification profile %q", name)
+	}
+	return validateDeclaration(cfg, profile)
+}
+
+func validateDeclaration(cfg configuration, profile verificationProfile) (verificationProfile, error) {
 	mode := cfg.Security.ExecutionMode
 	if mode == "docker" && cfg.Security.AllowNetwork {
 		return verificationProfile{}, errors.New("BLOCKED: Docker execution requires allow_network = false")
 	}
 	if mode != "docker" && (mode != "local" || !cfg.Security.AllowNetwork) {
 		return verificationProfile{}, errors.New("BLOCKED: configure offline Docker execution or explicit trusted local mode")
-	}
-	profile, ok := cfg.Profiles[name]
-	if !ok {
-		return verificationProfile{}, fmt.Errorf("unknown verification profile %q", name)
 	}
 	if len(profile.Command) == 0 || profile.Command[0] == "" || profile.TimeoutSeconds < 1 || profile.TimeoutSeconds > 86400 {
 		return verificationProfile{}, errors.New("profile requires a command and a timeout between 1 and 86400 seconds")
@@ -498,7 +511,7 @@ func executeGroup(ctx context.Context, group []VerificationPlan) ([]Verification
 		if revision != plan.Revision {
 			return fmt.Errorf("outcome %s was not recorded because the revision changed", result.Outcome)
 		}
-		cfg, _, err := loadConfiguration(filepath.Join(plan.Root, ConfigFile), filepath.Base(plan.Root))
+		_, cfg, err := verificationConfiguration(plan.Root)
 		if err != nil {
 			return err
 		}
