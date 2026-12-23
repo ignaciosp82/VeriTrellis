@@ -55,18 +55,18 @@ func TestBuyMore(t *testing.T) { t.Fatal("unselected") }
 			t.Fatalf("selection %s: %+v", mode, batch)
 		}
 		for i, check := range batch.Checks {
-			if !slices.Equal(check.GoGroup, []string{"example.org/cart::TestAdd", "example.org/cart::TestBuy"}) || !slices.Contains(check.Command, "^(TestAdd|TestBuy)$") || len(isolated.Checks[i].GoGroup) != 0 {
+			if !slices.Equal(check.Group, []string{"example.org/cart::TestAdd", "example.org/cart::TestBuy"}) || !slices.Contains(check.Command, "^(TestAdd|TestBuy)$") || len(isolated.Checks[i].Group) != 0 {
 				t.Fatalf("%s: %+v", mode, check)
 			}
 		}
-		if out := p.ok("verify", mode, "--dry-run"); !strings.Contains(out, "Go group:") || !strings.Contains(out, "^(TestAdd|TestBuy)$") {
+		if out := p.ok("verify", mode, "--dry-run"); !strings.Contains(out, "Group:") || !strings.Contains(out, "^(TestAdd|TestBuy)$") {
 			t.Fatal(out)
 		}
 		p.blocked("BLOCKED", "verify", mode, "--isolated", "--approve", batch.Approval)
 		p.blocked("BLOCKED", "verify", mode, "--approve", isolated.Approval)
 	}
 	single, _ := selectorPreview(t, p, "--requirement", "ORD-001", "--criterion", "ORD-001-01")
-	if len(single.GoGroup) != 0 || !slices.Contains(single.Command, "^TestBuy$") {
+	if len(single.Group) != 0 || !slices.Contains(single.Command, "^TestBuy$") {
 		t.Fatal(single)
 	}
 	if len(p.evidence()) != 0 {
