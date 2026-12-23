@@ -49,10 +49,14 @@ Listed checks come in pages of up to `limit` (100 by default, at most 500)
 with `total` and `next_cursor`, like `list_requirements`; each check keeps
 all its evidence IDs.
 A default session lists only these queries. Three
-[permissions](../configuration.md#agent-requests) add one request tool each.
+[permissions](../configuration.md#agent-requests) add the request tools.
 `request_verification` records a request to run the mapped
 checks of a `requirement`, optionally one `criterion` or `profile`, with a
-`reason`, and runs nothing. `propose_mapping` records a proposal to link existing
+`reason`, and runs nothing. `profile` accepts a reusable group, and `isolated: true`
+asks for separate launches of distinct cases. `preview_verification` takes the same
+selection and returns the resolved `checks`, with `group` for the cases that share a
+launch, the `excluded` criteria and the `blocked` checks, with the `candidates` of an
+ambiguous selector. It records nothing and returns no approval. `propose_mapping` records a proposal to link existing
 `tests` to a `criterion`, and changes no file. `propose_manual_evidence` drafts the
 `result` and `description` of a manual review, and records no evidence. Each one
 returns a request ID. A person decides with [vt requests](requests.md), and

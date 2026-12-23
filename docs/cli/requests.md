@@ -57,6 +57,12 @@ environment. The approved run records the same evidence as
 [vt verify](verify.md) and stores the result and evidence ID of each check in
 the request, where the agent reads them.
 
+Compatible checks of a [reusable group](../configuration.md#grouping-checks)
+share one launch, shown in the `Group` line. The digest covers the exact group,
+and each check still gets its own result. A request with the line `Isolated` runs
+them separately. `Excluded` lines show what the agent's selection covers but
+cannot run, such as a criterion without tests.
+
 ### Test links
 
 A `mapping` proposal links existing tests to a criterion. The review shows the diff
@@ -79,6 +85,9 @@ change and nothing else. Commit it yourself, then verify the criterion: the link
 not evidence. You can decide several proposals before committing. Each approval
 covers the current content of the file, so review the next one after the
 previous is applied.
+
+A note warns you when verification would block the new link, for example because
+two reusable groups match the test.
 
 ### Manual reviews
 
