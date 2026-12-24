@@ -136,7 +136,7 @@ func runDocker(ctx context.Context, plan VerificationPlan) (VerificationResult, 
 	defer snapshot.Close()
 	archive := exec.CommandContext(runCtx, "git", "archive", "--format=tar", plan.Revision)
 	archive.Dir = plan.Root
-	archive.Env = gitReadEnvironment()
+	archive.Env = gitReadEnvironment(runCtx, plan.Root)
 	archive.Stdout = &boundedArchive{writer: snapshot, remaining: 128 << 20}
 	if err := archive.Run(); err != nil {
 		if errors.Is(runCtx.Err(), context.DeadlineExceeded) {

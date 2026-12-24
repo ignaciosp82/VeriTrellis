@@ -1,6 +1,7 @@
 package project
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +12,10 @@ import (
 func discover(root string) (Initialization, error) {
 	result := Initialization{GitRoot: findGitRoot(root)}
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrPermission) && path != root {
+			// A database container, for example, keeps a private data directory here.
+			return fs.SkipDir
+		}
 		if err != nil {
 			return err
 		}

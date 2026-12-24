@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"database/sql"
@@ -64,7 +65,14 @@ type GateException struct {
 
 func ReadGatePolicy(reader io.Reader) (GatePolicy, error) {
 	var p GatePolicy
-	if err := toml.NewDecoder(reader).DisallowUnknownFields().Decode(&p); err != nil {
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return p, err
+	}
+	if err := toml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, byteOrderMark))).DisallowUnknownFields().Decode(&p); err != nil {
+		if unknown, ok := errors.AsType[*toml.StrictMissingError](err); ok {
+			return p, fmt.Errorf("unsupported setting %s", strings.Join(unknown.Errors[0].Key(), "."))
+		}
 		return p, err
 	}
 	min, max := p.Rules.Minimum, p.Rules.Maximum

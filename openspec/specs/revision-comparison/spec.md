@@ -17,6 +17,12 @@ VeriTrellis SHALL distinguish a regression from a preexisting failure or a missi
 - **WHEN** an approved changed batch records a comparable failure on the head and the operator runs `vt diff`
 - **THEN** the CLI reports a regression with the base and head evidence
 
+#### Scenario: REG-001-02 Explain a base missing from a shallow clone
+
+- **GIVEN** a shallow clone without the base commit
+- **WHEN** the user compares revisions
+- **THEN** the error says that the clone is shallow and how to fetch the history
+
 ### Requirement: REG-002 Select affected checks
 
 `vt verify --changed` SHALL select configured checks through explicit file relationships and require approval of the exact batch.

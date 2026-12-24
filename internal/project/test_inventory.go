@@ -116,7 +116,7 @@ func projectFiles(ctx context.Context, root string) ([]string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
 		"ls-files", "--cached", "--others", "--exclude-standard", "-z")
-	cmd.Dir, cmd.Env = root, gitReadEnvironment()
+	cmd.Dir, cmd.Env = root, gitWorktreeEnvironment(ctx, root)
 	output, err := cmd.Output()
 	if err != nil {
 		var exit *exec.ExitError

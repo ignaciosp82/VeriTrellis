@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/pelletier/go-toml/v2"
 )
 
 // appendProfileGroups adds reusable groups at the end of a configuration and
@@ -37,10 +35,10 @@ func appendProfileGroups(data []byte, groups map[string]reusableProfile) ([]byte
 	after := []byte(text.String())
 
 	var before, got map[string]any
-	if err := toml.Unmarshal(data, &before); err != nil {
+	if err := unmarshalTOML(data, &before); err != nil {
 		return nil, err
 	}
-	if err := toml.Unmarshal(after, &got); err != nil {
+	if err := unmarshalTOML(after, &got); err != nil {
 		return nil, fmt.Errorf("vt cannot extend the layout of this configuration: %w", err)
 	}
 	added, _ := got["reusable_profiles"].(map[string]any)

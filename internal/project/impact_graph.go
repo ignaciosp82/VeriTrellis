@@ -177,9 +177,10 @@ var errBlobTooLarge = errors.New("blob too large")
 
 // readGitBlob reads a committed regular file without loading more than limit bytes.
 func readGitBlob(ctx context.Context, root, object string, limit int64) ([]byte, error) {
+	env := gitReadEnvironment(ctx, root)
 	git := func(args ...string) *exec.Cmd {
 		cmd := exec.CommandContext(ctx, "git", args...)
-		cmd.Dir, cmd.Env = root, gitReadEnvironment()
+		cmd.Dir, cmd.Env = root, env
 		return cmd
 	}
 	kind, err := git("cat-file", "-t", object).Output()

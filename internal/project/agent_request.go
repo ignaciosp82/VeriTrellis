@@ -438,7 +438,7 @@ func headRevision(ctx context.Context, root string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--verify", "HEAD")
-	cmd.Dir, cmd.Env = root, gitReadEnvironment()
+	cmd.Dir, cmd.Env = root, gitReadEnvironment(ctx, root)
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("resolve Git commit: %w", err)

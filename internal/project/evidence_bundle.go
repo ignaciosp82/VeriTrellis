@@ -21,8 +21,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/pelletier/go-toml/v2"
 )
 
 const (
@@ -195,7 +193,7 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 			return ExportResult{}, err
 		}
 		var historical configuration
-		if err := toml.Unmarshal(content, &historical); err != nil {
+		if err := unmarshalTOML(content, &historical); err != nil {
 			return ExportResult{}, err
 		}
 		mappings = historical.Paths.Mappings
@@ -216,7 +214,7 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 		}
 
 		for _, criterion := range item.Criteria {
-			stable := !strings.HasPrefix(item.ID, "local:") && !strings.HasPrefix(criterion.ID, "local:")
+			stable := !strings.HasPrefix(item.ID, localPrefix) && !strings.HasPrefix(criterion.ID, localPrefix)
 			for _, evidence := range criterion.Evidence {
 				if evidence.Revision != revision {
 					continue
@@ -595,7 +593,7 @@ func validateRecords(records bundleRecords, revision string) error {
 			return fmt.Errorf("invalid or repeated evidence identifier %q", uid)
 		}
 		seen[uid] = true
-		if requirement == "" || criterion == "" || strings.HasPrefix(requirement, "local:") || strings.HasPrefix(criterion, "local:") {
+		if requirement == "" || criterion == "" || strings.HasPrefix(requirement, localPrefix) || strings.HasPrefix(criterion, localPrefix) {
 			return fmt.Errorf("evidence %s has no stable requirement and criterion IDs", uid)
 		}
 		if recordRevision != revision {
@@ -679,10 +677,10 @@ func resolveCommit(ctx context.Context, root, revision string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "rev-parse", "--verify", "--quiet", "--end-of-options", revision+"^{commit}")
 	cmd.Dir = root
-	cmd.Env = gitReadEnvironment()
+	cmd.Env = gitReadEnvironment(ctx, root)
 	output, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("cannot resolve revision %q", revision)
+		return "", fmt.Errorf("cannot resolve revision %q%s", revision, shallowHint(ctx, root))
 	}
 	return strings.TrimSpace(string(output)), nil
 }

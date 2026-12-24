@@ -29,6 +29,9 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestInitGitProject"]
       - id: INIT-001-02
         tests: ["veritrellis/cmd/vt::TestInitGitProject"]
+      - id: INIT-001-03
+        files: [internal/project/discovery.go, internal/project/init.go, internal/project/storage.go]
+        tests: ["veritrellis/cmd/vt::TestInitInEverydayDirectories"]
   - id: IMP-003
     criteria:
       - id: IMP-003-01
@@ -64,6 +67,9 @@ requirements:
         tests: ["acceptance-links"]
       - id: TRC-002-01
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+      - id: TRC-002-03
+        files: [internal/project/mappings.go, internal/project/traceability.go]
+        tests: ["veritrellis/cmd/vt::TestMappingsWithoutIDs"]
   - id: TRC-003
     criteria:
       - id: TRC-003-01
@@ -76,6 +82,14 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EVD-001-02
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EVD-001-03
+        files: [internal/project/revision.go]
+        tests:
+          - "veritrellis/cmd/vt::TestWorktreeAgreesWithGit"
+          - "veritrellis/internal/project::TestGitEnvironmentKeepsOnlyChosenSettings"
+      - id: EVD-001-04
+        files: [internal/project/storage.go]
+        tests: ["veritrellis/internal/project::TestReadAfterInterruptedWrite"]
   - id: EVD-002
     criteria:
       - id: EVD-002-01
@@ -643,6 +657,9 @@ requirements:
       - id: REG-001-01
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: REG-001-02
+        files: [internal/project/revision.go]
+        tests: ["veritrellis/cmd/vt::TestShallowCloneExplainsMissingBase"]
   - id: REG-002
     criteria:
       - id: REG-002-01
