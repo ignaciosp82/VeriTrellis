@@ -23,8 +23,9 @@ func readJUnitFixture(t *testing.T, name string) []reportFile {
 }
 
 // TestJUnitOutcomes normalizes reports captured from pytest, Node, Vitest,
-// Jest, gotestsum, Maven Surefire, Gradle, PHPUnit and .NET (xUnit with
-// JunitXml.TestLogger), plus the documented Surefire rerun shape. FAILED cases
+// Jest, gotestsum, Maven Surefire, Gradle, PHPUnit, .NET (xUnit with
+// JunitXml.TestLogger), Minitest, RSpec, Mocha, Playwright, Bun, GoogleTest
+// and CTest, plus the documented Surefire rerun shape. FAILED cases
 // also name the element that failed them; pytest, Surefire and PHPUnit report
 // both failure and error elements.
 func TestJUnitOutcomes(t *testing.T) {
@@ -77,6 +78,35 @@ func TestJUnitOutcomes(t *testing.T) {
 		{"dotnet.xml", "App.Tests.CartTests::Fail", 1, "FAILED (failure)"},
 		{"dotnet.xml", "App.Tests.CartTests::Boom", 1, "FAILED (failure)"},
 		{"dotnet.xml", "App.Tests.CartTests::Skip", 0, "SKIPPED"},
+		{"minitest.xml", "CartTest::test_pass", 0, "PASSED"},
+		{"minitest.xml", "CartTest::test_fail", 1, "FAILED (failure)"},
+		{"minitest.xml", "CartTest::test_err", 1, "FAILED (error)"},
+		{"minitest.xml", "CartTest::test_skip", 0, "SKIPPED"},
+		{"rspec.xml", "a_spec::cart pass", 0, "PASSED"},
+		{"rspec.xml", "a_spec::cart fail", 1, "FAILED (failure)"},
+		{"rspec.xml", "a_spec::cart pend", 0, "SKIPPED"},
+		{"rspec.xml", "a_spec::cart dup", 0, "ERROR"},
+		{"mocha.xml", "s::flaky", 1, "ERROR"},
+		{"mocha.xml", "s::fail", 1, "FAILED (failure)"},
+		{"mocha.xml", "s::pending", 0, "SKIPPED"},
+		{"playwright.xml", "p/a.spec.js::s › pass", 0, "PASSED"},
+		{"playwright.xml", "p/a.spec.js::s › fail", 1, "FAILED (error)"},
+		{"playwright.xml", "p/a.spec.js::s › fixme", 0, "SKIPPED"},
+		{"bun.xml", "s::pass", 0, "PASSED"},
+		{"bun.xml", "s::todo", 0, "SKIPPED"},
+		{"bun.xml", "s::flaky", 0, "ERROR"},
+		{"gtest.xml", "S::Pass", 0, "PASSED"},
+		{"gtest.xml", "S::Skip", 0, "SKIPPED"},
+		// GoogleTest and CTest mark disabled tests only with an attribute.
+		{"gtest.xml", "S::DISABLED_Off", 0, "SKIPPED"},
+		{"ctest.xml", "all::all", 0, "PASSED"},
+		{"ctest.xml", "off::off", 0, "SKIPPED"},
+		{"ctest.xml", "skipped::skipped", 0, "SKIPPED"},
+		// jest-junit writes a todo like a pass that took no time.
+		{"jest-todo.xml", "s pass::s pass", 0, "PASSED"},
+		{"jest-todo.xml", "s todo::s todo", 0, "ERROR"},
+		{"jest-todo.xml", "s skip::s skip", 0, "SKIPPED"},
+		{"jest-todo.xml", "s fail::s fail", 1, "FAILED (failure)"},
 	} {
 		if got := ResultLabel(junitOutcome(readJUnitFixture(t, tt.fixture), tt.selector, tt.exit)); got != tt.want {
 			t.Errorf("%s %s exit %d: got %s, want %s", tt.fixture, tt.selector, tt.exit, got, tt.want)

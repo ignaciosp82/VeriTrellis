@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CartTest" filepath="t_test.rb" skipped="1" failures="1" errors="1" tests="5" assertions="2" time="8.057699994878931e-05">
+    <testcase name="test_pass" lineno="4" classname="CartTest" assertions="1" time="1.1264000022492837e-05" file="t_test.rb">
+    </testcase>
+    <testcase name="test_skip" lineno="7" classname="CartTest" assertions="0" time="1.4437000004363654e-05" file="t_test.rb">
+    <skipped type="Minitest::Skip"/>
+    </testcase>
+    <testcase name="test_fail" lineno="5" classname="CartTest" assertions="1" time="1.3853999917046167e-05" file="t_test.rb">
+    <failure type="Minitest::Assertion" message="Expected false to be truthy.">
+Failure:
+test_fail(Minitest::Result) [t_test.rb:5]:
+Expected false to be truthy.
+    </failure>
+    </testcase>
+    <testcase name="test_err" lineno="6" classname="CartTest" assertions="0" time="3.95270000126402e-05" file="t_test.rb">
+    <error type="RuntimeError" message="RuntimeError: x...">
+Failure:
+test_err(Minitest::Result) [t_test.rb:6]:
+RuntimeError: x
+    t_test.rb:6:in `test_err'
+    </error>
+    </testcase>
+    <testcase name="test_empty" lineno="8" classname="CartTest" assertions="0" time="1.4949999922464485e-06" file="t_test.rb">
+    </testcase>
+  </testsuite>
+</testsuites>

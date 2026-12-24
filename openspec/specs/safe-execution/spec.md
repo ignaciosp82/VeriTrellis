@@ -148,7 +148,7 @@ VeriTrellis SHALL use JUnit XML reports written during an approved execution to 
 
 #### Scenario: EXE-008-01 Normalize JUnit XML case outcomes
 
-- **GIVEN** JUnit XML reports from pytest, Node, Vitest, Jest, gotestsum, Maven Surefire, Gradle, PHPUnit and .NET with passing, failing, erroring, skipped and flaky cases
+- **GIVEN** JUnit XML reports from pytest, Node, Vitest, Jest, gotestsum, Maven Surefire, Gradle, PHPUnit, .NET, Minitest, RSpec, Mocha, Playwright, Bun, GoogleTest and CTest with passing, failing, erroring, skipped and flaky cases
 - **WHEN** VeriTrellis evaluates a `classname::name` selector with the process exit status
 - **THEN** it records passing, failing and skipped outcomes only when the case and exit status agree, and records an error otherwise
 
@@ -175,6 +175,12 @@ VeriTrellis SHALL use JUnit XML reports written during an approved execution to 
 - **GIVEN** JUnit XML reports from pytest, Maven Surefire and PHPUnit where one case fails with a `failure` element and another with an `error` element
 - **WHEN** VeriTrellis records the failed cases and the operator reads status, history and reports
 - **THEN** both outcomes stay `FAILED`, each records its element as the failure kind, text output shows it as `FAILED (failure)` or `FAILED (error)` and JSON output as `failure_kind`, and evidence recorded before the kind existed still reads without one
+
+#### Scenario: EXE-008-06 Give no credit to a test that did not run
+
+- **GIVEN** a disabled GoogleTest or CTest case marked only by an attribute, or a Jest `test.todo` that the report lists but does not count
+- **WHEN** VeriTrellis evaluates it with exit status 0
+- **THEN** it records the disabled case as skipped and the todo as an error
 
 ### Requirement: EXE-009 Share runner settings across explicit checks
 

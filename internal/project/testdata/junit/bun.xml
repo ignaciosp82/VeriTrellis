@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="7" assertions="0" failures="0" skipped="4" time="0.002905583">
+  <testsuite name="a.test.js" file="a.test.js" tests="7" assertions="0" failures="0" skipped="4" time="0.001055856" hostname="host" timestamp="2026-12-24T11:34:03.174Z">
+    <testsuite name="s" file="a.test.js" line="2" tests="7" assertions="0" failures="0" skipped="4" time="0" hostname="host" timestamp="2026-12-24T11:34:03.174Z">
+      <testcase name="pass" classname="s" time="0.000009" file="a.test.js" line="2" assertions="0" />
+      <testcase name="skip" classname="s" time="0" file="a.test.js" line="2" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="todo" classname="s" time="0" file="a.test.js" line="2" assertions="0">
+        <skipped message="TODO" />
+      </testcase>
+      <testcase name="todofn" classname="s" time="0" file="a.test.js" line="2" assertions="0">
+        <skipped message="TODO" />
+      </testcase>
+      <testcase name="iff" classname="s" time="0" file="a.test.js" line="2" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="failing" classname="s" time="0.000027" file="a.test.js" line="2" assertions="0" />
+      <testcase name="flaky" classname="s" time="0.000001" file="a.test.js" line="2" assertions="0">
+        <flakyFailure type="Error" message="f">Error: f&#10;      at a.test.js:2:256&#10;</flakyFailure>
+      </testcase>
+    </testsuite>
+  </testsuite>
+</testsuites>

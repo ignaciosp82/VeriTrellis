@@ -1,0 +1,16 @@
+<testsuite name="Mocha Tests" tests="7" failures="0" errors="2" skipped="2" timestamp="Thu, 24 Dec 2026 11:33:17 GMT" time="0.003">
+<testcase classname="s" name="pass" file="m/a.js" time="0"/>
+<testcase classname="s" name="fail" file="m/a.js" time="0"><failure>x
+Error: x
+    at Context.&#x3C;anonymous&#x3E; (m/a.js:2:60)
+    at process.processImmediate (node:internal/timers:484:21)</failure></testcase>
+<testcase classname="s" name="skip" file="m/a.js" time="0"><skipped/></testcase>
+<testcase classname="s" name="pending" file="m/a.js" time="0"><skipped/></testcase>
+<testcase classname="s" name="ctx" file="m/a.js" time="0"><skipped/></testcase>
+<testcase classname="s" name="flaky" file="m/a.js" time="0"/>
+<testcase classname="h" name="ok" file="m/a.js" time="0"/>
+<testcase classname="h" name="&#x22;after all&#x22; hook for &#x22;ok&#x22;" file="m/a.js" time="0"><failure>after
+Error: after
+    at Context.&#x3C;anonymous&#x3E; (m/a.js:3:37)
+    at process.processImmediate (node:internal/timers:484:21)</failure></testcase>
+</testsuite>

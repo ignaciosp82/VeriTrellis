@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="4"
+	failures="0"
+	disabled="1"
+	skipped="1"
+	hostname="host"
+	time="0"
+	timestamp="2026-12-24T11:33:22"
+	>
+	<testcase name="all" classname="all" time="0.00189053" status="run">
+		<properties/>
+		<system-out>Running main() from ./googletest/src/gtest_main.cc
+[==========] Running 4 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 4 tests from S
+[ RUN      ] S.Pass
+[       OK ] S.Pass (0 ms)
+[ DISABLED ] S.DISABLED_Off
+[ RUN      ] S.Skip
+a.cc:2: Skipped
+x
+
+[  SKIPPED ] S.Skip (0 ms)
+[ RUN      ] S.Late
+[       OK ] S.Late (0 ms)
+[ RUN      ] S.Fail
+[       OK ] S.Fail (0 ms)
+[----------] 4 tests from S (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 4 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 3 tests.
+[  SKIPPED ] 1 test, listed below:
+[  SKIPPED ] S.Skip
+
+  YOU HAVE 1 DISABLED TEST
+
+</system-out>
+	</testcase>
+	<testcase name="off" classname="off" time="0" status="disabled">
+		<properties/>
+		<system-out>Disabled</system-out>
+	</testcase>
+	<testcase name="skipped" classname="skipped" time="0.00180289" status="notrun">
+		<skipped message="SKIP_RETURN_CODE=77"/>
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="wf" classname="wf" time="0.00104959" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+</testsuite>

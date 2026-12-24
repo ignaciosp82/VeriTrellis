@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="5" failures="0" disabled="1" errors="0" time="0." timestamp="2026-12-24T11:33:22.699" name="AllTests">
+  <testsuite name="S" tests="5" failures="0" disabled="1" skipped="1" errors="0" time="0." timestamp="2026-12-24T11:33:22.699">
+    <testcase name="Pass" file="a.cc" line="2" status="run" result="completed" time="0." timestamp="2026-12-24T11:33:22.699" classname="S" />
+    <testcase name="DISABLED_Off" file="a.cc" line="2" status="notrun" result="suppressed" time="0." timestamp="1970-01-01T00:00:00.000" classname="S" />
+    <testcase name="Skip" file="a.cc" line="2" status="run" result="skipped" time="0." timestamp="2026-12-24T11:33:22.699" classname="S">
+      <skipped message="a.cc:2&#x0A;x&#x0A;"><![CDATA[a.cc:2
+x
+]]></skipped>
+    </testcase>
+    <testcase name="Late" file="a.cc" line="2" status="run" result="completed" time="0." timestamp="2026-12-24T11:33:22.699" classname="S" />
+    <testcase name="Fail" file="a.cc" line="3" status="run" result="completed" time="0." timestamp="2026-12-24T11:33:22.699" classname="S" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="rspec" tests="8" skipped="3" failures="2" errors="0" time="0.001149" timestamp="2026-12-24T11:33:21+00:00" hostname="host">
+<properties>
+<property name="seed" value="30606"/>
+</properties>
+<testcase classname="a_spec" name="cart pass" file="./a_spec.rb" time="0.000118"></testcase>
+<testcase classname="a_spec" name="cart fail" file="./a_spec.rb" time="0.000056"><failure message="x" type="RuntimeError">Failure/Error:
+  it(&apos;pass&apos;){}; it(&apos;fail&apos;){raise &apos;x&apos;} if ENV[&apos;BAD&apos;]; xit(&apos;xit&apos;){raise &apos;x&apos;}; it(&apos;nobody&apos;); it(&apos;pend&apos;){pending &apos;p&apos;; raise &apos;x&apos;}; it(&apos;fixed&apos;){pending &apos;p&apos;} if ENV[&apos;BAD&apos;]; it(&apos;dup&apos;){}; it(&apos;dup&apos;){}
+  after(:context){ raise &apos;after&apos; } if ENV[&apos;HOOK&apos;]
+
+RuntimeError:
+  x
+./a_spec.rb:2:in `block (2 levels) in &lt;top (required)&gt;&apos;</failure></testcase>
+<testcase classname="a_spec" name="cart xit" file="./a_spec.rb" time="0.000006"><skipped/></testcase>
+<testcase classname="a_spec" name="cart nobody" file="./a_spec.rb" time="0.000002"><skipped/></testcase>
+<testcase classname="a_spec" name="cart pend" file="./a_spec.rb" time="0.000040"><skipped/></testcase>
+<testcase classname="a_spec" name="cart fixed" file="./a_spec.rb" time="0.000035"><failure message="Expected example to fail since it is pending, but it passed." type="RSpec::Core::Pending::PendingExampleFixedError">Expected pending &apos;p&apos; to fail. No error was raised.
+./a_spec.rb:2</failure></testcase>
+<testcase classname="a_spec" name="cart dup" file="./a_spec.rb" time="0.000025"></testcase>
+<testcase classname="a_spec" name="cart dup" file="./a_spec.rb" time="0.000022"></testcase>
+</testsuite>

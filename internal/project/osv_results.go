@@ -111,6 +111,42 @@ func osvIncomplete(minimum, reason string) *ScanSummary {
 	return &ScanSummary{Scanner: "osv-scanner", MinimumSeverity: minimum, Findings: []ScanFinding{}, Error: reason}
 }
 
+// osvAdvisory is one advisory of a package. Optional metadata of an unexpected
+// type is ignored.
+type osvAdvisory struct {
+	ID               string `json:"id"`
+	Aliases          any    `json:"aliases"`
+	DatabaseSpecific struct {
+		Severity any `json:"severity"`
+	} `json:"database_specific"`
+}
+
+func (advisory osvAdvisory) label() string {
+	label, _ := advisory.DatabaseSpecific.Severity.(string)
+	return strings.ToLower(label)
+}
+
+func (advisory osvAdvisory) names(id string) bool {
+	aliases, _ := advisory.Aliases.([]any)
+	return slices.Contains(aliases, any(id))
+}
+
+// severity returns the GitHub label of an advisory. The Go, Python and Rust
+// databases publish none, so their advisories take the highest label of the
+// aliases that the report lists for the same package.
+func (advisory osvAdvisory) severity(reported []osvAdvisory) string {
+	label := advisory.label()
+	if severityRank(label) >= 0 {
+		return label
+	}
+	for _, other := range reported {
+		if (advisory.names(other.ID) || other.names(advisory.ID)) && severityRank(other.label()) > severityRank(label) {
+			label = other.label()
+		}
+	}
+	return label
+}
+
 func normalizeOSV(output []byte, truncated bool, root, selector string, exitCode int, minimum string) (*ScanSummary, error) {
 	switch {
 	case exitCode == 128:
@@ -131,12 +167,7 @@ func normalizeOSV(output []byte, truncated bool, root, selector string, exitCode
 					Name    string `json:"name"`
 					Version string `json:"version"`
 				} `json:"package"`
-				Vulnerabilities []struct {
-					ID               string `json:"id"`
-					DatabaseSpecific struct {
-						Severity any `json:"severity"`
-					} `json:"database_specific"`
-				} `json:"vulnerabilities"`
+				Vulnerabilities []osvAdvisory `json:"vulnerabilities"`
 			} `json:"packages"`
 		} `json:"results"`
 	}
@@ -162,8 +193,7 @@ func normalizeOSV(output []byte, truncated bool, root, selector string, exitCode
 			if strings.TrimSpace(vulnerability.ID) == "" {
 				return nil, fmt.Errorf("a finding for %s %s has no advisory identifier", name, version)
 			}
-			label, _ := vulnerability.DatabaseSpecific.Severity.(string)
-			label = strings.ToLower(label)
+			label := vulnerability.severity(item.Vulnerabilities)
 			if severityRank(label) < 0 {
 				return nil, fmt.Errorf("%s has no GitHub advisory severity (low, moderate, high or critical)", vulnerability.ID)
 			}

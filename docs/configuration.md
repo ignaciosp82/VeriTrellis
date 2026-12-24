@@ -257,12 +257,12 @@ vt reads every top-level `.xml` file in the directory and requires exactly one m
 | --- | --- | --- |
 | No `failure`, `error` or `skipped` | 0 | `PASSED` |
 | `failure` or `error` | Nonzero | `FAILED` |
-| `skipped` | 0 | `SKIPPED` |
+| `skipped`, or a `status` or `result` attribute such as `disabled`, `notrun` or `suppressed` | 0 | `SKIPPED` |
 | Missing, duplicated, flaky (passed only on rerun), or any other combination | Any | `ERROR` |
 
 Narrow the command to the mapped case, because a failure elsewhere in the run turns a passing case into `ERROR`. Reports are limited to 128 files and 16 MiB in total. vt rejects DTDs, non-UTF-8 encodings and symbolic links.
 
-These recipes were checked with real runs of Node 20, 22 and 24, Vitest 5, Jest 30 with jest-junit 17, pytest 9, gotestsum, Maven Surefire 3.5, Gradle 8, PHPUnit 11 and .NET 8. The selectors show the format each tool writes.
+These recipes were checked with real runs of Node 20, 22 and 24, Vitest 5, Jest 30 with jest-junit 17, pytest 9, gotestsum, Maven Surefire 3.5, Gradle 8, PHPUnit 11, .NET 8, Minitest 6 with minitest-reporters, RSpec 3, Mocha 12, Playwright 1.66, Bun, GoogleTest 1.14 and CTest. The selectors show the format each tool writes.
 
 | Tool | Command (`command = [...]`) | Selector |
 | --- | --- | --- |
@@ -273,13 +273,21 @@ These recipes were checked with real runs of Node 20, 22 and 24, Vitest 5, Jest 
 | gotestsum | `gotestsum --junitfile {report_dir}/go.xml -- -count=1 -run ^TestTotal$ ./cart` | `example.com/app/cart::TestTotal` |
 | Maven Surefire | `mvn -q -B test -Dtest=CartTest#total`, with a POM profile activated by `env.VT_JUNIT_REPORT_DIR` that sets Surefire's `reportsDirectory` to `${env.VT_JUNIT_REPORT_DIR}` | `com.example.CartTest::total` |
 | Gradle | `gradle --no-daemon test --rerun --tests com.example.CartTest.total`, with `System.getenv("VT_JUNIT_REPORT_DIR")?.let { reports.junitXml.outputLocation.set(file(it)) }` in `tasks.test` | `com.example.CartTest::total()` |
-
 | PHPUnit | `php vendor/bin/phpunit --log-junit {report_dir}/phpunit.xml --filter testTotal$ tests/CartTest.php` | `App.Tests.CartTest::testTotal` |
 | .NET (xUnit, NUnit, MSTest) with the JunitXml.TestLogger package | `dotnet test --filter FullyQualifiedName=App.Tests.CartTests.Total --logger junit;LogFilePath={report_dir}/dotnet.xml` | `App.Tests.CartTests::Total` |
+| Playwright | `node node_modules/@playwright/test/cli.js test --grep adds$ cart.spec.js`, with `reporter: [["junit", { outputFile: process.env.VT_JUNIT_REPORT_DIR + "/playwright.xml" }]]` in its configuration | `cart.spec.js::cart › adds` |
+| Mocha | `node node_modules/mocha/bin/mocha.js --reporter xunit --reporter-option output={report_dir}/mocha.xml cart.js` | `cart::adds` |
+| Minitest with minitest-reporters | `ruby test/cart_test.rb`, with `Minitest::Reporters.use! Minitest::Reporters::JUnitReporter.new(ENV["VT_JUNIT_REPORT_DIR"])` in the test helper | `CartTest::test_total` |
+| RSpec with rspec_junit_formatter | `ruby -S rspec --require rspec_junit_formatter --format RspecJunitFormatter --out {report_dir}/rspec.xml spec/cart_spec.rb` | `spec.cart_spec::Cart adds` |
+| GoogleTest | `build/cart_test --gtest_filter=Cart.Adds --gtest_output=xml:{report_dir}/gtest.xml` | `Cart::Adds` |
 
 Report formats change between tool versions, so always read the selector from a real report. For example, Node 22 writes tests inside `describe()` with `classname="test"`, while Node 24 uses the suite name. Data-driven cases carry their parameters in the name, such as `testRate with data set #1` in PHPUnit or `Rate(r: 20)` in .NET.
 
-jest-junit writes cases excluded by `-t` as if they passed. Select Jest cases by test file, not by name, so every reported case really ran. Prefer the native `pytest` format for pytest when fixture errors should stay `ERROR`: JUnit XML reports them as `error`, which vt counts as `FAILED`. On Windows, local commands must be native `.exe` files, so call `node`, `java` or `python` directly rather than `npx`, `mvn.cmd` or `gradle.bat` wrappers.
+Some versions of jest-junit write cases excluded by `-t` as if they passed. Select Jest cases by test file, not by name, so every reported case really ran. Prefer the native `pytest` format for pytest when fixture errors should stay `ERROR`: JUnit XML reports them as `error`, which vt counts as `FAILED`. On Windows, local commands must be native `.exe` files, so call `node`, `java` or `python` directly rather than `npx`, `mvn.cmd` or `gradle.bat` wrappers.
+
+jest-junit also writes a `test.todo` like a passing case and leaves it out of the suite's `tests` count. When a suite lists more cases than it counts, vt cannot tell that todo from a test that took 0 ms, so both give `ERROR`. Keep `test.todo` out of files with mapped tests.
+
+Turn off retries for mapped tests. Vitest, Jest, Mocha and Playwright report a case that passed on a retry like any other pass, while Surefire and Bun mark it as flaky.
 
 A failed case keeps the outcome `FAILED` whether the report used a `<failure>` element (usually a failed assertion) or an `<error>` element (usually an unexpected exception or a broken fixture). vt records which one as the failure kind and shows it as `FAILED (failure)` or `FAILED (error)` in `vt verify`, `vt status`, `vt history` and reports, and as `failure_kind` in JSON output. Node, Vitest, Jest and gotestsum write only `failure`.
 

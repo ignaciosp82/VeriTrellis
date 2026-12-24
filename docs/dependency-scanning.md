@@ -85,8 +85,10 @@ Result: FAILED SEC-010 / SEC-010-01 [dependencies], evidence 12
     lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)
 ```
 
-An advisory without a GitHub severity label gives `ERROR` and names the
-advisory, rather than a level guessed from CVSS. Accept or remove it as
+The Go, Python and Rust databases publish advisories without a GitHub severity
+label. Each one takes the label of its GitHub alias when the report lists both
+for the package. Without one, the result is `ERROR` and names the advisory,
+rather than a level guessed from CVSS. Accept or remove it as
 described in [accept a known advisory](#accept-a-known-advisory).
 
 ## Choose where advisories come from

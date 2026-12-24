@@ -84,6 +84,32 @@ func TestOSVIgnoresOtherAdvisoryMetadata(t *testing.T) {
 
 // TestOSVRejectsIncoherentReports gives ERROR, with a reason and no findings,
 // whenever the scanner's exit code and JSON report do not add up.
+func TestOSVSeverityOfAliases(t *testing.T) {
+	report := func(advisories string) []byte {
+		return []byte(`{"results":[{"source":{"path":"/app/go.mod","type":"lockfile"},"packages":[{"package":{"name":"golang.org/x/text","version":"0.3.5"},"vulnerabilities":[` + advisories + `]}]}]}`)
+	}
+	const (
+		native = `{"id":"GO-2021-0113","aliases":["CVE-2021-38561","GHSA-ppp9-7jff-5vj2"]}`
+		github = `{"id":"GHSA-ppp9-7jff-5vj2","aliases":["CVE-2021-38561","GO-2021-0113"],"database_specific":{"severity":"HIGH"}}`
+	)
+	for _, advisories := range []string{
+		native + "," + github,
+		`{"id":"GO-2021-0113"},` + github,
+		native + `,{"id":"GHSA-ppp9-7jff-5vj2","aliases":7,"database_specific":{"severity":"HIGH"}}`,
+	} {
+		scan, err := normalizeOSV(report(advisories), false, "/app", "go.mod", 1, "high")
+		if err != nil || scan.Violations != 2 || len(scan.Findings) != 2 || scan.Findings[0].Severity != "high" {
+			t.Errorf("%s: unexpected scan %+v, %v", advisories, scan, err)
+		}
+	}
+	// Another advisory of the package, or a shared CVE alone, says nothing.
+	for _, other := range []string{"", `,{"id":"GHSA-xxxx-xxxx-xxxx","aliases":["CVE-2021-38561"],"database_specific":{"severity":"LOW"}}`} {
+		if _, err := normalizeOSV(report(native+other), false, "/app", "go.mod", 1, "high"); err == nil || !strings.Contains(err.Error(), "GO-2021-0113 has no GitHub advisory severity") {
+			t.Errorf("expected an unknown severity, got %v", err)
+		}
+	}
+}
+
 func TestOSVRejectsIncoherentReports(t *testing.T) {
 	violation := readOSVFixture(t, "osv-violation.json")
 	compliant := readOSVFixture(t, "osv-compliant.json")
