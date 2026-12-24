@@ -62,6 +62,9 @@ func loadMappings(root string, paths []string) (mappingSet, error) {
 			return mappingSet{}, fmt.Errorf("mapping %q: %w", path, err)
 		}
 		path = filepath.ToSlash(filepath.Clean(path))
+		if err := doc.rejectLocalIDs(); err != nil {
+			return mappingSet{}, fmt.Errorf("mapping %q: %w", path, err)
+		}
 		set.documents = append(set.documents, configuredMappings{path, doc})
 		for _, definition := range doc.Tasks {
 			if strings.TrimSpace(definition.ID) == "" || strings.TrimSpace(definition.Title) == "" {
@@ -87,6 +90,22 @@ func loadMappings(root string, paths []string) (mappingSet, error) {
 	return set, nil
 }
 
+// rejectLocalIDs refuses the row numbers of one database. In another clone they
+// can name another criterion, which would then pass with tests that are not its own.
+func (doc mappingDocument) rejectLocalIDs() error {
+	for _, entry := range doc.Requirements {
+		if strings.HasPrefix(entry.ID, localPrefix) {
+			return fmt.Errorf("%q changes from one database to another; use the source file and the heading, such as \"openspec/specs/auth/spec.md#Login\"", entry.ID)
+		}
+		for _, criterion := range entry.Criteria {
+			if strings.HasPrefix(criterion.ID, localPrefix) {
+				return fmt.Errorf("%q in requirement %q changes from one database to another; use the heading of the scenario", criterion.ID, entry.ID)
+			}
+		}
+	}
+	return nil
+}
+
 func (set mappingSet) appendTaskLinks(links *[]TaskLink, path string, ids []string) error {
 	for _, id := range ids {
 		task, ok := set.tasks[id]
@@ -105,9 +124,14 @@ func (set mappingSet) appendTaskLinks(links *[]TaskLink, path string, ids []stri
 }
 
 func attachTestLinks(set mappingSet, result *RequirementDetails) error {
+	requirement := result.MappingID()
 	criteria := make(map[string]*CriterionDetails, len(result.Criteria))
 	for i := range result.Criteria {
-		criteria[result.Criteria[i].ID] = &result.Criteria[i]
+		item := &result.Criteria[i]
+		// An explicit ID wins over a heading with the same text.
+		if _, taken := criteria[item.MappingID()]; !taken || item.MappingID() == item.ID {
+			criteria[item.MappingID()] = item
+		}
 	}
 	for _, doc := range set.documents {
 		path := doc.path
@@ -115,7 +139,7 @@ func attachTestLinks(set mappingSet, result *RequirementDetails) error {
 			if strings.TrimSpace(entry.ID) == "" {
 				return fmt.Errorf("mapping %q: requirement ID is required", path)
 			}
-			if entry.ID != result.ID {
+			if entry.ID != requirement {
 				continue
 			}
 			if err := appendLinks(&result.Tests, path, entry.Tests); err != nil {
@@ -130,7 +154,7 @@ func attachTestLinks(set mappingSet, result *RequirementDetails) error {
 			for _, mapping := range entry.Criteria {
 				criterion, ok := criteria[mapping.ID]
 				if !ok {
-					return fmt.Errorf("mapping %q: unknown criterion %q for requirement %q", path, mapping.ID, result.ID)
+					return fmt.Errorf("mapping %q: unknown criterion %q for requirement %q", path, mapping.ID, requirement)
 				}
 				if err := appendLinks(&criterion.Tests, path, mapping.Tests); err != nil {
 					return err

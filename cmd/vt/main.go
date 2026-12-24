@@ -176,6 +176,9 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 func printDetails(out io.Writer, item project.RequirementDetails) error {
 	var report strings.Builder
 	fmt.Fprintf(&report, "Requirement: %s %s\nSource: %s:%d\n", item.ID, item.Title, item.Source, item.Line)
+	if item.MappingID() != item.ID {
+		fmt.Fprintln(&report, "ID in mapping files:", item.MappingID())
+	}
 	if item.Body != "" {
 		fmt.Fprintln(&report, item.Body)
 	}
@@ -188,6 +191,9 @@ func printDetails(out io.Writer, item project.RequirementDetails) error {
 	writeTaskLinks(&report, item.Tasks, "", false)
 	for _, criterion := range item.Criteria {
 		fmt.Fprintf(&report, "\nCriterion: %s %s (%s:%d)\n", criterion.ID, criterion.Title, item.Source, criterion.Line)
+		if criterion.MappingID() != criterion.ID {
+			fmt.Fprintln(&report, "ID in mapping files:", criterion.MappingID())
+		}
 		if criterion.Body != "" {
 			fmt.Fprintln(&report, criterion.Body)
 		}

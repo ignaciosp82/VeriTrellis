@@ -32,6 +32,12 @@ VeriTrellis SHALL resolve explicit criterion mappings to runner test identifiers
 - **WHEN** the requirement is evaluated
 - **THEN** the test appears in traceability and the automated criterion remains unverified
 
+#### Scenario: TRC-002-03 Map requirements and scenarios without an ID
+
+- **GIVEN** a requirement and a scenario whose headings have no ID, and two databases that imported them in a different order
+- **WHEN** a mapping names them by source file and heading, and by scenario heading
+- **THEN** both databases link the test to the same scenario, and a mapping that uses the `local:` number of one database is rejected
+
 ### Requirement: TRC-003 Query configured test mappings
 
 `vt requirement <id>` SHALL display each imported criterion's configured test identifiers and the files that declare those links.

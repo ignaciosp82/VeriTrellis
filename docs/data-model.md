@@ -11,8 +11,9 @@ Version 2 adds requirements and their acceptance criteria. Each record has a
 local row ID, a source-local key, an optional external ID and a heading line.
 A requirement provides the source path for its criteria. Reimport updates
 matching rows in place. Items without an external ID can be addressed as
-`local:<row-id>` within that project database. Configured mappings live in
-YAML files and are resolved at query time. Version 3 adds historical
+`local:<row-id>` within that project database. Mapping files name them by
+source and heading instead, because row IDs differ between databases. Configured
+mappings live in YAML files and are resolved at query time. Version 3 adds historical
 verification evidence keyed to the criterion row. Each result stores the
 revision, test selector, profile, arguments, execution and environment
 fingerprints, normalized outcome, exit code if present, duration and timestamp.

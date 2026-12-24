@@ -419,22 +419,23 @@ func selectorFile(selector string) string {
 }
 
 func changedFiles(ctx context.Context, root, base, head string) (string, []FileChange, error) {
+	env := gitReadEnvironment(ctx, root)
 	git := func(args ...string) ([]byte, error) {
 		cmd := exec.CommandContext(ctx, "git", args...)
-		cmd.Dir, cmd.Env = root, gitReadEnvironment()
+		cmd.Dir, cmd.Env = root, env
 		return cmd.Output()
 	}
 	value, err := git("rev-parse", "--verify", "--end-of-options", base+"^{commit}")
 	if err != nil {
-		return "", nil, fmt.Errorf("cannot resolve base revision %q: %w", base, err)
+		return "", nil, fmt.Errorf("cannot resolve base revision %q: %w%s", base, gitFailure(err), shallowHint(ctx, root))
 	}
 	base = strings.TrimSpace(string(value))
 	if _, err := git("merge-base", "--is-ancestor", base, head); err != nil {
-		return "", nil, errors.New("the base commit must be an ancestor of the current revision")
+		return "", nil, errors.New("the base commit must be an ancestor of the current revision" + shallowHint(ctx, root))
 	}
 	data, err := git("diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z", base, head, "--")
 	if err != nil {
-		return "", nil, err
+		return "", nil, fmt.Errorf("compare Git revisions: %w", gitFailure(err))
 	}
 	parts := strings.Split(strings.TrimSuffix(string(data), "\x00"), "\x00")
 	files := []FileChange{}

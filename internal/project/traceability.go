@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 type RequirementDetails struct {
@@ -75,7 +76,29 @@ func externalOrLocalID(external string, rowID int64) string {
 	if external != "" {
 		return external
 	}
-	return "local:" + strconv.FormatInt(rowID, 10)
+	return localPrefix + strconv.FormatInt(rowID, 10)
+}
+
+// localPrefix marks the ID of an item that has none in its source. The number
+// belongs to one database and can name another item elsewhere.
+const localPrefix = "local:"
+
+// MappingID is the ID that mapping files use for the requirement in every
+// copy of the project.
+func (item RequirementDetails) MappingID() string {
+	if strings.HasPrefix(item.ID, localPrefix) {
+		return item.Source + "#" + item.Title
+	}
+	return item.ID
+}
+
+// MappingID is the ID that mapping files use for the criterion within its
+// requirement. Import rejects two criteria with the same heading.
+func (criterion CriterionDetails) MappingID() string {
+	if strings.HasPrefix(criterion.ID, localPrefix) {
+		return criterion.Title
+	}
+	return criterion.ID
 }
 
 // InspectRequirement reads imported data and resolves the project's configured test links.

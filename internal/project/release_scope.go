@@ -33,14 +33,14 @@ func separateVerifiedScope(ctx context.Context, root string, cfg configuration, 
 	}
 	index := map[[2]string]releaseCriterion{}
 	for _, item := range items {
-		if strings.HasPrefix(item.ID, "local:") {
+		if strings.HasPrefix(item.ID, localPrefix) {
 			continue
 		}
 		if err := attachTestLinks(docs, &item); err != nil {
 			return nil, err
 		}
 		for _, criterion := range item.Criteria {
-			if !strings.HasPrefix(criterion.ID, "local:") {
+			if !strings.HasPrefix(criterion.ID, localPrefix) {
 				index[[2]string{item.ID, criterion.ID}] = releaseCriterion{item, criterion}
 			}
 		}

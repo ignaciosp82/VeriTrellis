@@ -175,7 +175,7 @@ func firstParentPath(ctx context.Context, root string, limit int) ([]trendCommit
 	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "log", "--first-parent",
 		fmt.Sprintf("--max-count=%d", limit), "--format=%H%x00%cI%x00%s%x00", "HEAD", "--")
 	cmd.Dir = root
-	cmd.Env = gitReadEnvironment()
+	cmd.Env = gitReadEnvironment(ctx, root)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("a Git repository with at least one commit is required: %w", err)

@@ -54,11 +54,26 @@ func openSQLite(root, relative string, create, readOnly bool) (*sql.DB, error) {
 		}
 	}
 
+	mode := "rwc"
 	if readOnly {
-		location := url.URL{Path: filepath.ToSlash(path)}
-		path = "file:" + location.EscapedPath() + "?mode=ro"
+		mode = "ro"
+		// An interrupted write leaves a journal, and only a connection that can
+		// write restores the last complete state. Transactions still only read.
+		if _, err := os.Lstat(path + "-journal"); err == nil {
+			mode = "rw"
+		}
 	}
-	return sql.Open("sqlite", path)
+	return sql.Open("sqlite", databaseURI(filepath.ToSlash(path), mode))
+}
+
+// databaseURI escapes the characters of a path that SQLite reads as syntax. The
+// empty authority keeps the server of a Windows network path in the path.
+func databaseURI(path, mode string) string {
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	location := url.URL{Path: path}
+	return "file://" + location.EscapedPath() + "?mode=" + mode
 }
 
 // missingDatabase explains the usual cause of a missing file: Git does not

@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -151,7 +152,7 @@ func parseConfiguration(data []byte, defaultName string) (configuration, error) 
 	cfg.Project.Name = defaultName
 	cfg.Project.Root = "."
 	cfg.Storage.Database = defaultDatabase
-	err := toml.Unmarshal(data, &cfg)
+	err := unmarshalTOML(data, &cfg)
 	if err == nil && (cfg.Project.Name == "" || cfg.Project.Root != ".") {
 		err = errors.New("project name must be nonempty and project root must be '.'")
 	}
@@ -176,6 +177,13 @@ func parseConfiguration(data []byte, defaultName string) (configuration, error) 
 	return cfg, err
 }
 
+// byteOrderMark starts the UTF-8 files that some Windows editors save.
+var byteOrderMark = []byte("\ufeff")
+
+func unmarshalTOML(data []byte, value any) error {
+	return toml.Unmarshal(bytes.TrimPrefix(data, byteOrderMark), value)
+}
+
 func publishConfiguration(path string, data []byte) error {
 	file, err := os.CreateTemp(filepath.Dir(path), ".veritrellis-config-*")
 	if err != nil {
@@ -183,9 +191,23 @@ func publishConfiguration(path string, data []byte) error {
 	}
 	defer os.Remove(file.Name())
 	_, writeErr := file.Write(data)
-	if err := errors.Join(writeErr, file.Close()); err != nil {
+	// The file is part of the project, so give it the usual permissions.
+	if err := errors.Join(writeErr, file.Chmod(0o644), file.Close()); err != nil {
 		return err
 	}
 	// Link publishes the complete file without replacing an existing configuration.
-	return os.Link(file.Name(), path)
+	err = os.Link(file.Name(), path)
+	if err == nil || errors.Is(err, os.ErrExist) {
+		return err
+	}
+	// Some file systems, such as exFAT, have no hard links.
+	target, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	_, writeErr = target.Write(data)
+	if err := errors.Join(writeErr, target.Close()); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
+	return nil
 }

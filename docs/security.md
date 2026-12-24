@@ -31,6 +31,10 @@ Verification requires a clean Git worktree and explicit approval of the
 execution plan shown by `vt verify --dry-run`. Trusted local execution
 requires `execution_mode = "local"` and `allow_network = true`.
 
+vt runs Git without the user's configuration, which can start programs. It
+only keeps `safe.directory`, `core.excludesFile`, `core.autocrlf` and
+`core.eol`, so that it reports the same changes as `git status`.
+
 The runner invokes an executable with structured arguments, filters the
 environment and stops the launched process at its timeout. It discards raw
 logs and keeps only bounded structured events in memory when parsing Go test

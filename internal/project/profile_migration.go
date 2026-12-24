@@ -182,7 +182,7 @@ func PlanProfileMigration(ctx context.Context, root string, options MigrationOpt
 	var raw struct {
 		Profiles map[string]map[string]any `toml:"profiles"`
 	}
-	if err := toml.Unmarshal(data, &raw); err != nil {
+	if err := unmarshalTOML(data, &raw); err != nil {
 		return ProfileMigration{}, err
 	}
 	for _, name := range options.Keep {
@@ -400,7 +400,7 @@ func compareMigration(before configuration, old, updated []byte, groups []Migrat
 		return errors.New("a profile resolves to a different plan")
 	}
 	var oldSettings, newSettings map[string]any
-	if err := errors.Join(toml.Unmarshal(old, &oldSettings), toml.Unmarshal(updated, &newSettings)); err != nil {
+	if err := errors.Join(unmarshalTOML(old, &oldSettings), unmarshalTOML(updated, &newSettings)); err != nil {
 		return err
 	}
 	for _, settings := range []map[string]any{oldSettings, newSettings} {

@@ -21,3 +21,9 @@ Prepare local configuration and storage for a project (CA-001).
 - **GIVEN** a project with existing VeriTrellis configuration and state
 - **WHEN** the user runs `vt init` again
 - **THEN** the configuration and stored project identity are preserved
+
+#### Scenario: INIT-001-03 Initialize in everyday directories
+
+- **GIVEN** a project with a directory that the user cannot read, a path with `?`, `%` or `#`, or a configuration that starts with a byte order mark
+- **WHEN** the user runs `vt init` and then `vt status`
+- **THEN** both commands use the database inside the project

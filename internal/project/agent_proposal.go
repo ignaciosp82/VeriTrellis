@@ -66,7 +66,7 @@ func planProposedMapping(ctx context.Context, root string, cfg configuration, re
 	if len(tests) == 0 || len(tests) > maxProposedTests {
 		return mappingEdit{}, fmt.Errorf("propose between 1 and %d tests", maxProposedTests)
 	}
-	criterion, _, err := inspectCriterion(ctx, root, request.Requirement, request.Criterion)
+	criterion, details, err := inspectCriterion(ctx, root, request.Requirement, request.Criterion)
 	if err != nil {
 		return mappingEdit{}, err
 	}
@@ -85,7 +85,7 @@ func planProposedMapping(ctx context.Context, root string, cfg configuration, re
 			return mappingEdit{}, fmt.Errorf("test %q is already linked to criterion %q", test, criterion.ID)
 		}
 	}
-	return planMappingEdit(root, cfg, request.Requirement, request.Criterion, tests)
+	return planMappingEdit(root, cfg, details.MappingID(), criterion.MappingID(), tests)
 }
 
 func inspectCriterion(ctx context.Context, root, requirement, criterion string) (CriterionDetails, RequirementDetails, error) {
