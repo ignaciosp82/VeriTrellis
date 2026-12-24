@@ -37,6 +37,9 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
       - id: IMP-003-03
         tests: ["veritrellis/cmd/vt::TestImportGenericMarkdown"]
+      - id: IMP-003-04
+        files: [internal/project/import.go, internal/project/retirement.go]
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
   - id: IMP-005
     criteria:
       - id: IMP-005-01
@@ -769,6 +772,9 @@ requirements:
     criteria:
       - id: EVD-004-01
         tests: ["acceptance-precedence"]
+      - id: EVD-004-02
+        files: [internal/project/status.go]
+        tests: ["veritrellis/internal/project::TestEvaluateRequirementUsesCurrentChecks"]
   - id: IMP-004
     criteria:
       - id: IMP-004-01

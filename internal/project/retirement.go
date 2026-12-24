@@ -16,7 +16,7 @@ func activeFilter(enabled bool) string {
 	return ""
 }
 
-func planRetirements(ctx context.Context, conn *sql.Conn, version int, incoming map[identity]map[string]bool, plan []ImportEntry) ([]ImportEntry, error) {
+func planRetirements(ctx context.Context, conn *sql.Conn, version int, incoming map[identity]map[string]bool, moved map[identity]identity, plan []ImportEntry) ([]ImportEntry, error) {
 	join, where := "", ""
 	if version >= 6 {
 		join = " AND c.retired=0"
@@ -37,6 +37,10 @@ func planRetirements(ctx context.Context, conn *sql.Conn, version int, incoming 
 			return nil, err
 		}
 		key := identity{r.Source, r.Key}
+		if target, ok := moved[key]; ok {
+			key = target
+			r.Source, r.Key = key.source, key.key
+		}
 		criteria, exists := incoming[key]
 		if exists && (c.Key == "" || criteria[c.Key]) {
 			continue

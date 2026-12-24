@@ -66,6 +66,12 @@ The importer SHALL present proposed additions, updates, and identifier conflicts
 - **WHEN** the user previews the import
 - **THEN** the conflict is visible before any write and the existing record has not been overwritten
 
+#### Scenario: IMP-003-04 Move a requirement to another file
+
+- **GIVEN** an imported requirement with evidence whose ID left its file and appears in another one, with one criterion fewer
+- **WHEN** the user previews and applies the import
+- **THEN** the preview shows the move with its previous source, the requirement and its remaining criteria keep their identities and evidence, and the missing criterion is retired
+
 ### Requirement: IMP-004 Operate without source tools
 
 The scanner and importer SHALL work on local artifacts without running or installing the tools that produced them.
