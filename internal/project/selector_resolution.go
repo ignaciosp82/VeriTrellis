@@ -10,7 +10,7 @@ import (
 
 func (g reusableProfile) validateScope() error {
 	p := g.MatchPrefix
-	if strings.TrimSpace(p) != p || strings.ContainsAny(p, "\x00\r\n*?[]") || strings.HasPrefix(p, "-") || strings.HasPrefix(p, "@") ||
+	if strings.TrimSpace(p) != p || strings.ContainsAny(p, "\x00\r\n*?") || strings.HasPrefix(p, "-") || strings.HasPrefix(p, "@") ||
 		!(strings.HasSuffix(p, "::") || strings.HasSuffix(p, "/") || strings.HasSuffix(p, ".")) {
 		return fmt.Errorf("match_prefix must be a literal prefix ending in ::, / or .")
 	}

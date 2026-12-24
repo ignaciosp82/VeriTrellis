@@ -230,7 +230,7 @@ graph = "dependencies.json"
 }
 ```
 
-- A module groups paths and lists the modules it depends on. Use one module per file for a file-level graph. Paths follow the `paths.specifications` pattern rules, including `**`.
+- A module groups paths and lists the modules it depends on. Use one module per file for a file-level graph. Paths follow the `paths.specifications` pattern rules, including `**`. A folder such as `[id]` also matches its literal name.
 - Generate the file with your own tools, such as `go list -deps -json`, madge `--json` or pydeps, and commit it. vt reads it from Git at the base and head revisions and merges both, so a dependency removed by the change still counts.
 - A criterion is inferred when a module that depends, directly or transitively, on the module of a changed file covers one of its linked files: criterion, requirement or task files, the specification source or a pytest test file. A file in the same module as a changed file is also reached. Each criterion appears once with the shortest path.
 - Inferred candidates never replace explicit links. `--explicit-only` limits `vt verify --changed` to explicit links.

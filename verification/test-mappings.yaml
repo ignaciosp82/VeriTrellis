@@ -155,6 +155,10 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EXE-002-02
         tests: ["veritrellis/cmd/vt::TestVerifyBlocksUnavailableDocker"]
+      - id: EXE-002-04
+        files: [internal/project/process_unix.go, internal/project/process_windows.go]
+        tests:
+          - "veritrellis/internal/project::TestStoppedCheckLeavesNoProcess"
   - id: EXE-003
     criteria:
       - id: EXE-003-01
@@ -165,6 +169,10 @@ requirements:
     criteria:
       - id: EXE-004-01
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+      - id: EXE-004-02
+        files: [cmd/vt/terminal.go]
+        tests:
+          - "veritrellis/cmd/vt::TestVisibleTextEscapesControlCharacters"
   - id: CI-007
     criteria:
       - id: CI-007-01
@@ -668,6 +676,10 @@ requirements:
         tests:
           - "veritrellis/internal/project::TestSharedImpactReach"
           - "veritrellis/internal/project::TestImpactGraphTraversal"
+      - id: REG-003-09
+        files: [internal/project/impact_graph.go, internal/project/sources.go]
+        tests:
+          - "veritrellis/internal/project::TestImpactGraphTraversal"
   - id: RPT-001
     criteria:
       - id: RPT-001-01
@@ -735,6 +747,10 @@ requirements:
       - id: TRC-004-02
         tests:
           - "veritrellis/cmd/vt::TestChangedVerificationReportsRegression"
+      - id: TRC-004-03
+        files: [internal/project/mappings.go]
+        tests:
+          - "veritrellis/internal/project::TestMappedFilePaths"
   - id: CI-002
     criteria:
       - id: CI-002-01
@@ -821,6 +837,10 @@ requirements:
         tests:
           - "veritrellis/internal/requirements::TestSpecKitGroupsSuccessOutcomes"
           - "veritrellis/internal/requirements::TestSpecTorqueIgnoresAcceptanceSubsections"
+      - id: IMP-016-05
+        files: [internal/requirements/markdown.go]
+        tests:
+          - "veritrellis/internal/requirements::TestInlineCodeDoesNotOpenACodeBlock"
   - id: IMP-017
     criteria:
       - id: IMP-017-01

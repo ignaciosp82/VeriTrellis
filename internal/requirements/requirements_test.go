@@ -136,3 +136,14 @@ A note that explains the criteria.
 		t.Fatalf("unexpected acceptance criteria:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestInlineCodeDoesNotOpenACodeBlock(t *testing.T) {
+	const content = "## Requirements\n\n### Requirement: Keep views\n\n```vt verify``` keeps them.\n\n#### Scenario: Restart\n\n~~~ `text`\n### Requirement: Example\n~~~\n\n### Requirement: Share views\n"
+	items, err := ReadOpenSpec(writeSource(t, "spec.md", content), "spec.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := summary(items), "|Keep views\n  |Restart\n|Share views\n"; got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

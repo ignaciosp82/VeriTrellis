@@ -69,7 +69,7 @@ func parseImpactGraph(data []byte) (impactGraph, error) {
 	if err := decoder.Decode(&file); err != nil {
 		return impactGraph{}, fmt.Errorf("read the dependency graph: %w", err)
 	}
-	if decoder.More() {
+	if err := decoder.Decode(new(json.RawMessage)); !errors.Is(err, io.EOF) {
 		return impactGraph{}, errors.New("the dependency graph must hold one JSON object")
 	}
 	if file.Version == nil || *file.Version != 1 {

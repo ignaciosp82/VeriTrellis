@@ -63,3 +63,9 @@ VeriTrellis SHALL expose configured requirement-to-task and criterion-to-task re
 - **GIVEN** a requirement mapping that references a task ID with no declaration
 - **WHEN** the operator queries its traceability
 - **THEN** the CLI identifies the unknown task and the mapping that references it
+
+#### Scenario: TRC-004-03 Link a file with brackets in its name
+
+- **GIVEN** a criterion linked to `app/[id]/page.tsx`
+- **WHEN** vt reads the mapping
+- **THEN** the link is accepted as a literal path, and a path with `*` or `?` is rejected

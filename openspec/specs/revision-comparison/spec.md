@@ -79,3 +79,8 @@ When `impact.graph` is configured, VeriTrellis SHALL trace changed files through
 - **WHEN** vt traces them through reverse dependencies
 - **THEN** files in the same modules share one traversal, each traversal keeps only the modules it reached, and every predecessor and distance equals that of a separate full traversal per file
 
+#### Scenario: REG-003-09 Match names with brackets
+
+- **GIVEN** a graph with the paths `app/[id]/page.tsx` and `app/[...slug]/**`
+- **WHEN** a file below one of those folders changes
+- **THEN** vt matches the folder by its literal name and infers the criteria of its dependents

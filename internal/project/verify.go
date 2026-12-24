@@ -649,6 +649,7 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 	}
 	cmd := exec.CommandContext(runCtx, command[0], command[1:]...)
 	cmd.Dir, cmd.Env = plan.Root, plan.environment
+	stopWithChildren(cmd)
 	if writesReports {
 		cmd.Env = append(slices.Clone(cmd.Env), kind.variable+"="+reportDir)
 	}
@@ -687,6 +688,8 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 		result.Outcome, result.ExitCode = "PASSED", &code
 	case errors.Is(runCtx.Err(), context.DeadlineExceeded):
 		result.Outcome = "TIMEOUT"
+	case runCtx.Err() != nil:
+		// Interrupted. On Windows a stopped process also ends with an exit code.
 	case errors.As(err, &exit):
 		code := exit.ExitCode()
 		if code >= 0 {

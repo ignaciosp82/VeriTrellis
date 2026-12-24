@@ -184,7 +184,9 @@ func matchesSpecPath(glob, segments []string, prefix bool) bool {
 		} else {
 			for i := len(segments); i > 0; i-- {
 				matched, _ := path.Match(part, segments[i-1])
-				matches[i] = matches[i-1] && matched
+				// The route folder app/[id] is a real name that, read as a pattern,
+				// would not match itself.
+				matches[i] = matches[i-1] && (matched || part == segments[i-1])
 			}
 			matches[0] = false
 		}

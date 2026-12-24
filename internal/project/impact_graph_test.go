@@ -22,6 +22,7 @@ func TestImpactGraphTraversal(t *testing.T) {
 		{"bad pattern", `{"version": 1, "modules": {"a": {"paths": ["src/[a"]}}}`, "invalid pattern"},
 		{"unknown field", `{"version": 1, "modules": {}, "edges": []}`, "unknown field"},
 		{"trailing data", `{"version": 1, "modules": {}} {}`, "one JSON object"},
+		{"extra bracket", `{"version": 1, "modules": {}}}`, "one JSON object"},
 	} {
 		if _, err := parseImpactGraph([]byte(tc.graph)); err == nil || !strings.Contains(err.Error(), tc.message) {
 			t.Errorf("%s: expected %q, got %v", tc.name, tc.message, err)
@@ -83,6 +84,18 @@ func TestImpactGraphTraversal(t *testing.T) {
 	}
 	if reason := reach.unknownReason("src/money/round.go"); reason != "" {
 		t.Fatalf("linked file reported unknown: %q", reason)
+	}
+	// Route folders such as [id] are real names, alone or below a wildcard.
+	routes, err := parseImpactGraph([]byte(`{"version": 1, "modules": {
+		"page": {"paths": ["app/[id]/page.tsx"], "depends_on": ["slug"]},
+		"slug": {"paths": ["app/[...slug]/**"]}
+	}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reach = newImpactReach(routes, []string{"app/[...slug]/lib/data.ts"})
+	if got := reach.best("app/[id]/page.tsx"); !slices.Equal(got, []string{"app/[...slug]/lib/data.ts", "slug", "page", "app/[id]/page.tsx"}) {
+		t.Fatalf("unexpected path between bracketed folders: %v", got)
 	}
 	for _, valid := range []string{"", "dependencies.json", "graphs/deps.json"} {
 		if err := validateImpactSetting(valid); err != nil {

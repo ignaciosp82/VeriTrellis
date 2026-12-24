@@ -156,7 +156,8 @@ func attachTestLinks(set mappingSet, result *RequirementDetails) error {
 
 func appendMappedFiles(files *[]string, mapping string, paths []string) error {
 	for _, file := range paths {
-		if !filepath.IsLocal(file) || filepath.Clean(file) == "." || strings.ContainsAny(file, "*?[") {
+		// Brackets are part of real names, such as the route app/[id]/page.tsx.
+		if !filepath.IsLocal(file) || filepath.Clean(file) == "." || strings.ContainsAny(file, "*?") {
 			return fmt.Errorf("mapping %q: file %q must be an explicit project-relative path", mapping, file)
 		}
 		file = filepath.ToSlash(filepath.Clean(file))

@@ -240,6 +240,11 @@ Importers SHALL preserve source context and explicit associations.
 - **WHEN** Spec Kit success criteria or SpecTorque acceptance criteria are grouped under subheadings
 - **THEN** the outcomes remain under one requirement and subheadings, notes and tables are not imported as criteria
 
+#### Scenario: IMP-016-05 Tell inline code from a code block
+- **GIVEN** a line that starts with inline code between triple backticks
+- **WHEN** VeriTrellis imports the document
+- **THEN** the requirements and scenarios after that line are imported
+
 ### Requirement: IMP-017 Retire missing requirements and criteria
 
 The importer SHALL preview retirements and atomically reconcile active requirements and criteria on apply, preserving identities and evidence for history and restoration.

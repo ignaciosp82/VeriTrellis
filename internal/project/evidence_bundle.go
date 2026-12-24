@@ -656,7 +656,7 @@ func strictJSON(data []byte, target any) error {
 	if err := decoder.Decode(target); err != nil {
 		return err
 	}
-	if decoder.More() {
+	if err := decoder.Decode(new(json.RawMessage)); !errors.Is(err, io.EOF) {
 		return errors.New("unexpected trailing data")
 	}
 	return nil

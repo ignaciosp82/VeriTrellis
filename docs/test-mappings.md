@@ -20,7 +20,7 @@ requirements:
         tests: [negative-discount]
 ```
 
-The test selector must match the profile's `selector` exactly. The profile name selects the command. Here both are `negative-discount`. Task IDs refer to entries in the top-level tasks list. Tasks can also carry a source. Use project-relative paths for implementation files.
+The test selector must match the profile's `selector` exactly. The profile name selects the command. Here both are `negative-discount`. Task IDs refer to entries in the top-level tasks list. Tasks can also carry a source. Use project-relative paths for implementation files, without `*` or `?`. Names with brackets, such as `app/[id]/page.tsx`, are literal.
 
 Requirement-level tests, tasks and files describe broader links. Put the test under the individual criterion to make it eligible for verification. File links help [changed selection](cli/verify.md) identify potential impact.
 
