@@ -190,3 +190,23 @@ quick={selector="example.org/app/cart::TestQuick", timeout_seconds=599}
 		t.Errorf("group: %+v", plans[0])
 	}
 }
+
+// TestScopeWithoutExecutionMode names the missing setting instead of blaming
+// the selector, as in a new project where vt profiles discover added a group.
+func TestScopeWithoutExecutionMode(t *testing.T) {
+	const scope = "[reusable_profiles.unit]\ncommand=[\"go\"]\nresult_format=\"go-test-json\"\nmatch_prefix=\"example.org/cart::\"\ntimeout_seconds=30\n"
+	const selector = "example.org/cart::TestAdd"
+	for settings, want := range map[string]string{
+		"": `cannot run "example.org/cart::TestAdd": configure offline Docker execution or explicit trusted local mode`,
+		"[security]\nexecution_mode=\"local\"\nallow_network=true\n": "",
+	} {
+		cfg, err := parseConfiguration([]byte(settings+scope), "shop")
+		if err != nil {
+			t.Fatal(err)
+		}
+		candidates, _, rejected := cfg.matchScopes(selector)
+		if issue := cfg.selectionIssue(selector, candidates, rejected); issue != want {
+			t.Errorf("%q: got %q, want %q", settings, issue, want)
+		}
+	}
+}

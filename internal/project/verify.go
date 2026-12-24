@@ -228,13 +228,21 @@ func validateProfile(cfg configuration, name string) (verificationProfile, error
 	return validateDeclaration(cfg, profile)
 }
 
-func validateDeclaration(cfg configuration, profile verificationProfile) (verificationProfile, error) {
+// validateExecution requires an explicit execution mode before any check runs.
+func (cfg configuration) validateExecution() error {
 	mode := cfg.Security.ExecutionMode
 	if mode == "docker" && cfg.Security.AllowNetwork {
-		return verificationProfile{}, errors.New("BLOCKED: Docker execution requires allow_network = false")
+		return errors.New("BLOCKED: Docker execution requires allow_network = false")
 	}
 	if mode != "docker" && (mode != "local" || !cfg.Security.AllowNetwork) {
-		return verificationProfile{}, errors.New("BLOCKED: configure offline Docker execution or explicit trusted local mode")
+		return errors.New("BLOCKED: configure offline Docker execution or explicit trusted local mode")
+	}
+	return nil
+}
+
+func validateDeclaration(cfg configuration, profile verificationProfile) (verificationProfile, error) {
+	if err := cfg.validateExecution(); err != nil {
+		return verificationProfile{}, err
 	}
 	if len(profile.Command) == 0 || profile.Command[0] == "" || profile.TimeoutSeconds < 1 || profile.TimeoutSeconds > 86400 {
 		return verificationProfile{}, errors.New("profile requires a command and a timeout between 1 and 86400 seconds")
