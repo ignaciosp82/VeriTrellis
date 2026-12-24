@@ -137,6 +137,7 @@ func TestDiscoverAmbiguity(t *testing.T) {
 	}
 	p.blocked("approval does not match", "profiles", "discover", "--approve", "guess")
 	p.blocked("not a current candidate", "profiles", "discover", "--select", "python,ruby")
+	p.blocked("not a current candidate", "profiles", "discover", "--select", "ruby", "--select", "python")
 	chosen := p.discover("--select", "python")
 	if !chosen.Candidates[0].Selected || !strings.Contains(chosen.Diff, "[reusable_profiles.python]") || chosen.Approval == "" {
 		t.Errorf("explicit choice: %+v", chosen)

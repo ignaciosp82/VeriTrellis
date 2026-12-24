@@ -143,12 +143,31 @@ def shared():
     yield 1
     raise RuntimeError("cleanup")
 `
+	// Retry a failed test once and report the first attempt as "rerun", as
+	// pytest-rerunfailures does.
+	const retry = `import pytest
+from _pytest.runner import runtestprotocol
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_protocol(item, nextitem):
+    for last in (False, True):
+        item._initrequest()
+        reports = runtestprotocol(item, nextitem=nextitem, log=False)
+        failed = any(report.failed for report in reports)
+        for report in reports:
+            if report.failed and not last:
+                report.outcome = "rerun"
+            item.ihook.pytest_runtest_logreport(report=report)
+        if not failed:
+            break
+    return True
+`
 	for _, tt := range []struct {
 		name, module string
 		nodes        []string
 		want         string
+		conftest     string
 	}{
-		{"mixed results", `
+		{name: "mixed results", module: `
 @pytest.mark.parametrize("view", ["compact", "full view", "a::b"])
 def test_view(view):
     assert view != "full view"
@@ -162,23 +181,28 @@ def test_known(): assert False
 def broken(): raise RuntimeError("fixture")
 def test_setup(broken): pass
 def test_unselected(): Path("unexpected-execution").touch()
-`, []string{"test_view[compact]", "test_view[full view]", "test_view[a::b]", "TestCart::test_total", "test_skipped", "test_known", "test_setup", "test_missing", "test_view"},
-			"PASSED, FAILED, PASSED, PASSED, SKIPPED, SKIPPED, ERROR, ERROR, ERROR"},
-		{"all pass", "def test_a(): pass\ndef test_b(): pass\n", []string{"test_a", "test_b"}, "PASSED, PASSED"},
-		{"fixture error beside a pass", "@pytest.fixture\ndef broken(): raise RuntimeError()\ndef test_a(broken): pass\ndef test_b(): pass\n",
-			[]string{"test_a", "test_b"}, "ERROR, PASSED"},
-		{"cleanup of a shared fixture", shared + "def test_a(shared): pass\ndef test_b(shared): pass\ndef test_c(): assert False\n",
-			[]string{"test_a", "test_b", "test_c"}, "ERROR, ERROR, ERROR"},
-		{"collection error", "def test_a(): pass\ndef test_b(): pass\nimport does_not_exist\n", []string{"test_a", "test_b"}, "ERROR, ERROR"},
-		{"interruption", "def test_a(): pass\ndef test_b(): pytest.exit('stop')\n", []string{"test_a", "test_b"}, "ERROR, ERROR"},
-		{"process killed", "import os\ndef test_a(): pass\ndef test_b(): os._exit(1)\n", []string{"test_a", "test_b"}, "ERROR, ERROR"},
-		{"status without a failed test", "import atexit, os\ndef test_a(): pass\ndef test_b(): atexit.register(lambda: os._exit(1))\n",
-			[]string{"test_a", "test_b"}, "ERROR, ERROR"},
+`, nodes: []string{"test_view[compact]", "test_view[full view]", "test_view[a::b]", "TestCart::test_total", "test_skipped", "test_known", "test_setup", "test_missing", "test_view"},
+			want: "PASSED, FAILED, PASSED, PASSED, SKIPPED, SKIPPED, ERROR, ERROR, ERROR"},
+		{name: "all pass", module: "def test_a(): pass\ndef test_b(): pass\n", nodes: []string{"test_a", "test_b"}, want: "PASSED, PASSED"},
+		{name: "fixture error beside a pass", module: "@pytest.fixture\ndef broken(): raise RuntimeError()\ndef test_a(broken): pass\ndef test_b(): pass\n",
+			nodes: []string{"test_a", "test_b"}, want: "ERROR, PASSED"},
+		{name: "cleanup of a shared fixture", module: shared + "def test_a(shared): pass\ndef test_b(shared): pass\ndef test_c(): assert False\n",
+			nodes: []string{"test_a", "test_b", "test_c"}, want: "ERROR, ERROR, ERROR"},
+		{name: "collection error", module: "def test_a(): pass\ndef test_b(): pass\nimport does_not_exist\n", nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
+		{name: "interruption", module: "def test_a(): pass\ndef test_b(): pytest.exit('stop')\n", nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
+		{name: "process killed", module: "import os\ndef test_a(): pass\ndef test_b(): os._exit(1)\n", nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
+		{name: "status without a failed test", module: "import atexit, os\ndef test_a(): pass\ndef test_b(): atexit.register(lambda: os._exit(1))\n",
+			nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
+		{name: "cleanup error hidden by a retry", module: shared + "def test_a(shared): pass\ndef test_b(): pass\n",
+			nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR", conftest: retry},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
 			if err := os.WriteFile(filepath.Join(root, "test_cart.py"), []byte(header+tt.module), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "conftest.py"), []byte(tt.conftest), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			var plans []VerificationPlan
@@ -204,6 +228,7 @@ func TestPytestGroupReports(t *testing.T) {
 	const failed = `{"matched":1,"failed":true,"phases":{"setup":"passed","call":"failed","teardown":"passed"}}`
 	const twice = `{"matched":2,"phases":{}}`
 	const repeated = `{"matched":1,"duplicate":true,"phases":{"setup":"passed","call":"passed","teardown":"passed"}}`
+	const maskedCleanup = `{"matched":1,"expected_failure":true,"phases":{"setup":"passed","call":"skipped","teardown":"skipped"}}`
 	report := func(exit int, a, b string) string {
 		return fmt.Sprintf(`{"exit_code":%d,"cases":{"t.py::a":%s,"t.py::b":%s}}`, exit, a, b)
 	}
@@ -214,6 +239,7 @@ func TestPytestGroupReports(t *testing.T) {
 	}{
 		{"mixed", report(1, passed, failed), 1, "PASSED, FAILED"},
 		{"duplicate node", report(0, passed, twice), 0, "PASSED, ERROR"},
+		{"shared cleanup error under xfail", report(0, passed, maskedCleanup), 0, "ERROR, ERROR"},
 		{"repeated phase", report(0, passed, repeated), 0, "PASSED, ERROR"},
 		{"absent", "", 0, "ERROR, ERROR"},
 		{"truncated", report(0, passed, passed)[:60], 0, "ERROR, ERROR"},

@@ -77,7 +77,8 @@ func pytestGroupOutcomes(data []byte, selectors []string, exitCode int) map[stri
 			return nil
 		}
 		failed = failed || node.Failed
-		sharedTeardown = sharedTeardown || node.Phases["teardown"] == "failed"
+		// An xfail mark reports an error of the shared cleanup as skipped.
+		sharedTeardown = sharedTeardown || len(node.Phases) > 0 && node.Phases["teardown"] != "passed"
 	}
 	if failed != (exitCode == 1) {
 		return nil

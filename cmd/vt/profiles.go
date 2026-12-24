@@ -14,10 +14,23 @@ import (
 
 const profilesUsage = "vt profiles discover [--select <names>] [--image <id>] [--approve <digest>] [--format text|json]"
 
+// nameList reads names separated by commas. A repeated flag adds more names.
+type nameList []string
+
+func (list *nameList) String() string { return strings.Join(*list, ",") }
+
+func (list *nameList) Set(value string) error {
+	for name := range strings.SplitSeq(value, ",") {
+		*list = append(*list, strings.TrimSpace(name))
+	}
+	return nil
+}
+
 func discoverProfiles(ctx context.Context, root string, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("vt profiles discover", flag.ContinueOnError)
 	flags.SetOutput(out)
-	selected := flags.String("select", "", "comma-separated candidates to add, including ambiguous ones")
+	var selected nameList
+	flags.Var(&selected, "select", "comma-separated candidates to add, including ambiguous ones, repeatable")
 	image := flags.String("image", "", "pinned image ID for the added groups in Docker mode")
 	approve := flags.String("approve", "", "add the groups with the digest of the reviewed proposal")
 	format := flags.String("format", "text", "output format: text or json")
@@ -28,15 +41,8 @@ func discoverProfiles(ctx context.Context, root string, args []string, out io.Wr
 		return errors.New("use " + profilesUsage)
 	}
 	approving := false
-	options := project.DiscoveryOptions{Image: *image}
-	flags.Visit(func(item *flag.Flag) {
-		approving = approving || item.Name == "approve"
-		if item.Name == "select" {
-			for name := range strings.SplitSeq(*selected, ",") {
-				options.Select = append(options.Select, strings.TrimSpace(name))
-			}
-		}
-	})
+	options := project.DiscoveryOptions{Select: selected, Image: *image}
+	flags.Visit(func(item *flag.Flag) { approving = approving || item.Name == "approve" })
 	found, err := project.DiscoverProfiles(ctx, root, options)
 	if err != nil {
 		return err

@@ -12,7 +12,7 @@ vt profiles discover [--select <names>] [--image <id>] [--approve <digest>] [--f
 
 | Argument | Meaning |
 | --- | --- |
-| `--select` | Add exactly these candidates, separated by commas. Use it to leave some out or to accept an ambiguous one. By default every unambiguous candidate is selected. |
+| `--select` | Add exactly these candidates, separated by commas or by repeating the option. Use it to leave some out or to accept an ambiguous one. By default every unambiguous candidate is selected. |
 | `--image` | Complete local image ID for the added groups. Required in Docker mode. |
 | `--approve` | Add the groups with the digest from the preview. Repeat the same `--select` and `--image`. |
 | `--format` | `text` (default) or `json`. |
