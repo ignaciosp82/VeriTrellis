@@ -649,6 +649,7 @@ func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
 	}
 	cmd := exec.CommandContext(runCtx, command[0], command[1:]...)
 	cmd.Dir, cmd.Env = plan.Root, plan.environment
+	stopWithChildren(cmd)
 	if writesReports {
 		cmd.Env = append(slices.Clone(cmd.Env), kind.variable+"="+reportDir)
 	}

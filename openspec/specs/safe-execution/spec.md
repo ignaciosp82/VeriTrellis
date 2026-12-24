@@ -44,6 +44,12 @@ VeriTrellis SHALL start a check only when its profile is authorized and all requ
 - **WHEN** the timeout elapses
 - **THEN** the runner stops the check and records `TIMEOUT`
 
+#### Scenario: EXE-002-04 Leave no process behind
+
+- **GIVEN** an authorized local check that started processes of its own
+- **WHEN** its timeout elapses, the operator interrupts vt or the terminal closes
+- **THEN** the runner stops the check together with the processes it started
+
 ### Requirement: EXE-003 Normalize checks across project languages
 
 VeriTrellis SHALL normalize pytest case results and authorized generic command results for the same verification engine.
@@ -69,6 +75,12 @@ VeriTrellis SHALL normalize pytest case results and authorized generic command r
 - **GIVEN** a digest from a dry run and a different clean revision at execution time
 - **WHEN** the user supplies the earlier digest to `vt verify`
 - **THEN** the CLI refuses approval and starts no test process
+
+#### Scenario: EXE-004-02 Show control characters in the terminal
+
+- **GIVEN** requirement text with sequences that move the cursor or erase lines
+- **WHEN** vt prints it, such as in an import preview
+- **THEN** each control character is written as a visible escape, and tabs, line endings and other text stay the same
 
 ### Requirement: EXE-005 Verify the exact pytest node
 

@@ -44,13 +44,13 @@ func openSQLite(root, relative string, create, readOnly bool) (*sql.DB, error) {
 				}
 			}
 			if err := checkLocation(dir, true); err != nil {
-				return nil, err
+				return nil, missingDatabase(err, relative)
 			}
 		}
 	}
 	for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
 		if err := checkLocation(path+suffix, false); err != nil && (!errors.Is(err, os.ErrNotExist) || suffix == "" && !create) {
-			return nil, err
+			return nil, missingDatabase(err, relative)
 		}
 	}
 
@@ -59,6 +59,15 @@ func openSQLite(root, relative string, create, readOnly bool) (*sql.DB, error) {
 		path = "file:" + location.EscapedPath() + "?mode=ro"
 	}
 	return sql.Open("sqlite", path)
+}
+
+// missingDatabase explains the usual cause of a missing file: Git does not
+// carry the database, so a new clone has none.
+func missingDatabase(err error, relative string) error {
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%s does not exist here; run vt init to create it: %w", filepath.ToSlash(relative), err)
+	}
+	return err
 }
 
 func initializeDatabase(ctx context.Context, root, relative, name string) error {

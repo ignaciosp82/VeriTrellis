@@ -83,7 +83,7 @@ func walkMarkdownReader(reader io.Reader, source string, visit func(line int, te
 				fence = ""
 			}
 			text = ""
-		case strings.HasPrefix(text, "```") || strings.HasPrefix(text, "~~~"):
+		case opensFence(text):
 			fence = text[:len(text)-len(strings.TrimLeft(text, string(text[0])))]
 			text = ""
 		case text == "<!-- veritrellis:ignore -->":
@@ -101,6 +101,13 @@ func walkMarkdownReader(reader io.Reader, source string, visit func(line int, te
 		return fmt.Errorf("%s: %w", source, err)
 	}
 	return nil
+}
+
+// opensFence reports whether a line starts a code block. Text such as
+// ```code``` is inline code: only a tilde fence can have backticks after it.
+func opensFence(text string) bool {
+	return strings.HasPrefix(text, "~~~") ||
+		strings.HasPrefix(text, "```") && !strings.Contains(strings.TrimLeft(text, "`"), "`")
 }
 
 var markdownID = regexp.MustCompile(`^((?:REQ|CA|AC|SC)-[0-9]+(?:-[0-9]+)*)(?:[[:space:]]*[:.][[:space:]]*|[[:space:]]*[-–—][[:space:]]+|[[:space:]]+)(.+)$`)

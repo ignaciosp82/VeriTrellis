@@ -20,8 +20,17 @@ var releaseVersion = "dev"
 var releaseCommit = "unknown"
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Args[1:], os.Getwd, os.Stdout)
+	stops := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	// Closing the terminal must stop the running check too, unless nohup asked otherwise.
+	if !signal.Ignored(syscall.SIGHUP) {
+		stops = append(stops, syscall.SIGHUP)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), stops...)
+	err := run(ctx, os.Args[1:], os.Getwd, visibleText{os.Stdout})
+	if err != nil && ctx.Err() != nil {
+		// What failed after the interruption, such as reading Git, is not the cause.
+		err = errors.New("interrupted before finishing")
+	}
 	stop()
 	if errors.Is(err, errGateIncomplete) || errors.Is(err, errReleaseIncomplete) {
 		os.Exit(2)
@@ -30,7 +39,7 @@ func main() {
 		os.Exit(1)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "vt:", err)
+		fmt.Fprintln(visibleText{os.Stderr}, "vt:", err)
 		if len(os.Args) > 1 && (os.Args[1] == "gate" || os.Args[1] == "release") {
 			os.Exit(3)
 		}
