@@ -24,6 +24,10 @@ Each import covers the full configured source set. Check the preview for `retire
 
 Retired entries leave current coverage and verification plans. Their evidence remains available through [vt history](history.md). Reimporting the same source and keys restores their identities. Earlier evidence keeps its original revision.
 
+## Moved requirements
+
+When an ID leaves its file and appears in another one, the preview shows `move` with the previous source. The requirement keeps its criteria and evidence. If both files contain the ID, the import reports a conflict. A requirement without an ID is retired and added again.
+
 ## Examples
 
 ```sh

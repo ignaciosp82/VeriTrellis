@@ -26,4 +26,15 @@ func TestEvaluateRequirementUsesCurrentChecks(t *testing.T) {
 	if got := evaluateRequirement(item, allCurrent, nil); got.State != "NEEDS_REVIEW" || got.Criteria[0].State != "PENDING" {
 		t.Fatalf("expected the newer timeout to supersede the pass, got %+v", got)
 	}
+	for outcome, want := range map[string]string{"PASSED": "VERIFIED", "FAILED": "FAILED", "TIMEOUT": "PENDING", "ERROR": "PENDING", "SKIPPED": "PENDING"} {
+		for _, results := range [][2]string{{"PASSED", outcome}, {outcome, "PASSED"}} {
+			item.Criteria[0].Evidence = []HistoricalEvidence{
+				{ID: 2, Result: results[0], Selector: "test-site", profile: "web"},
+				{ID: 1, Result: results[1], Selector: "test-site", profile: "mobile"},
+			}
+			if got := evaluateRequirement(item, allCurrent, nil).Criteria[0].State; got != want {
+				t.Errorf("profiles with %v give %s, want %s", results, got, want)
+			}
+		}
+	}
 }

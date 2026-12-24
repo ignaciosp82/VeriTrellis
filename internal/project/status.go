@@ -204,12 +204,17 @@ func evaluateCriterion(criterion CriterionDetails, current func(CriterionDetails
 				continue
 			}
 			check.Evidence = append(check.Evidence, CurrentEvidence{evidence.ID, evidence.profile, evidence.Result, evidence.FailureKind, evidence.ImportedFrom})
-			if evidence.Result == "FAILED" {
-				check.State = stateFailed
-			}
-			if evidence.Result == "PASSED" && check.State != stateFailed {
-				check.State = stateVerified
-			}
+		}
+		// A test can run under several profiles. A pass under one of them does not
+		// answer for another whose latest attempt timed out, errored or was skipped.
+		has := func(match func(string) bool) bool {
+			return slices.ContainsFunc(check.Evidence, func(evidence CurrentEvidence) bool { return match(evidence.Result) })
+		}
+		switch {
+		case has(func(outcome string) bool { return outcome == "FAILED" }):
+			check.State = stateFailed
+		case len(check.Evidence) > 0 && !has(func(outcome string) bool { return outcome != "PASSED" }):
+			check.State = stateVerified
 		}
 		result.Checks = append(result.Checks, check)
 	}

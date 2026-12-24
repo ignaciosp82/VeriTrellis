@@ -138,9 +138,18 @@ func run(ctx context.Context, args []string, getwd func() (string, error), out i
 	case (len(args) == 2 || len(args) == 3 && args[2] == "--apply") && args[0] == "requirements" && args[1] == "import":
 		apply := len(args) == 3
 		err := project.ImportRequirements(ctx, root, apply, func(plan []project.ImportEntry) error {
+			if len(plan) == 0 {
+				_, err := fmt.Fprintln(out, "No requirements found. Check paths.specifications in veritrellis.toml.")
+				return err
+			}
 			for _, entry := range plan {
 				if err := printRequirement(out, entry.Action, entry.Requirement); err != nil {
 					return err
+				}
+				if entry.MovedFrom != "" {
+					if _, err := fmt.Fprintln(out, "  Moved from "+entry.MovedFrom); err != nil {
+						return err
+					}
 				}
 				if entry.Conflict != "" {
 					if _, err := fmt.Fprintln(out, "  "+entry.Conflict); err != nil {

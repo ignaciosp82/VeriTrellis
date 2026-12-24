@@ -127,4 +127,27 @@ func TestImportOpenSpecProject(t *testing.T) {
 	if err == nil || !strings.Contains(out, "conflict IMP-002") || count("SELECT count(*) FROM requirement") != before {
 		t.Fatalf("expected conflict without writes, got %v:\n%s", err, out)
 	}
+
+	// The ID left its file, so the same requirement continues in the other one.
+	if _, err := db.Exec(`INSERT INTO verification_evidence (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, duration_ms, evidence_uid)
+		VALUES (?, 'old', 'test', 'smoke', 'plan', 'env', '[]', 'PASSED', 1, 'move')`, rowID); err != nil {
+		t.Fatal(err)
+	}
+	writeSpec("specs/test-mappings.yaml", "requirements: []\n")
+	writeSpec(source, strings.Replace(content, "Requirement: IMP-002 ", "Requirement: IMP-902 ", 1))
+	writeSpec("openspec/specs/conflict/spec.md", "## Requirements\n\n### Requirement: IMP-002 Moved\n\n#### Scenario: IMP-002-01 Kept\n")
+	if out := ok("requirements", "import", "--apply"); !strings.Contains(out, "move IMP-002 Moved (openspec/specs/conflict/spec.md:3)") ||
+		!strings.Contains(out, "Moved from "+source) || !strings.Contains(out, "retire-criteria IMP-002 ") {
+		t.Fatalf("expected a move that retires one criterion:\n%s", out)
+	}
+	if count("SELECT id FROM criterion WHERE external_id='IMP-002-01' AND retired=0 AND requirement_id=(SELECT id FROM requirement WHERE external_id='IMP-002')") != rowID ||
+		count("SELECT retired FROM criterion WHERE external_id='IMP-002-02' AND requirement_id=(SELECT id FROM requirement WHERE external_id='IMP-002')") != 1 {
+		t.Fatal("the move did not keep the criterion or retire the missing one")
+	}
+	if out := ok("history", "IMP-002"); !strings.Contains(out, "PASSED") {
+		t.Fatalf("the move lost the evidence:\n%s", out)
+	}
+	if out := ok("requirements", "import"); !strings.Contains(out, "unchanged IMP-002") {
+		t.Fatalf("expected no changes after the move:\n%s", out)
+	}
 }

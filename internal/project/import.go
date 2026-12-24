@@ -14,6 +14,9 @@ type ImportEntry struct {
 	Requirement requirements.Requirement
 	Action      string
 	Conflict    string
+	// MovedFrom is the previous source of a requirement whose ID left that file.
+	MovedFrom string
+	movedKey  string
 }
 
 // ImportRequirements reports the plan before applying it in the same transaction.
@@ -62,6 +65,13 @@ func ImportRequirements(ctx context.Context, root string, apply bool, report fun
 					return err
 				}
 			} else if entry.Action != "unchanged" {
+				if entry.MovedFrom != "" {
+					// Keep the row, and with it the recorded evidence.
+					if _, err := conn.ExecContext(ctx, "UPDATE requirement SET source=?, source_key=? WHERE external_id=?",
+						entry.Requirement.Source, entry.Requirement.Key, entry.Requirement.ExternalID); err != nil {
+						return err
+					}
+				}
 				if err := upsertRequirement(ctx, conn, entry.Requirement); err != nil {
 					return err
 				}
@@ -84,6 +94,11 @@ func buildPlan(ctx context.Context, conn *sql.Conn, items []requirements.Require
 	incoming := map[identity]map[string]bool{}
 	seenKeys := make(map[identity]bool)
 	seenIDs := make(map[string]string)
+	moved := map[identity]identity{}
+	present := make(map[identity]bool, len(items))
+	for _, item := range items {
+		present[identity{item.Source, item.Key}] = true
+	}
 	plan := make([]ImportEntry, 0, len(items))
 	for _, item := range items {
 		entry := ImportEntry{Requirement: item, Action: "add"}
@@ -110,8 +125,11 @@ func buildPlan(ctx context.Context, conn *sql.Conn, items []requirements.Require
 		}
 		incoming[key] = seenCriteria
 		if entry.Conflict == "" && version >= 2 {
-			if err := compareExisting(ctx, conn, &entry, version); err != nil {
+			if err := compareExisting(ctx, conn, &entry, version, present); err != nil {
 				return nil, err
+			}
+			if entry.MovedFrom != "" {
+				moved[identity{entry.MovedFrom, entry.movedKey}] = key
 			}
 		}
 		if entry.Conflict != "" {
@@ -122,10 +140,10 @@ func buildPlan(ctx context.Context, conn *sql.Conn, items []requirements.Require
 	if version < 2 {
 		return plan, nil
 	}
-	return planRetirements(ctx, conn, version, incoming, plan)
+	return planRetirements(ctx, conn, version, incoming, moved, plan)
 }
 
-func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry, version int) error {
+func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry, version int, present map[identity]bool) error {
 	retiredColumn := "0"
 	if version >= 6 {
 		retiredColumn = "retired"
@@ -147,7 +165,11 @@ func compareExisting(ctx context.Context, conn *sql.Conn, entry *ImportEntry, ve
 		return err
 	}
 	if source != item.Source {
-		entry.Conflict = "requirement ID already stored from " + source
+		if present[identity{source, stored.Key}] {
+			entry.Conflict = "requirement ID already stored from " + source
+			return nil
+		}
+		entry.Action, entry.MovedFrom, entry.movedKey = "move", source, stored.Key
 		return nil
 	}
 	if retired {

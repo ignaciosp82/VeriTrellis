@@ -37,7 +37,7 @@ Criteria: 0 verified, 0 failed, 1 pending
 
 ## Common errors
 
-A pending criterion can have historical evidence. Check the revision, profile and execution context before rerunning.
+A pending criterion can have historical evidence. Check the revision, profile and execution context before rerunning. If a test ran under several profiles, the latest attempt of each one must pass.
 
 ## Related commands
 
