@@ -197,7 +197,8 @@ With pytest, vt collects the file and runs only the approved nodes, up to 64 nod
 
 | In the shared run | Recorded |
 | --- | --- |
-| The case passes, and the command succeeds or a failed case explains its exit code | `PASSED` |
+| The case passes, and the command succeeds or every failed case belongs to the group | `PASSED` |
+| The case passes, and the reports also hold a failed JUnit XML case outside the group | `ERROR` for that case |
 | The case fails | `FAILED`, with the failure kind for JUnit XML |
 | The case is skipped or, in pytest, an expected failure | `SKIPPED` |
 | The case is missing, repeated or flaky, or its pytest fixture fails | `ERROR` for that case |
@@ -205,7 +206,7 @@ With pytest, vt collects the file and runs only the approved nodes, up to 64 nod
 | The report is absent or invalid, pytest cannot collect the file or is interrupted, or the exit code contradicts the results | `ERROR` for the group |
 | The run exceeds the profile timeout | `TIMEOUT` for the group |
 
-An isolated JUnit XML check needs a successful command to pass. A group is more precise: it keeps a passing case beside a failed one.
+An isolated JUnit XML check needs a successful command to pass. A group is more precise: it keeps a passing case beside a failed one, as long as every failed case in the reports is also in the group. Tools report errors of the whole run as cases too, such as an unhandled error in Vitest or a broken `afterAll` hook, and any passing test may have caused them. So map every test that the command runs, or narrow the command. Some tools leave a failed hook out of the report. If another case fails in the same run, vt cannot see it, so run the command again after you fix that case.
 
 ## Dependency graph
 

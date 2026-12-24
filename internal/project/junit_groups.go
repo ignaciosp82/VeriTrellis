@@ -1,5 +1,7 @@
 package project
 
+import "slices"
+
 const maxJUnitCases = 256
 
 // The command of a reusable JUnit XML profile is fixed. Its checks already run
@@ -18,9 +20,10 @@ func (result *VerificationResult) readJUnitReports(plan VerificationPlan, report
 }
 
 // junitGroupOutcomes decides each selected case by its own elements, as
-// junitOutcome does, but lets a failed case explain the nonzero exit for the
-// others. That case can be one that no check selected, because the fixed
-// command may run more tests than the approved ones. Reports without a failed
+// junitOutcome does, but lets failed cases explain the nonzero exit for the
+// others. All of them must be selected. Tools also report errors of the whole
+// run as cases, such as an unhandled error in Vitest or a broken suite hook,
+// and those can belong to a case that seems to pass. Reports without a failed
 // case and a nonzero exit, or the opposite, contradict each other and decide
 // nothing.
 func junitGroupOutcomes(reports []reportFile, selectors []string, exitCode int) map[string]caseResult {
@@ -28,10 +31,13 @@ func junitGroupOutcomes(reports []reportFile, selectors []string, exitCode int) 
 	if err != nil {
 		return nil
 	}
-	failed := false
+	failed, explained := false, true
 	bySelector := make(map[string][]junitCase, len(selectors))
 	for _, item := range cases {
-		failed = failed || item.failed || item.errored
+		if item.failed || item.errored {
+			failed = true
+			explained = explained && slices.Contains(selectors, item.selector)
+		}
 		bySelector[item.selector] = append(bySelector[item.selector], item)
 	}
 	if failed != (exitCode != 0) {
@@ -47,6 +53,9 @@ func junitGroupOutcomes(reports []reportFile, selectors []string, exitCode int) 
 				exit = exitCode
 			}
 			result.Outcome, result.FailureKind = matches[0].outcome(exit)
+			if result.Outcome == "PASSED" && !explained {
+				result.Outcome = "ERROR"
+			}
 		}
 		results[selector] = result
 	}

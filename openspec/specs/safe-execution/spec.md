@@ -282,9 +282,9 @@ VeriTrellis SHALL combine compatible checks of opted-in pytest and JUnit XML pro
 
 #### Scenario: EXE-013-03 Attribute JUnit XML results to exact cases
 
-- **GIVEN** reports with passing, failing, erroring, skipped, flaky, duplicate and missing cases
+- **GIVEN** reports with passing, failing, erroring, skipped, flaky, duplicate and missing cases, and with failed cases that no check selected
 - **WHEN** VeriTrellis reads them for a group
-- **THEN** each approved `classname::name` gets its own outcome with its failure kind, ambiguous or flaky cases are an `ERROR`, other cases create no result, and absent or unsafe reports or an exit status that contradicts them leave every case an `ERROR`
+- **THEN** each approved `classname::name` gets its own outcome with its failure kind, ambiguous or flaky cases are an `ERROR`, other cases create no result, a failed case outside the group leaves no case `PASSED`, and absent or unsafe reports or an exit status that contradicts them leave every case an `ERROR`
 
 #### Scenario: EXE-013-04 Record both runners in one batch
 

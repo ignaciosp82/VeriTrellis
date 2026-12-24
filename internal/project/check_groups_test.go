@@ -282,10 +282,10 @@ func TestJUnitGroup(t *testing.T) {
 			"PASSED, PASSED, FAILED (failure), FAILED (error), SKIPPED, ERROR"},
 		{"surefire.xml", []string{"demo.DemoTest::ok", "demo.DemoTest::fail", "demo.DemoTest::boom", "demo.DemoTest::skip"}, 1,
 			"PASSED, FAILED (failure), FAILED (error), SKIPPED"},
-		{"phpunit.xml", []string{"App.Tests.CartTest::testTotal", "App.Tests.CartTest::testBoom"}, 2, "PASSED, FAILED (error)"},
+		{"phpunit.xml", []string{"App.Tests.CartTest::testTotal", "App.Tests.CartTest::testFail", "App.Tests.CartTest::testBoom"}, 2, "PASSED, FAILED (failure), FAILED (error)"},
 		{"surefire-rerun.xml", []string{"demo.RetryTest::flaky", "demo.RetryTest::broken"}, 1, "ERROR, FAILED (failure)"},
-		// A failed case that no check selected still explains the exit.
-		{"vitest.xml", []string{"v.test.mjs::suite > ok", "v.test.mjs::suite > skip"}, 1, "PASSED, SKIPPED"},
+		// A failed case that no check selected may be an error of the whole run.
+		{"vitest.xml", []string{"v.test.mjs::suite > ok", "v.test.mjs::suite > skip"}, 1, "ERROR, SKIPPED"},
 		{"vitest.xml", []string{"v.test.mjs::suite > ok", "v.test.mjs::suite > skip"}, 0, "ERROR, ERROR"},
 	} {
 		if got := junitGroup(tt.selectors, readJUnitFixture(t, tt.fixture), tt.exit); got != tt.want {
@@ -306,6 +306,8 @@ func TestJUnitGroup(t *testing.T) {
 		{"duplicate case", suite(a + b + b), 0, "PASSED, ERROR"},
 		{"duplicate across files", append(suite(a+b), suite(a)...), 0, "ERROR, PASSED"},
 		{"unexplained exit", suite(a + b), 1, "ERROR, ERROR"},
+		{"unhandled error reported by Vitest", suite(a + b + `<testcase classname="vitest unhandled errors" name="Uncaught Exception: late"><error/></testcase>`), 1, "ERROR, ERROR"},
+		{"suite hook beside a failed case", suite(a + `<testcase classname="t" name="b"><failure/></testcase><testcase classname="t" name="suite"><failure/></testcase>`), 1, "ERROR, FAILED (failure)"},
 		{"truncated report", []reportFile{{"r.xml", []byte("<testsuite>" + a + b)}}, 0, "ERROR, ERROR"},
 		{"one unsafe file", append(suite(a+b), reportFile{"x.xml", []byte("<!DOCTYPE x>")}), 0, "ERROR, ERROR"},
 		{"conflicting case", suite(a + `<testcase classname="t" name="b"><failure/><skipped/></testcase>`), 1, "PASSED, ERROR"},
