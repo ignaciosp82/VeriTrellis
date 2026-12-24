@@ -17,7 +17,8 @@ const migrateUsage = "vt profiles migrate [--keep <names>] [--change-arguments] 
 func migrateProfiles(ctx context.Context, root string, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("vt profiles migrate", flag.ContinueOnError)
 	flags.SetOutput(out)
-	keep := flags.String("keep", "", "comma-separated profiles to leave standalone")
+	var keep nameList
+	flags.Var(&keep, "keep", "comma-separated profiles to leave standalone, repeatable")
 	change := flags.Bool("change-arguments", false, "also migrate Go profiles whose package argument becomes an import path")
 	approve := flags.String("approve", "", "migrate with the digest of the reviewed plan")
 	format := flags.String("format", "text", "output format: text or json")
@@ -28,15 +29,8 @@ func migrateProfiles(ctx context.Context, root string, args []string, out io.Wri
 		return errors.New("use " + migrateUsage)
 	}
 	approving := false
-	options := project.MigrationOptions{ChangeArguments: *change}
-	flags.Visit(func(item *flag.Flag) {
-		approving = approving || item.Name == "approve"
-		if item.Name == "keep" {
-			for name := range strings.SplitSeq(*keep, ",") {
-				options.Keep = append(options.Keep, strings.TrimSpace(name))
-			}
-		}
-	})
+	options := project.MigrationOptions{Keep: keep, ChangeArguments: *change}
+	flags.Visit(func(item *flag.Flag) { approving = approving || item.Name == "approve" })
 	plan, err := project.PlanProfileMigration(ctx, root, options)
 	if err != nil {
 		return err

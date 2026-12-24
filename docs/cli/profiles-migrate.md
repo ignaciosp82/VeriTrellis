@@ -12,7 +12,7 @@ vt profiles migrate [--keep <names>] [--change-arguments] [--approve <digest>] [
 
 | Argument | Meaning |
 | --- | --- |
-| `--keep` | Leave these profiles standalone, separated by commas. |
+| `--keep` | Leave these profiles standalone, separated by commas or by repeating the option. |
 | `--change-arguments` | Also migrate Go profiles that name their package by directory, such as `./cart`. Read [evidence and approvals](#evidence-and-approvals) first. |
 | `--approve` | Migrate with the digest from the preview. Repeat the same `--keep` and `--change-arguments`. |
 | `--format` | `text` (default) or `json`. |

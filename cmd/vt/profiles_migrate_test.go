@@ -111,6 +111,9 @@ func TestMigrationPreview(t *testing.T) {
 	if len(kept.Groups) != 0 || kept.Approval != "" {
 		t.Errorf("a single repeated profile needs no group: %+v", kept)
 	}
+	if repeated := p.migrate("--keep", "add", "--keep", "total"); len(repeated.Groups) != 0 {
+		t.Errorf("a repeated --keep must keep every name: %+v", repeated)
+	}
 	p.blocked("not a standalone profile", "profiles", "migrate", "--keep", "missing")
 }
 
