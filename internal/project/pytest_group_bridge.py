@@ -30,7 +30,10 @@ class SelectedCases:
             return
         if report.when in case["phases"]:
             case["duplicate"] = True
-        case["phases"][report.when] = report.outcome
+        # A retry repeats phases. Keep the first one that did not pass, because a
+        # cleanup error that the retry hides still belongs to a shared fixture.
+        if case["phases"].get(report.when, "passed") == "passed":
+            case["phases"][report.when] = report.outcome
         case["failed"] |= report.failed
         case["expected_failure"] |= hasattr(report, "wasxfail")
 
