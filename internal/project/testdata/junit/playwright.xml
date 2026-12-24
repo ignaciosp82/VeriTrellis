@@ -1,0 +1,75 @@
+<testsuites id="" name="" tests="6" failures="0" skipped="2" errors="1" time="1.3510600000000001">
+<testsuite name="p/a.spec.js" timestamp="2026-12-24T11:33:17.900Z" hostname="host" tests="6" failures="0" skipped="2" time="0.004" errors="1">
+<testcase name="s › pass" classname="p/a.spec.js" time="0.001">
+</testcase>
+<testcase name="s › fail" classname="p/a.spec.js" time="0.001">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../js/test-results/p-a-s-fail/error-context.md]]
+
+[[ATTACHMENT|../js/test-results/p-a-s-fail-retry1/error-context.md]]
+]]>
+</system-out>
+<error message="x" type="Error">
+<![CDATA[  p/a.spec.js:2:46 › s › fail ──────────────────────────────────────────────────────────────────────
+
+    Error: x
+
+      1 | const {test,expect}=require('@playwright/test');
+    > 2 | test.describe('s',()=>{ test('pass',()=>{}); test('fail',()=>{throw Error('x')}); test.skip('skip',()=>{}); test.fixme('fixme',()=>{}); test('expectedfail',()=>{test.fail(); throw Error()}); test('flaky',({},i)=>{ if(i.retry==0) throw Error('f')}); });
+        |                                                                     ^
+      3 |
+        at p/a.spec.js:2:69
+
+    Error Context: test-results/p-a-s-fail/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: x
+
+      1 | const {test,expect}=require('@playwright/test');
+    > 2 | test.describe('s',()=>{ test('pass',()=>{}); test('fail',()=>{throw Error('x')}); test.skip('skip',()=>{}); test.fixme('fixme',()=>{}); test('expectedfail',()=>{test.fail(); throw Error()}); test('flaky',({},i)=>{ if(i.retry==0) throw Error('f')}); });
+        |                                                                     ^
+      3 |
+        at p/a.spec.js:2:69
+
+    Error Context: test-results/p-a-s-fail-retry1/error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="s › skip" classname="p/a.spec.js">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="s › fixme" classname="p/a.spec.js">
+<properties>
+<property name="fixme" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="s › expectedfail" classname="p/a.spec.js" time="0.001">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../js/test-results/p-a-s-expectedfail/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="s › flaky" classname="p/a.spec.js" time="0.001">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../js/test-results/p-a-s-flaky/error-context.md]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>

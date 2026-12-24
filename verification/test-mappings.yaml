@@ -291,6 +291,8 @@ requirements:
           - "veritrellis/cmd/vt::TestOSVScannerEvidence"
           - "veritrellis/internal/project::TestValidScan"
           - "veritrellis/internal/project::TestScanMigration"
+      - id: SEC-003-05
+        tests: ["veritrellis/internal/project::TestOSVSeverityOfAliases"]
   - id: CI-004
     criteria:
       - id: CI-004-01
@@ -530,6 +532,8 @@ requirements:
           - "veritrellis/internal/project::TestJUnitOutcomes"
           - "veritrellis/internal/project::TestFailureKindMigration"
           - "veritrellis/cmd/vt::TestJUnitFailureKind"
+      - id: EXE-008-06
+        tests: ["veritrellis/internal/project::TestJUnitOutcomes"]
   - id: EXE-009
     criteria:
       - id: EXE-009-01

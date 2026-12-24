@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,38 @@ func validateJUnitProfile(profile verificationProfile) error {
 type junitCase struct {
 	selector                        string
 	failed, errored, skipped, flaky bool
+	// instant is a case without any result element that took exactly 0.
+	instant bool
+}
+
+// notRun reports whether the attributes of a case say that it did not run.
+// GoogleTest and CTest write disabled tests this way, without a skipped element.
+func notRun(attribute, value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "notrun", "disabled", "skipped", "pending", "todo", "untested", "ignored":
+		return attribute == "status" || attribute == "result"
+	case "suppressed":
+		return attribute == "result"
+	}
+	return false
+}
+
+// junitSuite is an open suite: the number of tests that it declares, or -1, and
+// the cases directly inside it.
+type junitSuite struct {
+	declared int
+	cases    []int
+}
+
+// close withholds credit from cases that may not have run. jest-junit writes a
+// test.todo like a passing case that took no time, but does not count it.
+func (suite junitSuite) close(cases []junitCase) {
+	if suite.declared < 0 || len(suite.cases) <= suite.declared {
+		return
+	}
+	for _, i := range suite.cases {
+		cases[i].flaky = cases[i].flaky || cases[i].instant
+	}
 }
 
 // Failure kinds name the report element behind a FAILED JUnit case.
@@ -113,6 +146,7 @@ func parseJUnitReport(data []byte) ([]junitCase, error) {
 	var (
 		cases   []junitCase
 		stack   []string
+		suites  []junitSuite
 		current *junitCase
 		depth   int
 		root    bool
@@ -137,7 +171,20 @@ func parseJUnitReport(data []byte) ([]junitCase, error) {
 				root = true
 			}
 			stack = append(stack, name)
+			if name == "testsuite" && current == nil {
+				suite := junitSuite{declared: -1}
+				for _, attr := range token.Attr {
+					if count, err := strconv.Atoi(strings.TrimSpace(attr.Value)); attr.Name.Local == "tests" && err == nil {
+						suite.declared = count
+					}
+				}
+				suites = append(suites, suite)
+			}
 			if current != nil && len(stack) == depth+1 {
+				switch name {
+				case "failure", "error", "skipped", "flakyFailure", "flakyError":
+					current.instant = false
+				}
 				switch name {
 				case "failure":
 					current.failed = true
@@ -151,20 +198,33 @@ func parseJUnitReport(data []byte) ([]junitCase, error) {
 			}
 			if name == "testcase" && current == nil && insideSuite(stack[:len(stack)-1]) {
 				var classname, testname string
+				current, depth = &junitCase{}, len(stack)
 				for _, attr := range token.Attr {
 					switch attr.Name.Local {
 					case "classname":
 						classname = strings.TrimSpace(attr.Value)
 					case "name":
 						testname = strings.TrimSpace(attr.Value)
+					case "time":
+						current.instant = attr.Value == "0"
+					default:
+						current.skipped = current.skipped || notRun(attr.Name.Local, attr.Value)
 					}
 				}
-				current, depth = &junitCase{selector: classname + "::" + testname}, len(stack)
+				current.selector = classname + "::" + testname
 			}
 		case xml.EndElement:
-			if current != nil && len(stack) == depth {
+			switch {
+			case current != nil && len(stack) == depth:
+				if len(suites) > 0 {
+					suite := &suites[len(suites)-1]
+					suite.cases = append(suite.cases, len(cases))
+				}
 				cases = append(cases, *current)
 				current = nil
+			case current == nil && token.Name.Local == "testsuite":
+				suites[len(suites)-1].close(cases)
+				suites = suites[:len(suites)-1]
 			}
 			stack = stack[:len(stack)-1]
 		}
