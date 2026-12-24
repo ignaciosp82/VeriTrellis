@@ -193,6 +193,11 @@ def test_unselected(): Path("unexpected-execution").touch()
 		{name: "process killed", module: "import os\ndef test_a(): pass\ndef test_b(): os._exit(1)\n", nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
 		{name: "status without a failed test", module: "import atexit, os\ndef test_a(): pass\ndef test_b(): atexit.register(lambda: os._exit(1))\n",
 			nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
+		// The next value of the fixture tears down the previous one in the setup of test_a[2].
+		{name: "cleanup of a parameterized fixture", module: "@pytest.fixture(scope=\"module\", params=[1, 2])\ndef shared(request):\n    yield 1\n    assert request.param != 1\ndef test_a(shared): pass\ndef test_b(): pass\n",
+			nodes: []string{"test_a[1]", "test_a[2]", "test_b"}, want: "ERROR, ERROR, ERROR"},
+		{name: "cleanup of a parameterized fixture under xfail", module: "@pytest.fixture(scope=\"module\", params=[1, pytest.param(2, marks=pytest.mark.xfail)])\ndef shared(request):\n    yield 1\n    assert request.param != 1\ndef test_a(shared): pass\n",
+			nodes: []string{"test_a[1]", "test_a[2]"}, want: "ERROR, SKIPPED"},
 		{name: "cleanup error hidden by a retry", module: shared + "def test_a(shared): pass\ndef test_b(): pass\n",
 			nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR", conftest: retry},
 	} {
@@ -282,10 +287,10 @@ func TestJUnitGroup(t *testing.T) {
 			"PASSED, PASSED, FAILED (failure), FAILED (error), SKIPPED, ERROR"},
 		{"surefire.xml", []string{"demo.DemoTest::ok", "demo.DemoTest::fail", "demo.DemoTest::boom", "demo.DemoTest::skip"}, 1,
 			"PASSED, FAILED (failure), FAILED (error), SKIPPED"},
-		{"phpunit.xml", []string{"App.Tests.CartTest::testTotal", "App.Tests.CartTest::testBoom"}, 2, "PASSED, FAILED (error)"},
+		{"phpunit.xml", []string{"App.Tests.CartTest::testTotal", "App.Tests.CartTest::testFail", "App.Tests.CartTest::testBoom"}, 2, "PASSED, FAILED (failure), FAILED (error)"},
 		{"surefire-rerun.xml", []string{"demo.RetryTest::flaky", "demo.RetryTest::broken"}, 1, "ERROR, FAILED (failure)"},
-		// A failed case that no check selected still explains the exit.
-		{"vitest.xml", []string{"v.test.mjs::suite > ok", "v.test.mjs::suite > skip"}, 1, "PASSED, SKIPPED"},
+		// A failed case that no check selected may be an error of the whole run.
+		{"vitest.xml", []string{"v.test.mjs::suite > ok", "v.test.mjs::suite > skip"}, 1, "ERROR, SKIPPED"},
 		{"vitest.xml", []string{"v.test.mjs::suite > ok", "v.test.mjs::suite > skip"}, 0, "ERROR, ERROR"},
 	} {
 		if got := junitGroup(tt.selectors, readJUnitFixture(t, tt.fixture), tt.exit); got != tt.want {
@@ -306,6 +311,8 @@ func TestJUnitGroup(t *testing.T) {
 		{"duplicate case", suite(a + b + b), 0, "PASSED, ERROR"},
 		{"duplicate across files", append(suite(a+b), suite(a)...), 0, "ERROR, PASSED"},
 		{"unexplained exit", suite(a + b), 1, "ERROR, ERROR"},
+		{"unhandled error reported by Vitest", suite(a + b + `<testcase classname="vitest unhandled errors" name="Uncaught Exception: late"><error/></testcase>`), 1, "ERROR, ERROR"},
+		{"suite hook beside a failed case", suite(a + `<testcase classname="t" name="b"><failure/></testcase><testcase classname="t" name="suite"><failure/></testcase>`), 1, "ERROR, FAILED (failure)"},
 		{"truncated report", []reportFile{{"r.xml", []byte("<testsuite>" + a + b)}}, 0, "ERROR, ERROR"},
 		{"one unsafe file", append(suite(a+b), reportFile{"x.xml", []byte("<!DOCTYPE x>")}), 0, "ERROR, ERROR"},
 		{"conflicting case", suite(a + `<testcase classname="t" name="b"><failure/><skipped/></testcase>`), 1, "PASSED, ERROR"},

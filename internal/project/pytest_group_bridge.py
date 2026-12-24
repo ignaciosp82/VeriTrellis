@@ -9,7 +9,8 @@ import pytest
 class SelectedCases:
     def __init__(self, selectors):
         self.cases = {
-            selector: {"matched": 0, "phases": {}, "duplicate": False, "failed": False, "expected_failure": False}
+            selector: {"matched": 0, "phases": {}, "duplicate": False, "failed": False,
+                       "expected_failure": False, "cleanup_error": False}
             for selector in selectors
         }
 
@@ -23,6 +24,18 @@ class SelectedCases:
         session.items[:] = [
             item for item in session.items if self.cases.get(item.nodeid, {}).get("matched") == 1
         ]
+
+    # Pytest tears down a parameterized fixture when a later test asks for the next
+    # value, so its cleanup error appears in the setup or call of that test.
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_runtest_makereport(self, item, call):
+        case = self.cases.get(item.nodeid)
+        trace = call.excinfo.tb if call.excinfo and case else None
+        while trace:
+            code = trace.tb_frame.f_code
+            if code.co_name == "finish" and os.path.basename(code.co_filename) == "fixtures.py":
+                case["cleanup_error"] = True
+            trace = trace.tb_next
 
     def pytest_runtest_logreport(self, report):
         case = self.cases.get(report.nodeid)

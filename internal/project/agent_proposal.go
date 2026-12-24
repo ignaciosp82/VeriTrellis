@@ -137,7 +137,7 @@ func (plan RequestPlan) SelectionIssues() []string {
 			continue
 		}
 		candidates, _, rejected := plan.cfg.matchScopes(test)
-		if issue := selectionIssue(test, candidates, rejected); issue != "" {
+		if issue := plan.cfg.selectionIssue(test, candidates, rejected); issue != "" {
 			issues = append(issues, issue)
 		}
 	}

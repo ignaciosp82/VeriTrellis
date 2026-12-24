@@ -64,6 +64,7 @@ func pytestGroupOutcomes(data []byte, selectors []string, exitCode int) map[stri
 			Duplicate       bool              `json:"duplicate"`
 			Failed          bool              `json:"failed"`
 			ExpectedFailure bool              `json:"expected_failure"`
+			CleanupError    bool              `json:"cleanup_error"`
 		} `json:"cases"`
 	}
 	if err := json.Unmarshal(data, &report); err != nil || report.ExitCode == nil || *report.ExitCode != exitCode ||
@@ -78,7 +79,7 @@ func pytestGroupOutcomes(data []byte, selectors []string, exitCode int) map[stri
 		}
 		failed = failed || node.Failed
 		// An xfail mark reports an error of the shared cleanup as skipped.
-		sharedTeardown = sharedTeardown || len(node.Phases) > 0 && node.Phases["teardown"] != "passed"
+		sharedTeardown = sharedTeardown || node.CleanupError || len(node.Phases) > 0 && node.Phases["teardown"] != "passed"
 	}
 	if failed != (exitCode == 1) {
 		return nil
@@ -95,8 +96,8 @@ func pytestGroupOutcomes(data []byte, selectors []string, exitCode int) map[stri
 		case setup == "passed" && call == "failed":
 			outcome = "FAILED"
 		case setup == "passed" && call == "passed" && !sharedTeardown:
-			// The last test that uses a shared fixture reports its teardown error,
-			// which would also be an error for the others on their own.
+			// One test reports the cleanup error of a shared fixture, which would
+			// also be an error for the others on their own.
 			outcome = "PASSED"
 		}
 		results[selector] = caseResult{Outcome: outcome}

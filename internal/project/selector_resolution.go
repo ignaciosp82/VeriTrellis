@@ -65,7 +65,7 @@ func (cfg *configuration) resolveMappedProfiles(root string) error {
 			}
 			cfg.Profiles[key] = profiles[i]
 		}
-		if issue := selectionIssue(selector, candidates, rejected); issue != "" {
+		if issue := cfg.selectionIssue(selector, candidates, rejected); issue != "" {
 			cfg.selectionIssues[selector] = issue
 		}
 	}
@@ -74,11 +74,15 @@ func (cfg *configuration) resolveMappedProfiles(root string) error {
 
 // selectionIssue explains why a selector without an explicit profile needs a
 // decision before a batch can run it.
-func selectionIssue(selector string, candidates, rejected []string) string {
+func (cfg configuration) selectionIssue(selector string, candidates, rejected []string) string {
 	switch {
 	case len(candidates) > 1:
 		return fmt.Sprintf("ambiguous selector %q matches %s. Choose --profile for a single check or add a named check for batches", selector, strings.Join(candidates, ", "))
 	case len(candidates) == 0 && len(rejected) > 0:
+		// Without an execution mode no selector can run, so do not blame this one.
+		if err := cfg.validateExecution(); err != nil {
+			return fmt.Sprintf("cannot run %q: %s", selector, strings.TrimPrefix(err.Error(), "BLOCKED: "))
+		}
 		return fmt.Sprintf("invalid selector %q for %s. Correct the mapping or runner settings", selector, strings.Join(rejected, ", "))
 	}
 	return ""
