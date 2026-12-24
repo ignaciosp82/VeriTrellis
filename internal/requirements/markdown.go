@@ -7,6 +7,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -147,13 +149,20 @@ func ReadMarkdown(path, source string) ([]Requirement, error) {
 	return doc.found, err
 }
 
+// closingHashes is the optional end of a heading such as "## Title ##".
+var closingHashes = regexp.MustCompile(`[ \t]+#+[ \t]*$`)
+
+// markdownHeading returns the level and title of a heading, or level 0. Any
+// space may follow the hashes, because editors also write tabs and
+// non-breaking spaces there.
 func markdownHeading(text string) (int, string) {
-	title, ok := strings.CutPrefix(strings.TrimLeft(text, "#"), " ")
-	depth := len(text) - len(strings.TrimLeft(text, "#"))
-	if !ok || depth == 0 || depth > 6 {
+	title := strings.TrimLeft(text, "#")
+	depth := len(text) - len(title)
+	first, _ := utf8.DecodeRuneInString(title)
+	if depth == 0 || depth > 6 || !unicode.IsSpace(first) {
 		return 0, ""
 	}
-	return depth, strings.TrimSpace(title)
+	return depth, strings.TrimSpace(closingHashes.ReplaceAllString(title, ""))
 }
 
 func markdownItem(text string, line int) (Item, bool) {

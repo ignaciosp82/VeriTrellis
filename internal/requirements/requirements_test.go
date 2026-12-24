@@ -69,6 +69,20 @@ func TestByteOrderMarkIsIgnored(t *testing.T) {
 	}
 }
 
+func TestSpecKitItemVariants(t *testing.T) {
+	const source = "specs/001-x/spec.md"
+	const content = "# Feature Specification: X\n\n## User Scenarios & Testing\n\n### User Story 1: Log in\n\n**Acceptance Scenarios**:\n\n1. It works\n\n" +
+		"## Requirements\n\n### Functional Requirements\n\n- **FR-001**: First.\n- **FR-001a** - Added later.\n\n### Sessions\n\n- **FR-002**: Second.\n\n### Key Entities\n\n- **User**: A person.\n"
+	items, recognized, err := ReadSpecKit(writeSource(t, source, content), source)
+	if err != nil || !recognized {
+		t.Fatalf("recognized %v, %v", recognized, err)
+	}
+	const want = source + "#story-1|Log in\n  scenario-1|It works\n" + source + "#FR-001|First.\n" + source + "#FR-001a|Added later.\n" + source + "#FR-002|Second.\n"
+	if got := summary(items); got != want {
+		t.Fatalf("unexpected requirements:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestSpecKitGroupsSuccessOutcomes(t *testing.T) {
 	const source = "specs/001-views/spec.md"
 	path := writeSource(t, source, `# Feature Specification: Views
@@ -134,6 +148,45 @@ A note that explains the criteria.
 		"  scenario-1|Given a stored view, reopening shows it.\n  SC-002|Given no stored view, the default is shown.\n"
 	if got := summary(items); got != want {
 		t.Fatalf("unexpected acceptance criteria:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestOpenSpecHeadingVariants(t *testing.T) {
+	read := func(section, requirement, scenario string) string {
+		t.Helper()
+		content := section + "\n\n" + requirement + "\n\nIt SHALL work.\n\n#### Scenario: First\n\n- x\n\n" + scenario + "\n\n- y\n"
+		items, err := ReadOpenSpec(writeSource(t, "openspec/specs/a/spec.md", content), "openspec/specs/a/spec.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return summary(items)
+	}
+	const section, requirement, scenario = "## Requirements", "### Requirement: One", "#### Scenario: Two"
+	// OpenSpec 2.4.2 validates all of these and reads the same names.
+	for _, test := range []struct{ section, requirement, scenario, title string }{
+		{section, requirement, scenario, "Two"},
+		{"## Requirements ##", "### Requirement: One ###", "#### Scenario: Two ####", "Two"},
+		{"## requirements", "### requirement: One", "#### SCENARIO: Two", "Two"},
+		{"##\tRequirements", "###\tRequirement: One", "####\u00a0Scenario: Two", "Two"},
+		{section, "### One", scenario, "Two"},
+		{section, requirement, "#### Two", "Two"},
+		{section, requirement, "#### Scenario Outline: Two", "Scenario Outline: Two"},
+		{section, requirement, "#### Scenario: Support C#", "Support C#"},
+	} {
+		if got, want := read(test.section, test.requirement, test.scenario), "|One\n  |First\n  |"+test.title+"\n"; got != want {
+			t.Errorf("%q, %q, %q:\n%s\nwant:\n%s", test.section, test.requirement, test.scenario, got, want)
+		}
+	}
+	for heading, want := range map[string]string{
+		"### Notes":         "|One\n  |First\n",
+		"##### Detail":      "|One\n  |First\n",
+		"####No space":      "|One\n  |First\n",
+		"#### Scenario:":    "|One\n  |First\n  |\n",
+		"### Requirement: ": "|One\n  |First\n|\n",
+	} {
+		if got := read(section, requirement, heading); got != want {
+			t.Errorf("%q:\n%s\nwant:\n%s", heading, got, want)
+		}
 	}
 }
 

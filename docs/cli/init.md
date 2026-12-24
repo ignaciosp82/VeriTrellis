@@ -14,7 +14,7 @@ This command takes no arguments or options.
 
 ## Prerequisites
 
-Run in the project root with write access. Git is optional for discovery. Existing configuration is preserved.
+Run in the root of the Git worktree with write access. vt does not verify a project in a subdirectory of a repository. Git is optional for discovery. Existing configuration is preserved.
 
 ## Examples
 
