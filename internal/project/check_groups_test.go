@@ -193,6 +193,11 @@ def test_unselected(): Path("unexpected-execution").touch()
 		{name: "process killed", module: "import os\ndef test_a(): pass\ndef test_b(): os._exit(1)\n", nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
 		{name: "status without a failed test", module: "import atexit, os\ndef test_a(): pass\ndef test_b(): atexit.register(lambda: os._exit(1))\n",
 			nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR"},
+		// The next value of the fixture tears down the previous one in the setup of test_a[2].
+		{name: "cleanup of a parameterized fixture", module: "@pytest.fixture(scope=\"module\", params=[1, 2])\ndef shared(request):\n    yield 1\n    assert request.param != 1\ndef test_a(shared): pass\ndef test_b(): pass\n",
+			nodes: []string{"test_a[1]", "test_a[2]", "test_b"}, want: "ERROR, ERROR, ERROR"},
+		{name: "cleanup of a parameterized fixture under xfail", module: "@pytest.fixture(scope=\"module\", params=[1, pytest.param(2, marks=pytest.mark.xfail)])\ndef shared(request):\n    yield 1\n    assert request.param != 1\ndef test_a(shared): pass\n",
+			nodes: []string{"test_a[1]", "test_a[2]"}, want: "ERROR, SKIPPED"},
 		{name: "cleanup error hidden by a retry", module: shared + "def test_a(shared): pass\ndef test_b(): pass\n",
 			nodes: []string{"test_a", "test_b"}, want: "ERROR, ERROR", conftest: retry},
 	} {

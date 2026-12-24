@@ -140,6 +140,8 @@ A full or changed batch can run several checks of a reusable profile in one proc
 | `pytest` | `group_by_file = true` | Nodes of one file |
 | `junit-xml` | `group_by_command = true` | Cases that the same command reports |
 
+If the command of a group fails, at least one of its checks is not `PASSED`. A `PASSED` beside a failed check is less certain: the failure can hide a problem in a shared cleanup step, which appears once you fix the failed check. The tables below say which problems vt detects for each runner.
+
 The checks must also agree on executable, revision, environment, timeout and Docker settings. They share a single timeout. Standalone profiles and individual verification never join a group. Use [`--isolated`](cli/verify.md) for tests that need independent processes.
 
 Review membership and arguments before approval. A changed grouping requires a new digest. Each mapping keeps its own evidence, including when several criteria use one test. The [grouping benchmark](grouping-benchmark.md) compares results, time and memory with standalone profiles.

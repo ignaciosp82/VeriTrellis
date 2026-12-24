@@ -559,6 +559,7 @@ requirements:
         files: [internal/project/go_test_results.go]
         tests:
           - "veritrellis/internal/project::TestGoGroupUnsafeResults"
+          - "veritrellis/internal/project::TestGoGroupPassIsNeverHidden"
       - id: EXE-012-03
         files: [internal/project/go_test_results.go, internal/project/verify.go]
         tests:
@@ -574,10 +575,12 @@ requirements:
         tests:
           - "veritrellis/internal/project::TestPytestGroup"
           - "veritrellis/internal/project::TestPytestGroupReports"
+          - "veritrellis/internal/project::TestPytestGroupPassIsNeverHidden"
       - id: EXE-013-03
         files: [internal/project/junit_groups.go, internal/project/junit_results.go]
         tests:
           - "veritrellis/internal/project::TestJUnitGroup"
+          - "veritrellis/internal/project::TestJUnitGroupPassIsNeverHidden"
       - id: EXE-013-04
         files: [internal/project/check_groups.go, internal/project/verify.go]
         tests:
