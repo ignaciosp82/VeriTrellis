@@ -144,6 +144,12 @@ VeriTrellis SHALL discover configured Spec Kit specifications and retain functio
 - **WHEN** the operator scans and applies the import
 - **THEN** both features are recognized as Spec Kit, their functional requirements keep distinct source-qualified references, and each scenario remains associated with its original story
 
+#### Scenario: IMP-009-02 Read items that authors regroup or insert
+
+- **GIVEN** functional requirements under extra headings, with IDs such as `FR-001a` or a dash instead of a colon, and a story title after a colon
+- **WHEN** VeriTrellis imports the document
+- **THEN** every functional requirement and the story with its scenarios are imported
+
 ### Requirement: IMP-010 Import Spec Kitty mission specifications
 
 VeriTrellis SHALL recognize configured Spec Kitty mission specs and retain the source identifiers and locations of their requirements and scenarios.
@@ -250,6 +256,12 @@ Importers SHALL preserve source context and explicit associations.
 - **GIVEN** a line that starts with inline code between triple backticks
 - **WHEN** VeriTrellis imports the document
 - **THEN** the requirements and scenarios after that line are imported
+
+#### Scenario: IMP-016-06 Read every heading that OpenSpec accepts
+
+- **GIVEN** an OpenSpec document whose headings use other letter case, tabs, closing hashes, skipped heading levels or no `Requirement:` and `Scenario:` labels
+- **WHEN** VeriTrellis imports it
+- **THEN** it imports the same requirements and scenarios as OpenSpec, and reports a conflict for a label without a name
 
 ### Requirement: IMP-017 Retire missing requirements and criteria
 

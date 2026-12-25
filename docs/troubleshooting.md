@@ -9,6 +9,8 @@ Start with `vt --version`, `vt --help` and `git status --short` in the project r
 | Import conflict | Preview [the import](cli/requirements-import.md), locate duplicate IDs and correct the source before applying. |
 | Check excluded | Inspect [requirement details](cli/requirement.md). Compare criterion ID, test selector and profile with the [mapping](test-mappings.md). |
 | Mapping rejects `local:` | The number changes between databases. Use the [source and heading](test-mappings.md#items-without-an-id) that `vt requirement` shows. |
+| The project must be the Git worktree root | A project in a subdirectory of a repository can import requirements but not verify them, because evidence belongs to a commit of the whole worktree. Run `vt init` in the root. |
+| OpenSpec scenario not imported | vt reads direct child headings of `## Requirements` as requirements and their direct children as scenarios, even when levels are skipped. Headings nested inside a scenario stay in its text. |
 | Dirty worktree | The error names the files. Commit them or add generated ones to `.gitignore`. Store report output outside the checkout and commit intended changes before collecting evidence. |
 | Execution blocked | Check the selected execution mode, local executable or Docker image. Review the [security model](security.md). |
 | Docker engine did not answer | The local engine took more than 20 seconds to reply. Check that Docker has finished starting and repeat the command. |

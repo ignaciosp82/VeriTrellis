@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -54,38 +55,53 @@ func DiscoverOpenSpec(root string) ([]Requirement, error) {
 func ReadOpenSpec(path, source string) ([]Requirement, error) {
 	doc := markdownDocument{source: source, format: FormatOpenSpec}
 	var inRequirements, comment bool
+	var requirementDepth, scenarioDepth int
+	unlabelled := map[int]bool{}
 	err := walkMarkdown(path, source, func(line int, text, raw string) {
 		if comment || strings.HasPrefix(text, "<!--") {
 			comment = !strings.Contains(text, "-->")
 			return
 		}
 		depth, heading := markdownHeading(text)
-		switch depth {
-		case 1, 2:
+		// A heading belongs to the nearest shallower heading. OpenSpec
+		// allows skipped levels, so a scenario need not be level four.
+		switch {
+		case depth == 1 || depth == 2:
 			doc.endRequirement()
-			inRequirements = depth == 2 && heading == "Requirements"
+			inRequirements = depth == 2 && strings.EqualFold(heading, "Requirements")
 			return
-		case 3:
-			doc.endRequirement()
-			if title, ok := strings.CutPrefix(heading, "Requirement:"); inRequirements && ok && strings.TrimSpace(title) != "" {
+		case inRequirements && depth > 2:
+			if doc.requirement == nil || depth <= requirementDepth {
+				title, ok := cutLabel(heading, "Requirement:")
 				doc.startRequirement(makeItem(title, line))
+				unlabelled[line] = !ok
+				requirementDepth, scenarioDepth = depth, 0
+				return
 			}
-			return
-		case 4:
-			if title, ok := strings.CutPrefix(heading, "Scenario:"); doc.requirement != nil && ok {
-				if strings.TrimSpace(title) != "" {
-					doc.startCriterion(makeItem(title, line))
-				} else {
-					doc.flush()
-					doc.item = nil
-				}
+			if scenarioDepth == 0 || depth <= scenarioDepth {
+				title, _ := cutLabel(heading, "Scenario:")
+				doc.startCriterion(makeItem(title, line))
+				scenarioDepth = depth
 				return
 			}
 		}
 		doc.addBody(raw)
 	})
 	doc.flush()
-	return doc.found, err
+	// A heading without its label and without scenarios is a section of notes.
+	found := slices.DeleteFunc(doc.found, func(item Requirement) bool {
+		return unlabelled[item.Line] && len(item.Criteria) == 0
+	})
+	return found, err
+}
+
+// cutLabel removes a label in any case. OpenSpec also reads a heading without
+// its label as a requirement or a scenario, so vt must not leave it out.
+func cutLabel(heading, label string) (string, bool) {
+	if len(heading) >= len(label) && strings.EqualFold(heading[:len(label)], label) {
+		return heading[len(label):], true
+	}
+	return heading, false
 }
 
 func makeItem(title string, line int) Item {
