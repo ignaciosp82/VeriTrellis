@@ -1,0 +1,73 @@
+name: Preflight v0.11.0-rc.1
+on:
+  push:
+    branches: [codex/assess-v0110-rc1]
+permissions:
+  contents: read
+jobs:
+  assess:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: b4f980a16099e99a4affa8a1d7a97651858d38f0
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Build candidate from the reviewed merge
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b4f980a16099e99a4affa8a1d7a97651858d38f0"
+          test "$(git rev-parse v0.10.0^{commit})" = "4efef3324909845468999d71f7e75d58bb0b9d8d"
+          python -m pip install pytest -r examples/http-contract/requirements.txt
+          mkdir "$RUNNER_TEMP/out" "$RUNNER_TEMP/proposed"
+          cp scripts/self_verify.py "$RUNNER_TEMP/"
+          cp verification/verification.toml "$RUNNER_TEMP/proposed/veritrellis.toml"
+          python scripts/release.py package v0.11.0-rc.1 "$RUNNER_TEMP/dist" b4f980a16099e99a4affa8a1d7a97651858d38f0 --target linux/amd64
+          python scripts/release.py smoke v0.11.0-rc.1 "$RUNNER_TEMP/dist" b4f980a16099e99a4affa8a1d7a97651858d38f0 --target linux/amd64
+          tar xf "$RUNNER_TEMP/dist/vt_0.11.0-rc.1_linux_amd64.tar.gz" -C "$RUNNER_TEMP" vt
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Collect evidence and compare the candidate with v0.10.0
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          echo /veritrellis.toml >> .git/info/exclude
+          echo /verification/ >> .git/info/exclude
+          for tag in v0.10.0 b4f980a16099e99a4affa8a1d7a97651858d38f0; do
+            git checkout --detach "$tag"
+            python -B - <<'PYTHON'
+          import os, sys
+          from pathlib import Path
+          scratch = Path(os.environ["RUNNER_TEMP"])
+          sys.path.insert(0, str(scratch))
+          import self_verify
+          self_verify.install_configuration(Path.cwd())
+          self_verify.align_go_profiles(Path.cwd(), scratch / "proposed")
+          PYTHON
+            vt init
+            vt requirements import --apply
+            vt verify --all --dry-run --format json > "$out/$tag-plan.json"
+            vt verify --all --approve "$(jq -er .approval "$out/$tag-plan.json")" || test $? = 1
+            vt report --format json > "$out/$tag-report.json"
+            jq .summary.criterion_states "$out/$tag-report.json"
+            if [[ "$tag" == v0.10.0 ]]; then mv verification "$RUNNER_TEMP/base-mapping"; fi
+          done
+          vt report --format html --base v0.10.0 > "$out/report.html"
+          vt release verify --base v0.10.0 --target b4f980a16099e99a4affa8a1d7a97651858d38f0 --report-url report.html --format json > "$out/release.json" || { head -c 2000 "$out/release.json"; exit 1; }
+          echo "::notice::$(jq -c '{decision,criterion_states,added:([.scope_changes[]|select(.state=="ADDED")]|length),missing:(.missing_evidence|length),failures:(.failures|length)}' "$out/release.json")"
+          jq "{decision,base,target,criterion_states,regressions,gate:.gate,changes:(.scope_changes|map([.state,.criterion,.selector])),missing_evidence,failures}" "$out/release.json"
+          jq -e '.decision == "APPROVED" and .gate.result == "PASSED" and (.scope_changes|map(select(.state=="REVISED"))|length)==0 and (.scope_changes|map(select(.state=="ADDED"))|length)>0 and (.missing_evidence|length)==0 and (.failures|length)==0 and (.regressions|length)==0 and (.gate.rules|all(.waived == false))' "$out/release.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release-assessment
+          path: ${{ runner.temp }}/out
