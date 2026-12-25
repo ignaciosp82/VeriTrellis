@@ -152,6 +152,37 @@ A note that explains the criteria.
 }
 
 func TestOpenSpecHeadingVariants(t *testing.T) {
+	const skipped = `## Requirements
+#### Requirement: One
+It SHALL work.
+###### Scenario: First
+- **WHEN** requested
+- **THEN** x
+##### Scenario: Second
+- **WHEN** requested
+- **THEN** y
+###### Detail
+Notes
+### Requirement: Two
+It SHALL work.
+##### Scenario: Third
+- **WHEN** requested
+- **THEN** z
+#### Scenario: Fourth
+- **WHEN** requested
+- **THEN** w
+`
+	items, err := ReadOpenSpec(writeSource(t, "spec.md", skipped), "spec.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := summary(items), "|One\n  |First\n  |Second\n|Two\n  |Third\n  |Fourth\n"; got != want {
+		t.Fatalf("skipped levels: %q, want %q", got, want)
+	}
+	if got := items[0].Criteria[1].Body; got != "- **WHEN** requested\n- **THEN** y\n###### Detail\nNotes" {
+		t.Errorf("nested heading lost: %q", got)
+	}
+
 	read := func(section, requirement, scenario string) string {
 		t.Helper()
 		content := section + "\n\n" + requirement + "\n\nIt SHALL work.\n\n#### Scenario: First\n\n- x\n\n" + scenario + "\n\n- y\n"

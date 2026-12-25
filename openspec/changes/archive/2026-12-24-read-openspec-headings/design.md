@@ -2,11 +2,11 @@
 
 ## Context
 
-OpenSpec treats every `####` heading inside a requirement as a scenario. vt required an exact label and dropped the rest.
+OpenSpec treats direct child headings of a requirement as scenarios, even across skipped levels. vt required an exact label and dropped the rest.
 
 ## Goals / Non-Goals
 
-Import what OpenSpec counts. Guessing scenarios from other heading levels or bold text is out of scope, because OpenSpec does not count them either.
+Import what OpenSpec counts. Track the depth of the active requirement and scenario. A deeper heading inside a scenario stays in its body. A sibling or shallower heading closes it.
 
 ## Decisions
 
@@ -15,4 +15,4 @@ Import what OpenSpec counts. Guessing scenarios from other heading levels or bol
 
 ## Risks / Trade-offs
 
-A `#### Notes` heading inside a requirement becomes a pending criterion. Use bold text or a deeper heading for notes.
+A `#### Notes` heading inside a requirement becomes a pending criterion. Use bold text for requirement notes or nest a heading inside a scenario.

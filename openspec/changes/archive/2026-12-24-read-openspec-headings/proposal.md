@@ -7,7 +7,7 @@ A comparison with OpenSpec 2.4.2 found documents that OpenSpec validates and vt 
 ## What Changes
 
 - Headings accept any letter case, any space after the hashes and closing hashes.
-- A `####` heading inside a requirement is a scenario even without the `Scenario:` label. A `###` heading of the Requirements section with scenarios is a requirement.
+- Read direct children of Requirements as requirements and their direct children as scenarios, including when a heading level is skipped.
 - Spec Kit items are read under any heading of the Requirements section, with a letter after the number, and with a dash instead of a colon.
 - A label without a name is an import conflict instead of being ignored.
 

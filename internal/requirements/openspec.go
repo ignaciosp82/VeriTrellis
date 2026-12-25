@@ -55,6 +55,7 @@ func DiscoverOpenSpec(root string) ([]Requirement, error) {
 func ReadOpenSpec(path, source string) ([]Requirement, error) {
 	doc := markdownDocument{source: source, format: FormatOpenSpec}
 	var inRequirements, comment bool
+	var requirementDepth, scenarioDepth int
 	unlabelled := map[int]bool{}
 	err := walkMarkdown(path, source, func(line int, text, raw string) {
 		if comment || strings.HasPrefix(text, "<!--") {
@@ -62,23 +63,25 @@ func ReadOpenSpec(path, source string) ([]Requirement, error) {
 			return
 		}
 		depth, heading := markdownHeading(text)
-		switch depth {
-		case 1, 2:
+		// A heading belongs to the nearest shallower heading. OpenSpec
+		// allows skipped levels, so a scenario need not be level four.
+		switch {
+		case depth == 1 || depth == 2:
 			doc.endRequirement()
 			inRequirements = depth == 2 && strings.EqualFold(heading, "Requirements")
 			return
-		case 3:
-			doc.endRequirement()
-			if inRequirements {
+		case inRequirements && depth > 2:
+			if doc.requirement == nil || depth <= requirementDepth {
 				title, ok := cutLabel(heading, "Requirement:")
 				doc.startRequirement(makeItem(title, line))
 				unlabelled[line] = !ok
+				requirementDepth, scenarioDepth = depth, 0
+				return
 			}
-			return
-		case 4:
-			if doc.requirement != nil {
+			if scenarioDepth == 0 || depth <= scenarioDepth {
 				title, _ := cutLabel(heading, "Scenario:")
 				doc.startCriterion(makeItem(title, line))
+				scenarioDepth = depth
 				return
 			}
 		}

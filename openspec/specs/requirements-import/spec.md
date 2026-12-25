@@ -259,7 +259,7 @@ Importers SHALL preserve source context and explicit associations.
 
 #### Scenario: IMP-016-06 Read every heading that OpenSpec accepts
 
-- **GIVEN** an OpenSpec document whose headings use other letter case, tabs, closing hashes or no `Requirement:` and `Scenario:` labels
+- **GIVEN** an OpenSpec document whose headings use other letter case, tabs, closing hashes, skipped heading levels or no `Requirement:` and `Scenario:` labels
 - **WHEN** VeriTrellis imports it
 - **THEN** it imports the same requirements and scenarios as OpenSpec, and reports a conflict for a label without a name
 
