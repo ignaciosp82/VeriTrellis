@@ -20,9 +20,12 @@ import (
 // applies security.minimum_severity, and keeps the findings in reports and
 // evidence bundles.
 func TestOSVScannerEvidence(t *testing.T) {
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
+	// A coverage-instrumented test binary writes a GOCOVERDIR warning to
+	// stderr in the restricted runner environment. Keep scanner output exact.
+	executable := filepath.Join(t.TempDir(), "scanner.exe")
+	build := exec.Command("go", "build", "-cover=false", "-o", executable, "./testdata/scanner.go")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build scanner fixture: %v\n%s", err, output)
 	}
 	write := func(root, name, content string) {
 		t.Helper()
@@ -88,7 +91,7 @@ func TestOSVScannerEvidence(t *testing.T) {
 		return fmt.Sprintf(`
 [profiles.%s]
 selector = %q
-command = [%q, "-test.run=^TestOSVScannerSubprocess$", "--", %q, %q]
+command = [%q, %q, %q]
 result_format = "osv-scanner"
 timeout_seconds = 30
 `, name, selector, filepath.ToSlash(executable), fixture, strconv.Itoa(exit))
@@ -272,23 +275,4 @@ func encodeJSON(t *testing.T, value any) string {
 		t.Fatal(err)
 	}
 	return string(data)
-}
-
-// TestOSVScannerSubprocess stands in for OSV-Scanner: it prints a recorded
-// report and exits with the given status.
-func TestOSVScannerSubprocess(t *testing.T) {
-	at := slices.Index(os.Args, "--")
-	if at == -1 || at+2 >= len(os.Args) {
-		return
-	}
-	data, err := os.ReadFile(os.Args[at+1])
-	if err != nil {
-		t.Fatal(err)
-	}
-	code, err := strconv.Atoi(os.Args[at+2])
-	if err != nil {
-		t.Fatal(err)
-	}
-	fmt.Print(strings.ReplaceAll(string(data), "/project/", ""))
-	os.Exit(code)
 }
