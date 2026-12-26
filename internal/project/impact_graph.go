@@ -230,7 +230,7 @@ type impactIndex struct {
 	names      []string
 	dependents [][]int32
 	exact      map[string][]int32 // literal path -> modules
-	// Patterns grouped by their literal first segment; "" holds those starting with a wildcard.
+	// Patterns grouped by their longest literal directory prefix; "" holds those starting with a wildcard.
 	wildcards map[string][]moduleGlob
 }
 
@@ -255,10 +255,9 @@ func newImpactIndex(graph impactGraph) impactIndex {
 		for _, pattern := range module.Paths {
 			if strings.ContainsAny(pattern, "*?[") {
 				glob := strings.Split(pattern, "/")
-				key := glob[0]
-				if strings.ContainsAny(key, "*?[") {
-					key = ""
-				}
+				// A wildcard or escape ends the guaranteed literal prefix.
+				end := strings.IndexAny(pattern, `*?[\`)
+				key := pattern[:max(0, strings.LastIndexByte(pattern[:end], '/'))]
 				index.wildcards[key] = append(index.wildcards[key], moduleGlob{int32(i), glob})
 			} else if !slices.Contains(index.exact[pattern], int32(i)) {
 				index.exact[pattern] = append(index.exact[pattern], int32(i))
@@ -273,12 +272,17 @@ func (index impactIndex) containing(file string) []int32 {
 	modules := slices.Clone(index.exact[file])
 	if len(index.wildcards) != 0 {
 		segments := strings.Split(file, "/")
-		for _, key := range []string{segments[0], ""} {
+		// Include the full path because a trailing ** can match zero segments.
+		for key := file; ; {
 			for _, wildcard := range index.wildcards[key] {
 				if !slices.Contains(modules, wildcard.module) && matchesSpecPath(wildcard.glob, segments, false) {
 					modules = append(modules, wildcard.module)
 				}
 			}
+			if key == "" {
+				break
+			}
+			key = key[:max(0, strings.LastIndexByte(key, '/'))]
 		}
 	}
 	slices.Sort(modules)

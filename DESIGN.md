@@ -880,6 +880,8 @@ Publish verification results in project READMEs. `vt badges` renders SVG, Shield
 
 Identify indirect effects of a change. With [`impact.graph`](docs/configuration.md#dependency-graph), `vt diff`, `vt verify --changed`, `vt report` and the MCP tool `get_affected_requirements` also find criteria reached through dependencies, not only explicit links.
 
+The [impact index](https://github.com/ignaciosp82/VeriTrellis/issues/226) groups patterns by their longest literal directory prefix. A lookup checks the full path, its ancestors and patterns without a literal prefix. The [mapping index](https://github.com/ignaciosp82/VeriTrellis/issues/227) retains source order within each document so duplicate links, provenance and diagnostics remain consistent.
+
 **Implemented behavior.** vt reads a project-supplied JSON graph of modules, their paths and the modules they depend on, from Git at the base and head revisions, and merges both. Changed files are traced through reverse dependencies; cycles are visited once. Each criterion whose linked files are reached becomes an inferred candidate, listed once with the shortest path and the changed file it comes from, separately from explicit links. `vt verify --changed` selects explicit and inferred checks in one approved batch, reports the subset against all runnable checks, and `--explicit-only` skips inferred checks. Changed files outside the graph, or whose dependents have no links, stay in unknown impact with a reason. Without a graph nothing changes.
 
 **Example.** `impact.graph = "dependencies.json"`

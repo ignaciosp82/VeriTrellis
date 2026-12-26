@@ -47,6 +47,22 @@ func resolveTestLinks(root string, paths []string, result *RequirementDetails) e
 type configuredMappings struct {
 	path string
 	mappingDocument
+	byID      map[string][]int
+	missingID bool
+}
+
+// Keep positions in source order. A blank ID stops attachment for every
+// requirement, but diagnostics from matching entries before it take precedence.
+func indexMappings(path string, doc mappingDocument) configuredMappings {
+	index := configuredMappings{path: path, mappingDocument: doc, byID: make(map[string][]int, len(doc.Requirements))}
+	for i, entry := range doc.Requirements {
+		if strings.TrimSpace(entry.ID) == "" {
+			index.missingID = true
+			break
+		}
+		index.byID[entry.ID] = append(index.byID[entry.ID], i)
+	}
+	return index
 }
 
 type mappingSet struct {
@@ -65,7 +81,7 @@ func loadMappings(root string, paths []string) (mappingSet, error) {
 		if err := doc.rejectLocalIDs(); err != nil {
 			return mappingSet{}, fmt.Errorf("mapping %q: %w", path, err)
 		}
-		set.documents = append(set.documents, configuredMappings{path, doc})
+		set.documents = append(set.documents, indexMappings(path, doc))
 		for _, definition := range doc.Tasks {
 			if strings.TrimSpace(definition.ID) == "" || strings.TrimSpace(definition.Title) == "" {
 				return mappingSet{}, fmt.Errorf("mapping %q: task ID and title are required", path)
@@ -135,13 +151,8 @@ func attachTestLinks(set mappingSet, result *RequirementDetails) error {
 	}
 	for _, doc := range set.documents {
 		path := doc.path
-		for _, entry := range doc.Requirements {
-			if strings.TrimSpace(entry.ID) == "" {
-				return fmt.Errorf("mapping %q: requirement ID is required", path)
-			}
-			if entry.ID != requirement {
-				continue
-			}
+		for _, i := range doc.byID[requirement] {
+			entry := &doc.Requirements[i]
 			if err := appendLinks(&result.Tests, path, entry.Tests); err != nil {
 				return err
 			}
@@ -173,6 +184,9 @@ func attachTestLinks(set mappingSet, result *RequirementDetails) error {
 					return fmt.Errorf("mapping %q: criterion %q in requirement %q mixes manual review and automated tests", path, mapping.ID, result.ID)
 				}
 			}
+		}
+		if doc.missingID {
+			return fmt.Errorf("mapping %q: requirement ID is required", path)
 		}
 	}
 	return nil

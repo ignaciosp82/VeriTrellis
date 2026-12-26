@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -81,6 +82,7 @@ func reachFiles(kind string, files, modules int) []string {
 // modules and files outside the graph, and checks that files in the same modules
 // share one traversal.
 func TestSharedImpactReach(t *testing.T) {
+	t.Run("prefix membership", checkImpactPrefixMembership)
 	graph := layeredGraph(t, 600, 40, 50)
 	files := append(reachFiles("overlapping", 120, 600), reachFiles("one-module", 30, 600)...)
 	files = append(files, "outside.txt", "src/m3/a.go", "src/m3/b.go")
@@ -120,5 +122,33 @@ func BenchmarkImpactReach(b *testing.B) {
 				reach.best("src/m19999/x.go", "src/m10000/y.go")
 			}
 		})
+	}
+}
+
+func checkImpactPrefixMembership(t *testing.T) {
+	graph := impactGraph{modules: map[string]graphModule{}, globs: map[string][][]string{}}
+	for name, paths := range map[string][]string{
+		"exact":  {"src/ui/a.go", "src/ui/**"},
+		"nested": {"src/ui/view/**", "src/ui/*.go"},
+		"shared": {"src/**/a.go", "src/*/*.go"},
+		"global": {"**/*.go", "*/ui/**"},
+		"routes": {"src/[id]/**", "src/?/file"},
+	} {
+		graph.add(name, graphModule{Paths: paths})
+	}
+	index := newImpactIndex(graph)
+	for _, file := range []string{"src/ui", "src/ui/a.go", "src/ui/view", "src/ui/view/a.go", "src/[id]/file", "src/i/file", "src/uix/x", "lib/ui/a.go", "a.go", "none"} {
+		var want []int32
+		for i, name := range index.names {
+			for _, glob := range graph.globs[name] {
+				if matchesSpecPath(glob, strings.Split(file, "/"), false) {
+					want = append(want, int32(i))
+					break
+				}
+			}
+		}
+		if got := index.containing(file); !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, full scan %v", file, got, want)
+		}
 	}
 }
