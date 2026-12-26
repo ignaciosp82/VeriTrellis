@@ -8,9 +8,9 @@ import (
 const FormatSpecKit = "Spec Kit"
 
 var (
-	specKitStory    = regexp.MustCompile(`^User Story ([0-9]+)\s+[-–—]\s+(.+)$`)
+	specKitStory    = regexp.MustCompile(`^User Story ([0-9]+)(?:\s+[-–—]|\s*:)\s+(.+)$`)
 	specKitScenario = regexp.MustCompile(`^([0-9]+)[.)]\s+(.+)$`)
-	specKitBullet   = regexp.MustCompile(`^(?:\*\*)?((?:FR|SC)-[0-9]+)(?:\*\*)?:\s*(?:\*\*)?\s*(.+)$`)
+	specKitBullet   = regexp.MustCompile(`^(?:\*\*)?((?:FR|SC)-[0-9]+[a-z]?)(?:\*\*)?(?::|\s+[-–—]\s)\s*(?:\*\*)?\s*(.+)$`)
 )
 
 func ReadSpecKit(path, source string) ([]Requirement, bool, error) {
@@ -53,11 +53,8 @@ func ReadSpecKit(path, source string) ([]Requirement, bool, error) {
 				if parts := specKitStory.FindStringSubmatch(title); parts != nil {
 					doc.startRequirement(identifiedItem(source+"#story-"+parts[1], parts[2], line))
 				}
-			case "requirements", "functional":
-				section = "requirements"
-				if title == "Functional Requirements" {
-					section, functional = "functional", true
-				}
+			case "requirements":
+				functional = functional || title == "Functional Requirements"
 			}
 			return
 		}
@@ -80,7 +77,8 @@ func ReadSpecKit(path, source string) ([]Requirement, bool, error) {
 		if bullet, ok := markdownListItem(text); ok {
 			if parts := specKitBullet.FindStringSubmatch(bullet); parts != nil {
 				switch {
-				case section == "functional" && strings.HasPrefix(parts[1], "FR-"):
+				// Projects also group their FR items under headings of their own.
+				case section == "requirements" && strings.HasPrefix(parts[1], "FR-"):
 					doc.startRequirement(identifiedItem(source+"#"+parts[1], parts[2], line))
 					return
 				case section == "success" && strings.HasPrefix(parts[1], "SC-"):

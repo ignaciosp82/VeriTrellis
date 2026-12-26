@@ -26,8 +26,8 @@ func cleanRevision(ctx context.Context, root, database string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("a Git worktree with a commit is required: %w", gitFailure(err))
 	}
-	if !sameDirectory(filepath.FromSlash(strings.TrimRight(string(top), "\r\n")), root) {
-		return "", errors.New("run verification from the Git worktree root")
+	if worktree := filepath.FromSlash(strings.TrimRight(string(top), "\r\n")); !sameDirectory(worktree, root) {
+		return "", fmt.Errorf("the project must be the Git worktree root, which is %s", worktree)
 	}
 	// Git status may invoke configured clean filters to compare worktree files.
 	_, err = git("config", "--get-regexp", `^filter\..*\.(clean|process)$`)

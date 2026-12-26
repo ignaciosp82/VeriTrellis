@@ -465,6 +465,10 @@ requirements:
       - id: IMP-009-01
         tests:
           - "veritrellis/cmd/vt::TestImportSpecKit"
+      - id: IMP-009-02
+        files: [internal/requirements/speckit.go]
+        tests:
+          - "veritrellis/internal/requirements::TestSpecKitItemVariants"
   - id: IMP-010
     criteria:
       - id: IMP-010-01
@@ -868,6 +872,13 @@ requirements:
         files: [internal/requirements/markdown.go]
         tests:
           - "veritrellis/internal/requirements::TestInlineCodeDoesNotOpenACodeBlock"
+      - id: IMP-016-06
+        files: [internal/requirements/openspec.go]
+        tests:
+          - "veritrellis/internal/requirements::TestOpenSpecHeadingVariants"
+      - id: IMP-016-07
+        files: [internal/requirements/openspec.go, internal/requirements/markdown.go]
+        tests: ["veritrellis/internal/requirements::TestOpenSpecStructure"]
   - id: IMP-017
     criteria:
       - id: IMP-017-01

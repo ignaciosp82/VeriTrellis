@@ -2,11 +2,14 @@ package requirements
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"os"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -65,10 +68,32 @@ func walkMarkdown(path, source string, visit func(line int, text, raw string)) e
 	return walkMarkdownReader(file, source, visit)
 }
 
+// splitMarkdownLine accepts LF, CRLF and bare CR. Wait for the next byte
+// when a CR lands at the buffer boundary so CRLF counts as one line.
+func splitMarkdownLine(data []byte, atEOF bool) (int, []byte, error) {
+	i := bytes.IndexAny(data, "\r\n")
+	if i < 0 {
+		if atEOF && len(data) > 0 {
+			return len(data), data, nil
+		}
+		return 0, nil, nil
+	}
+	if data[i] == '\r' {
+		if i+1 == len(data) && !atEOF {
+			return 0, nil, nil
+		}
+		if i+1 < len(data) && data[i+1] == '\n' {
+			return i + 2, data[:i], nil
+		}
+	}
+	return i + 1, data[:i], nil
+}
+
 func walkMarkdownReader(reader io.Reader, source string, visit func(line int, text, raw string)) error {
 	var fence string
 	var ignored int
 	scanner := bufio.NewScanner(reader)
+	scanner.Split(splitMarkdownLine)
 	scanner.Buffer(make([]byte, 4096), 1024*1024)
 	for line := 1; scanner.Scan(); line++ {
 		raw := scanner.Text()
@@ -147,13 +172,20 @@ func ReadMarkdown(path, source string) ([]Requirement, error) {
 	return doc.found, err
 }
 
+// closingHashes is the optional end of a heading such as "## Title ##".
+var closingHashes = regexp.MustCompile(`[ \t]+#+[ \t]*$`)
+
+// markdownHeading returns the level and title of a heading, or level 0. Any
+// space may follow the hashes, because editors also write tabs and
+// non-breaking spaces there.
 func markdownHeading(text string) (int, string) {
-	title, ok := strings.CutPrefix(strings.TrimLeft(text, "#"), " ")
-	depth := len(text) - len(strings.TrimLeft(text, "#"))
-	if !ok || depth == 0 || depth > 6 {
+	title := strings.TrimLeft(text, "#")
+	depth := len(text) - len(title)
+	first, _ := utf8.DecodeRuneInString(title)
+	if depth == 0 || depth > 6 || !unicode.IsSpace(first) {
 		return 0, ""
 	}
-	return depth, strings.TrimSpace(title)
+	return depth, strings.TrimSpace(closingHashes.ReplaceAllString(title, ""))
 }
 
 func markdownItem(text string, line int) (Item, bool) {
