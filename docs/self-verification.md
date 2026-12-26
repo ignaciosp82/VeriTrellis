@@ -22,11 +22,11 @@ A parent from before this layout ran each Go test with a different command, and 
 
 Four mapped checks validate [recorded pilot results](../verification/pilot-receipts.json) offline. These checks cover named published versions. They do not execute the branch binary on a remote provider or predict whether the next release will pass. The HTML pilot cards identify the version and date. The template fingerprint records the local inputs reviewed at capture time. It does not prove that earlier releases shipped that template.
 
-- DST-002-01 covers the v0.10.0 three-platform matrix and the expected Linux failure.
-- DST-003-01 and CI-005-01 cover the v0.10.0-rc.2 and v0.10.0 regression and recovery PRs respectively.
-- CI-006-01 covers v0.10.0 on a disposable GitLab CE instance with GitLab Runner. Its job IDs are local to that instance.
+- DST-002-01 covers the v0.11.0 three-platform matrix and the expected Linux failure.
+- DST-003-01 and CI-005-01 cover the v0.11.0-rc.2 and v0.11.0 regression and recovery PRs respectively.
+- CI-006-01 covers v0.11.0 on a disposable GitLab CE instance with GitLab Runner. Its job IDs are local to that instance.
 
-For v0.10.0 the [tagged release assessment](https://github.com/ignaciosp82/VeriTrellis/actions/runs/51147075621) used the official rc.2 binary on the v0.9.0 and v0.10.0-rc.2 checkouts. Both the stable release and rc.2 point to [4efef33](https://github.com/ignaciosp82/VeriTrellis/commit/4efef3324909845468999d71f7e75d58bb0b9d8d). The [downstream pilot runs](../examples/downstream-js/README.md#pilot-validation) verify the published packages separately.
+For v0.11.0 the [tagged release assessment](https://github.com/ignaciosp82/VeriTrellis/actions/runs/51931185733) used the official rc.2 binary on the v0.10.0 and v0.11.0-rc.2 checkouts. The comparison aligned the verification directory and Go profiles while keeping each checkout’s source, requirements and mappings. Both the stable release and rc.2 point to [192a468](https://github.com/ignaciosp82/VeriTrellis/commit/192a4685cf4ccbac8a607f81b6fab6cbec545e3d). The [downstream pilot runs](../examples/downstream-js/README.md#pilot-validation) verify the published packages separately.
 
 ### Refreshing receipts
 
