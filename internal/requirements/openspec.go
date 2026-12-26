@@ -54,12 +54,18 @@ func DiscoverOpenSpec(root string) ([]Requirement, error) {
 // ReadOpenSpec reads the Requirements section of an OpenSpec document.
 func ReadOpenSpec(path, source string) ([]Requirement, error) {
 	doc := markdownDocument{source: source, format: FormatOpenSpec}
-	var inRequirements, comment bool
+	var inRequirements, comment, hasPurpose bool
 	var requirementDepth, scenarioDepth int
 	unlabelled := map[int]bool{}
 	err := walkMarkdown(path, source, func(line int, text, raw string) {
 		if comment || strings.HasPrefix(text, "<!--") {
 			comment = !strings.Contains(text, "-->")
+			return
+		}
+		// OpenSpec matches headings at the start of the original line.
+		// The shared walker trims indentation and masks fenced code.
+		if !strings.HasPrefix(raw, "#") {
+			doc.addBody(raw)
 			return
 		}
 		depth, heading := markdownHeading(text)
@@ -68,6 +74,7 @@ func ReadOpenSpec(path, source string) ([]Requirement, error) {
 		switch {
 		case depth == 1 || depth == 2:
 			doc.endRequirement()
+			hasPurpose = hasPurpose || depth == 2 && strings.EqualFold(heading, "Purpose")
 			inRequirements = depth == 2 && strings.EqualFold(heading, "Requirements")
 			return
 		case inRequirements && depth > 2:
@@ -88,6 +95,16 @@ func ReadOpenSpec(path, source string) ([]Requirement, error) {
 		doc.addBody(raw)
 	})
 	doc.flush()
+	// Full specs omit empty scenarios. Legacy fragments without Purpose
+	// use heading-only criteria. Preserve missing names as import conflicts.
+	if hasPurpose {
+		for i := range doc.found {
+			r := &doc.found[i]
+			r.Criteria = slices.DeleteFunc(r.Criteria, func(c Item) bool {
+				return c.Title != "" && c.Body == ""
+			})
+		}
+	}
 	// A heading without its label and without scenarios is a section of notes.
 	found := slices.DeleteFunc(doc.found, func(item Requirement) bool {
 		return unlabelled[item.Line] && len(item.Criteria) == 0

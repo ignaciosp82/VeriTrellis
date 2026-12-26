@@ -263,6 +263,12 @@ Importers SHALL preserve source context and explicit associations.
 - **WHEN** VeriTrellis imports it
 - **THEN** it imports the same requirements and scenarios as OpenSpec, and reports a conflict for a label without a name
 
+#### Scenario: IMP-016-07 Preserve OpenSpec structure across examples and line endings
+
+- **GIVEN** a complete OpenSpec document with an indented heading example, two populated scenarios and an empty named scenario
+- **WHEN** the operator imports it with LF, CRLF or CR separators
+- **THEN** the same two populated scenarios remain associated with their requirement at the same lines and the indented example remains in the first body
+
 ### Requirement: IMP-017 Retire missing requirements and criteria
 
 The importer SHALL preview retirements and atomically reconcile active requirements and criteria on apply, preserving identities and evidence for history and restoration.

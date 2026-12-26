@@ -231,3 +231,41 @@ func TestInlineCodeDoesNotOpenACodeBlock(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestOpenSpecStructure(t *testing.T) {
+	const spec = "# Demo\n## Purpose\nPreserve scenario membership.\n## Requirements\n### Requirement: One\nIt SHALL work.\n#### Scenario: First\n- x\n    ## Example\n#### Scenario: Empty\n \t\n#### Scenario: Second\n- y\n"
+	for name, sep := range map[string]string{"LF": "\n", "CR": "\r", "CRLF": "\r\n"} {
+		t.Run(name, func(t *testing.T) {
+			path := writeSource(t, "spec.md", bom+strings.ReplaceAll(spec, "\n", sep))
+			items, err := ReadOpenSpec(path, "spec.md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := summary(items); got != "|One\n  |First\n  |Second\n" {
+				t.Fatalf("unexpected import: %q", got)
+			}
+			c := items[0].Criteria
+			if c[0].Body != "- x\n    ## Example" || c[0].Line != 7 || c[1].Line != 12 {
+				t.Fatalf("source context changed: %+v", c)
+			}
+		})
+	}
+	for _, heading := range []string{"    ### Notes", "\t#### Sample", "    ## Example"} {
+		text := strings.Replace(spec, "    ## Example", heading, 1)
+		items, err := ReadOpenSpec(writeSource(t, "spec.md", text), "spec.md")
+		if err != nil || summary(items) != "|One\n  |First\n  |Second\n" {
+			t.Errorf("%q: %v, %v", heading, items, err)
+		}
+	}
+}
+
+func TestOpenSpecLineBoundary(t *testing.T) {
+	// CR at the end of the scanner's initial 4096-byte buffer.
+	for _, sep := range []string{"\r", "\r\n"} {
+		text := strings.Repeat("x", 4095) + sep + "## Requirements\n### Requirement: R\n#### Scenario: S"
+		items, err := ReadOpenSpec(writeSource(t, "spec.md", text), "spec.md")
+		if err != nil || len(items) != 1 || items[0].Line != 3 || len(items[0].Criteria) != 1 || items[0].Criteria[0].Line != 4 {
+			t.Fatalf("separator %q: %+v, %v", sep, items, err)
+		}
+	}
+}

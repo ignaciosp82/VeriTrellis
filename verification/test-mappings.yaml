@@ -876,6 +876,9 @@ requirements:
         files: [internal/requirements/openspec.go]
         tests:
           - "veritrellis/internal/requirements::TestOpenSpecHeadingVariants"
+      - id: IMP-016-07
+        files: [internal/requirements/openspec.go, internal/requirements/markdown.go]
+        tests: ["veritrellis/internal/requirements::TestOpenSpecStructure"]
   - id: IMP-017
     criteria:
       - id: IMP-017-01
