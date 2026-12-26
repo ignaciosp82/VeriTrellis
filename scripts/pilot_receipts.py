@@ -9,10 +9,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 RECEIPTS = ROOT / "verification/pilot-receipts.json"
 SCENARIOS = {
-    "CI-005-01": ("0.11.0", "pull_request"),
-    "CI-006-01": ("0.11.0", "merge_request_event"),
-    "DST-002-01": ("0.11.0", "push"),
-    "DST-003-01": ("0.11.0-rc.2", "pull_request"),
+    "CI-005-01": ("0.11.1", "pull_request"),
+    "CI-006-01": ("0.11.1", "merge_request_event"),
+    "DST-002-01": ("0.11.1", "push"),
+    "DST-003-01": ("0.11.1-rc.1", "pull_request"),
 }
 
 
