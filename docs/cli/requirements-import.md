@@ -18,6 +18,12 @@ vt requirements import [--apply]
 
 Initialize the project and review the discovered sources. Preview the changes again after any source edit.
 
+## Nested OpenSpec sections
+
+Starting with v0.11.1, a `### Requirements` section can contain a `#### Requirement:` heading and `##### Scenario:` headings. A sibling `### Notes` section ends the import scope. The document title `# Requirements` alone does not open a section.
+
+If an earlier version skipped a nested section, preview the import again. Check the restored IDs and resolve any duplicate headings before applying. Run `vt status` afterwards to see which scenarios still need evidence.
+
 ## Removed requirements and criteria
 
 Each import covers the full configured source set. Check the preview for `retire` and `retire-criteria`, especially after changing discovery patterns. Applying an empty scan retires all active entries. A failed scan or an import conflict leaves the previous set intact.
