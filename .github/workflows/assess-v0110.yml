@@ -1,7 +1,7 @@
-name: Assess official v0.11.0-rc.2
+name: Assess official v0.11.0
 on:
   push:
-    branches: [codex/assess-v0110-rc2]
+    branches: [codex/assess-v0110-stable]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/v0.11.0-rc.2
+          ref: refs/tags/v0.11.0
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@v7
@@ -26,7 +26,7 @@ jobs:
       - name: Download official packages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v0.11.0-rc.2 -D "$RUNNER_TEMP/dist"
+        run: gh release download v0.11.0 -D "$RUNNER_TEMP/dist"
       - name: Validate all package checksums and smoke-test Linux amd64
         run: |
           set -euo pipefail
@@ -36,9 +36,9 @@ jobs:
           mkdir "$RUNNER_TEMP/out" "$RUNNER_TEMP/proposed"
           cp scripts/self_verify.py "$RUNNER_TEMP/"
           cp verification/verification.toml "$RUNNER_TEMP/proposed/veritrellis.toml"
-          python scripts/release.py verify v0.11.0-rc.2 "$RUNNER_TEMP/dist"
-          python scripts/release.py smoke v0.11.0-rc.2 "$RUNNER_TEMP/dist" 192a4685cf4ccbac8a607f81b6fab6cbec545e3d --target linux/amd64
-          tar xf "$RUNNER_TEMP/dist/vt_0.11.0-rc.2_linux_amd64.tar.gz" -C "$RUNNER_TEMP" vt
+          python scripts/release.py verify v0.11.0 "$RUNNER_TEMP/dist"
+          python scripts/release.py smoke v0.11.0 "$RUNNER_TEMP/dist" 192a4685cf4ccbac8a607f81b6fab6cbec545e3d --target linux/amd64
+          tar xf "$RUNNER_TEMP/dist/vt_0.11.0_linux_amd64.tar.gz" -C "$RUNNER_TEMP" vt
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Check importer regression on the official CLI
         run: |
@@ -100,7 +100,7 @@ jobs:
           out="$RUNNER_TEMP/out"
           echo /veritrellis.toml >> .git/info/exclude
           echo /verification/ >> .git/info/exclude
-          for tag in v0.10.0 v0.11.0-rc.2; do
+          for tag in v0.10.0 v0.11.0; do
             git checkout --detach "$tag"
             python -B - <<'PYTHON'
           import os, sys
@@ -120,7 +120,7 @@ jobs:
             if [[ "$tag" == v0.10.0 ]]; then mv verification "$RUNNER_TEMP/base-mapping"; fi
           done
           vt report --format html --base v0.10.0 > "$out/report.html"
-          vt release verify --base v0.10.0 --target v0.11.0-rc.2 --report-url report.html --format json > "$out/release.json" || { head -c 2000 "$out/release.json"; exit 1; }
+          vt release verify --base v0.10.0 --target v0.11.0 --report-url report.html --format json > "$out/release.json" || { head -c 2000 "$out/release.json"; exit 1; }
           echo "::notice::$(jq -c '{decision,criterion_states,revised:([.scope_changes[]|select(.state=="REVISED")|.criterion]|sort),added:([.scope_changes[]|select(.state=="ADDED")]|length),missing:(.missing_evidence|length),failures:(.failures|length)}' "$out/release.json")"
           jq "{decision,base,target,criterion_states,regressions,gate:.gate,changes:(.scope_changes|map([.state,.criterion,.selector])),missing_evidence,failures}" "$out/release.json"
           jq -e '.decision == "APPROVED" and .gate.result == "PASSED" and (.scope_changes|map(select(.state=="REVISED")|.criterion)|sort)==["EXE-008-01","SEC-003-02"] and (.scope_changes|map(select(.state=="ADDED"))|length)==67 and .criterion_states.VERIFIED==283 and (.scope_changes|length)==69 and (.missing_evidence|length)==0 and (.failures|length)==0 and (.regressions|length)==0 and (.gate.rules|all(.waived == false))' "$out/release.json"
