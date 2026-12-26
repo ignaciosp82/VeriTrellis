@@ -72,6 +72,12 @@ The importer SHALL present proposed additions, updates, and identifier conflicts
 - **WHEN** the user previews and applies the import
 - **THEN** the preview shows the move with its previous source, the requirement and its remaining criteria keep their identities and evidence, and the missing criterion is retired
 
+#### Scenario: IMP-003-05 Reject an ambiguous reimport atomically
+
+- **GIVEN** a previously imported OpenSpec or Spec Kit document
+- **WHEN** an unnamed OpenSpec scenario or duplicate identifiers make the import ambiguous
+- **THEN** preview and apply identify the conflict, stored IDs and states stay unchanged, and restoring the original yields an unchanged plan
+
 ### Requirement: IMP-004 Operate without source tools
 
 The scanner and importer SHALL work on local artifacts without running or installing the tools that produced them.

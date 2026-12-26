@@ -120,6 +120,12 @@ VeriTrellis SHALL return the same states and metrics for identical verification 
 - **WHEN** a command that writes upgrades it and the user then queries status
 - **THEN** the database is at schema 10, evidence is looked up by criterion, recording time and ID without a full scan or sort, and status lists the same evidence in the same newest-first order as before the upgrade, also when a read-only command opens the database before the upgrade
 
+#### Scenario: EVD-006-05 Preserve mixed evidence on reimport
+
+- **GIVEN** a passing automated check and a pending manual scenario under one requirement
+- **WHEN** the operator reapplies the same import before and after the manual pass
+- **THEN** status and JSON retain both scenarios, and the 100% gate stays indeterminate until both pass
+
 ### Requirement: EVD-007 Record revision-bound manual reviews
 
 VeriTrellis SHALL store the author, description, outcome, and timestamp of an explicit review of a configured manual criterion on a clean Git revision.
