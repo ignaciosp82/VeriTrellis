@@ -6,6 +6,10 @@ Planned work lives in [GitHub milestones](https://github.com/ignaciosp82/VeriTre
 
 Issues without a milestone are [unscheduled](https://github.com/ignaciosp82/VeriTrellis/issues?q=is%3Aissue%20is%3Aopen%20no%3Amilestone). Released versions are listed in [DESIGN.md, Section 16](DESIGN.md#16-delivery-history) and on the [releases page](https://github.com/ignaciosp82/VeriTrellis/releases).
 
+### [v0.11.1](https://github.com/ignaciosp82/VeriTrellis/milestone/10) — Nested OpenSpec imports
+
+[Prepare the patch](https://github.com/ignaciosp82/VeriTrellis/issues/228) from `e3f08ab` to preserve requirements and scenarios under nested section headings ([#224](https://github.com/ignaciosp82/VeriTrellis/issues/224)).
+
 ### [v0.12.0](https://github.com/ignaciosp82/VeriTrellis/milestone/8) — Local history and security foundations
 
 Preserve each attempt while sharing immutable definitions and artifacts within a project. Keep SQLite offline by default. Start with run identity, trust boundaries and the provider contract before migrating existing databases. See [the proposed storage and security design](DESIGN.md#1318-persistent-verification-history).
