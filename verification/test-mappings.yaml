@@ -37,7 +37,7 @@ requirements:
       - id: IMP-003-01
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
       - id: IMP-003-02
-        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+        tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject", "veritrellis/cmd/vt::TestReimportAmbiguousHeadings"]
       - id: IMP-003-03
         tests: ["veritrellis/cmd/vt::TestImportGenericMarkdown"]
       - id: IMP-003-04
@@ -107,7 +107,7 @@ requirements:
       - id: EVD-006-03
         tests: ["acceptance-latest"]
       - id: EVD-006-01
-        tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
+        tests: ["veritrellis/cmd/vt::TestApprovedVerification", "veritrellis/cmd/vt::TestPendingOpenSpecScenario"]
       - id: EVD-006-02
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EVD-006-04
@@ -219,7 +219,7 @@ requirements:
       - id: GAT-001-02
         tests: ["veritrellis/internal/project::TestQualityGates"]
       - id: GAT-001-03
-        tests: ["veritrellis/internal/project::TestQualityGates"]
+        tests: ["veritrellis/internal/project::TestQualityGates", "veritrellis/cmd/vt::TestGateCommand"]
       - id: GAT-001-04
         tests: ["veritrellis/internal/project::TestQualityGates"]
   - id: GAT-002
@@ -239,7 +239,7 @@ requirements:
       - id: REL-003-01
         tests: [release-assessment]
       - id: REL-003-02
-        tests: [release-assessment]
+        tests: [release-assessment, "veritrellis/cmd/vt::TestReleaseHistoricalCriterion"]
       - id: REL-003-03
         tests: [release-assessment]
   - id: REL-002
@@ -469,6 +469,7 @@ requirements:
         files: [internal/requirements/speckit.go]
         tests:
           - "veritrellis/internal/requirements::TestSpecKitItemVariants"
+          - "veritrellis/internal/requirements::TestSpecKitRepeatedIDs"
   - id: IMP-010
     criteria:
       - id: IMP-010-01
@@ -876,9 +877,13 @@ requirements:
         files: [internal/requirements/openspec.go]
         tests:
           - "veritrellis/internal/requirements::TestOpenSpecHeadingVariants"
+          - "veritrellis/internal/requirements::TestOpenSpecConflictHeadings"
       - id: IMP-016-07
         files: [internal/requirements/openspec.go, internal/requirements/markdown.go]
         tests: ["veritrellis/internal/requirements::TestOpenSpecStructure"]
+      - id: IMP-016-08
+        files: [internal/requirements/openspec.go]
+        tests: ["veritrellis/internal/requirements::TestNestedOpenSpecSections"]
   - id: IMP-017
     criteria:
       - id: IMP-017-01

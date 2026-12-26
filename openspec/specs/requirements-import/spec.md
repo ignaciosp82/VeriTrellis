@@ -269,6 +269,12 @@ Importers SHALL preserve source context and explicit associations.
 - **WHEN** the operator imports it with LF, CRLF or CR separators
 - **THEN** the same two populated scenarios remain associated with their requirement at the same lines and the indented example remains in the first body
 
+#### Scenario: IMP-016-08 Import nested OpenSpec sections
+
+- **GIVEN** a Requirements section at level three containing two populated scenarios followed by a sibling notes section
+- **WHEN** the operator imports the document
+- **THEN** both scenarios belong to the imported requirement and the notes are excluded
+
 ### Requirement: IMP-017 Retire missing requirements and criteria
 
 The importer SHALL preview retirements and atomically reconcile active requirements and criteria on apply, preserving identities and evidence for history and restoration.
