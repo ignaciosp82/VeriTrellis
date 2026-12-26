@@ -269,3 +269,36 @@ func TestOpenSpecLineBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestNestedOpenSpecSections(t *testing.T) {
+	const input = `# Display Specification
+## Overview
+### Purpose
+Describe both outcomes of a display request.
+### Requirements
+#### Requirement: REQ-001 Display
+The system SHALL display errors.
+##### Scenario: REQ-001-01 Good
+- **WHEN** valid
+- **THEN** show the result
+##### Scenario: REQ-001-02 Empty
+##### Scenario: REQ-001-03 Bad
+- **WHEN** invalid
+- **THEN** show an error
+### Notes
+#### Requirement: REQ-002 Example
+##### Scenario: REQ-002-01 Example
+Not part of the requirements.
+`
+	const want = "REQ-001|Display\n  REQ-001-01|Good\n  REQ-001-03|Bad\n"
+	for _, title := range []string{"Display Specification", "Requirements"} {
+		doc := strings.Replace(input, "Display Specification", title, 1)
+		items, err := ReadOpenSpec(writeSource(t, "spec.md", doc), "spec.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := summary(items); got != want {
+			t.Fatalf("title %q: got %q, want %q", title, got, want)
+		}
+	}
+}

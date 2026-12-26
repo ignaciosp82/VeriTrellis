@@ -78,3 +78,9 @@ Release verification SHALL list verified scope changes in text and JSON and excl
 
 - **WHEN** the base scope is unknown, an existing check lacks evidence, the execution context also changed or the target fails
 - **THEN** the assessment retains the applicable incomplete or rejected decision
+
+#### Scenario: REL-003-04 Require a historical definition for revision credit
+
+- **GIVEN** a revised passing criterion with stable IDs and passing evidence at the base
+- **WHEN** the original definition is available at the same path and then the document moves to a path absent at the base
+- **THEN** the first assessment reports REVISED with both evidence references and the moved case remains INCOMPLETE with a comparison diagnostic

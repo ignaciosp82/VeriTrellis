@@ -30,6 +30,12 @@ The CLI SHALL evaluate a TOML policy over current report evidence and emit rule 
 - **WHEN** a rule has a dated exception with an owner and reason
 - **THEN** only a confirmed violation before expiry can be waived and the output retains the original result and exception details
 
+#### Scenario: GAT-001-05 Match gate output and process status
+
+- **GIVEN** a policy requiring full verification and zero regressions against a passing base
+- **WHEN** the CLI evaluates missing, passing and regressed evidence
+- **THEN** text and JSON agree on the rules and decisions and process exit codes are 2, 0 and 1 respectively
+
 ### Requirement: GAT-002 Evaluate regression completeness across scope changes
 
 The CLI SHALL use the release scope proof when evaluating maximum regressions.

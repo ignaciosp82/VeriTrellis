@@ -43,6 +43,11 @@ requirements:
       - id: IMP-003-04
         files: [internal/project/import.go, internal/project/retirement.go]
         tests: ["veritrellis/cmd/vt::TestImportOpenSpecProject"]
+      - id: IMP-003-05
+        tests:
+          - "veritrellis/cmd/vt::TestReimportAmbiguousHeadings"
+          - "veritrellis/internal/requirements::TestOpenSpecConflictHeadings"
+          - "veritrellis/internal/requirements::TestSpecKitRepeatedIDs"
   - id: IMP-005
     criteria:
       - id: IMP-005-01
@@ -112,6 +117,9 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestApprovedVerification"]
       - id: EVD-006-04
         tests: ["veritrellis/internal/project::TestEvidenceLookupIndex", "veritrellis/internal/project::TestBatchedHistory"]
+      - id: EVD-006-05
+        tests:
+          - "veritrellis/cmd/vt::TestPendingOpenSpecScenario"
   - id: EVD-007
     criteria:
       - id: EVD-007-01
@@ -222,6 +230,9 @@ requirements:
         tests: ["veritrellis/internal/project::TestQualityGates"]
       - id: GAT-001-04
         tests: ["veritrellis/internal/project::TestQualityGates"]
+      - id: GAT-001-05
+        tests:
+          - "veritrellis/cmd/vt::TestGateCommand"
   - id: GAT-002
     criteria:
       - id: GAT-002-01
@@ -242,6 +253,9 @@ requirements:
         tests: [release-assessment]
       - id: REL-003-03
         tests: [release-assessment]
+      - id: REL-003-04
+        tests:
+          - "veritrellis/cmd/vt::TestReleaseHistoricalCriterion"
   - id: REL-002
     criteria:
       - id: REL-002-01
@@ -879,6 +893,9 @@ requirements:
       - id: IMP-016-07
         files: [internal/requirements/openspec.go, internal/requirements/markdown.go]
         tests: ["veritrellis/internal/requirements::TestOpenSpecStructure"]
+      - id: IMP-016-08
+        files: [internal/requirements/openspec.go]
+        tests: ["veritrellis/internal/requirements::TestNestedOpenSpecSections"]
   - id: IMP-017
     criteria:
       - id: IMP-017-01

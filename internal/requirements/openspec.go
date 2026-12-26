@@ -54,8 +54,8 @@ func DiscoverOpenSpec(root string) ([]Requirement, error) {
 // ReadOpenSpec reads the Requirements section of an OpenSpec document.
 func ReadOpenSpec(path, source string) ([]Requirement, error) {
 	doc := markdownDocument{source: source, format: FormatOpenSpec}
-	var inRequirements, comment, hasPurpose bool
-	var requirementDepth, scenarioDepth int
+	var comment, hasPurpose bool
+	var sectionDepth, requirementDepth, scenarioDepth int
 	unlabelled := map[int]bool{}
 	err := walkMarkdown(path, source, func(line int, text, raw string) {
 		if comment || strings.HasPrefix(text, "<!--") {
@@ -72,12 +72,19 @@ func ReadOpenSpec(path, source string) ([]Requirement, error) {
 		// A heading belongs to the nearest shallower heading. OpenSpec
 		// allows skipped levels, so a scenario need not be level four.
 		switch {
-		case depth == 1 || depth == 2:
+		case depth > 0 && (sectionDepth == 0 || depth <= sectionDepth):
 			doc.endRequirement()
-			hasPurpose = hasPurpose || depth == 2 && strings.EqualFold(heading, "Purpose")
-			inRequirements = depth == 2 && strings.EqualFold(heading, "Requirements")
+			sectionDepth = 0
+			// A document title such as "# Requirements" is not a section.
+			if depth == 1 {
+				return
+			}
+			hasPurpose = hasPurpose || strings.EqualFold(heading, "Purpose")
+			if strings.EqualFold(heading, "Requirements") {
+				sectionDepth = depth
+			}
 			return
-		case inRequirements && depth > 2:
+		case depth > sectionDepth:
 			if doc.requirement == nil || depth <= requirementDepth {
 				title, ok := cutLabel(heading, "Requirement:")
 				doc.startRequirement(makeItem(title, line))

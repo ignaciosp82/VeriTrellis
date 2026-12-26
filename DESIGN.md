@@ -92,7 +92,7 @@ VeriTrellis works independently of external specification tools. It supports:
 
 The MVP should recognize requirements from Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec, SpecTorque output files, and generic Markdown. It should also accept VeriTrellis's native structured import format.
 
-OpenSpec imports preserve [indented examples](https://github.com/ignaciosp82/VeriTrellis/issues/216) and [line boundaries](https://github.com/ignaciosp82/VeriTrellis/issues/217). [Empty named scenarios](https://github.com/ignaciosp82/VeriTrellis/issues/218) are omitted in documents with a Purpose section. Review retirements before applying an import.
+OpenSpec imports preserve [indented examples](https://github.com/ignaciosp82/VeriTrellis/issues/216) and [line boundaries](https://github.com/ignaciosp82/VeriTrellis/issues/217). [Empty named scenarios](https://github.com/ignaciosp82/VeriTrellis/issues/218) are omitted in documents with a Purpose section. Review retirements before applying an import. The importer follows the [actual depth of the Requirements section](https://github.com/ignaciosp82/VeriTrellis/issues/224) and stops at the next peer or shallower heading.
 
 `vt scan` identifies the source and format when there is enough information and shows which files and requirements can be imported. `vt requirements import` previews the import and provides a way to apply it. Importers preserve existing identifiers and acceptance criteria, record the source, and leave the source files intact.
 
