@@ -75,6 +75,10 @@ func ReadOpenSpec(path, source string) ([]Requirement, error) {
 		case depth > 0 && (sectionDepth == 0 || depth <= sectionDepth):
 			doc.endRequirement()
 			sectionDepth = 0
+			// A document title such as "# Requirements" is not a section.
+			if depth == 1 {
+				return
+			}
 			hasPurpose = hasPurpose || strings.EqualFold(heading, "Purpose")
 			if strings.EqualFold(heading, "Requirements") {
 				sectionDepth = depth
