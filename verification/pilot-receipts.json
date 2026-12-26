@@ -1,363 +1,363 @@
 {
   "CI-005-01": {
-    "template": "5a7aa34a6b096742b97267897b02a39c06621da9389f43cd6f1bf702cc91a084",
+    "template": "f1c8ecc693e98fc590d61bf2941c5eb2658a8b2312caadd3482b2a23e8313c9b",
     "jobs": [
       {
-        "job": 158019800368,
-        "result": "failure",
-        "artifact": 17592981000,
-        "digest": "sha256:28daa473b40972a741791d9b6c1e1189c7f84bafbb0d03d1b2f2977995ab8475",
-        "event": "pull_request",
-        "attempt": 1,
-        "sha": "ba6f115d1f6bd622defc517285859b6192c97d1a",
-        "time": "2026-12-22T20:43:12Z",
-        "run": 51164991216,
-        "package": "vt_0.10.0_linux_amd64.tar.gz",
-        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164991216/artifacts/17592981000",
-        "history": [
-          {
-            "revision": "d8af4d37405c237e2b04076a5af16e5f044b1756",
-            "id": 2,
-            "result": "FAILED",
-            "current": true,
-            "exit_code": 1
-          },
-          {
-            "revision": "56cc9cddcdacb42f33069ccd7d6a831f626d90c8",
-            "id": 1,
-            "result": "PASSED",
-            "current": false,
-            "exit_code": 0
-          }
-        ],
-        "head": "d8af4d37405c237e2b04076a5af16e5f044b1756",
-        "gate": "FAILED",
-        "gate_badge": "failed",
-        "base": "56cc9cddcdacb42f33069ccd7d6a831f626d90c8",
-        "transition": "REGRESSION",
-        "summary": "| DIS-001 | DIS-001-01 | negative-discount / negative-discount | REGRESSION | PASSED #1 | FAILED #2 |  |",
-        "base_approval": "fb738d2d6ea90193e9c007e3aa9bc57f0f4778ce85dd7108efb66385eac31e62",
-        "head_approval": "9f65fc240496a80ec64f5ed0195bd576d427aa4a34403e44b4387064ebe728e4"
-      },
-      {
-        "job": 158019821131,
+        "job": 160576150020,
         "result": "success",
-        "artifact": 17591138048,
-        "digest": "sha256:45c136931546bfe96991c38f7e1f4d2c73e6f968a3fca640c78597c3bc6e69e0",
+        "artifact": 17907342625,
+        "digest": "sha256:f70c231716494479818101db0eac344d71918a9d666e4e22987228b5dbf25a0a",
         "event": "pull_request",
         "attempt": 1,
-        "sha": "5dfb7ffb3e0ada53f1834d4650fc884d5262869f",
-        "time": "2026-12-22T20:43:16Z",
-        "run": 51164996440,
-        "package": "vt_0.10.0_linux_amd64.tar.gz",
-        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51164996440/artifacts/17591138048",
+        "sha": "c2100a37233340720db14f50d763882d39cd9f96",
+        "time": "2026-12-26T10:42:08Z",
+        "run": 51936189308,
+        "package": "vt_0.11.0_linux_amd64.tar.gz",
+        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51936189308/artifacts/17907342625",
         "history": [
           {
-            "revision": "fecaab000ae4592d21c1ce9b2cbd05b312bdcb05",
+            "revision": "f3a9a3e1d25d83535d05c1333f2d55014a9adde0",
             "id": 2,
             "result": "PASSED",
             "current": true,
             "exit_code": 0
           },
           {
-            "revision": "ba6f115d1f6bd622defc517285859b6192c97d1a",
+            "revision": "e308bc838ae298e059f4a306cc4be4800d54097a",
             "id": 1,
             "result": "FAILED",
             "current": false,
             "exit_code": 1
           }
         ],
-        "head": "fecaab000ae4592d21c1ce9b2cbd05b312bdcb05",
+        "head": "f3a9a3e1d25d83535d05c1333f2d55014a9adde0",
         "gate": "PASSED",
         "gate_badge": "passed",
-        "base": "ba6f115d1f6bd622defc517285859b6192c97d1a",
+        "base": "e308bc838ae298e059f4a306cc4be4800d54097a",
         "transition": "FIXED",
         "summary": "| DIS-001 | DIS-001-01 | negative-discount / negative-discount | FIXED | FAILED #1 | PASSED #2 |  |",
-        "base_approval": "298986760f309be18250dd98c5a7497a3ef22c932deecd5a5a8b585e3512da90",
-        "head_approval": "4fd09aec1377e04c71394545f409a297180786d2e8e0b9a3afef64747bffc2c4"
+        "base_approval": "0b26f23265577c99fcb10a640bd601c6805bc57887e63d106b1964a04e4ad72d",
+        "head_approval": "d548fbb5a34690dd3d6f5fc9a8a7e7e964431a49273e2f86ef2de22cf8614410"
+      },
+      {
+        "job": 160576150816,
+        "result": "failure",
+        "artifact": 17907456553,
+        "digest": "sha256:42115c2bf0a026b467a8cff032fe1ed7e8ddcc8b8cafb326f31c8a336b015a0b",
+        "event": "pull_request",
+        "attempt": 1,
+        "sha": "e308bc838ae298e059f4a306cc4be4800d54097a",
+        "time": "2026-12-26T10:42:14Z",
+        "run": 51936189592,
+        "package": "vt_0.11.0_linux_amd64.tar.gz",
+        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51936189592/artifacts/17907456553",
+        "history": [
+          {
+            "revision": "bdb633d7a738173c8ccd7593215b78c29c2e5159",
+            "id": 2,
+            "result": "FAILED",
+            "current": true,
+            "exit_code": 1
+          },
+          {
+            "revision": "8398e3800c07e94d6eecd818baabb134b602f408",
+            "id": 1,
+            "result": "PASSED",
+            "current": false,
+            "exit_code": 0
+          }
+        ],
+        "head": "bdb633d7a738173c8ccd7593215b78c29c2e5159",
+        "gate": "FAILED",
+        "gate_badge": "failed",
+        "base": "8398e3800c07e94d6eecd818baabb134b602f408",
+        "transition": "REGRESSION",
+        "summary": "| DIS-001 | DIS-001-01 | negative-discount / negative-discount | REGRESSION | PASSED #1 | FAILED #2 |  |",
+        "base_approval": "a9d1822886a3c223eead0b0d0a3c4f71446bfe8e595d742822320a93c41b59e7",
+        "head_approval": "672954de9d8107926a2b64e58546dd2377bc24b6102f48a7afa48fef63bd9f20"
       }
     ]
   },
   "CI-006-01": {
-    "template": "e90ad08056b6fec644b76ac173048cd570f16f3471ab1fdddadf7b51dd7f2bcd",
+    "template": "30e2b695ab77b6a39f5780765c776c194cd046350b37a41aa571d86eae0121ac",
     "jobs": [
       {
-        "job": 3,
+        "job": 2,
         "result": "failed",
         "event": "merge_request_event",
-        "sha": "aca35c2ce6d0faceeec4cf055c56ae9ce21dba8b",
-        "time": "2026-12-23T07:05:11.615Z",
-        "digest": "sha256:b910c8114122ce87c6f82e7eba6711033a452c021e54394073ccddd86ab7cb6c",
-        "package": "vt_0.10.0_linux_amd64.tar.gz",
+        "sha": "da32967a30899b63558366f916cb1a02333dc7be",
+        "time": "2026-12-26T10:55:08.012Z",
+        "digest": "sha256:a3c3d8f67aacc06e5a6d51fe71fb483a6f8111b1d198460c1c209c45145fa873",
+        "package": "vt_0.11.0_linux_amd64.tar.gz",
         "history": [
           {
-            "revision": "aca35c2ce6d0faceeec4cf055c56ae9ce21dba8b",
+            "revision": "da32967a30899b63558366f916cb1a02333dc7be",
             "id": 2,
             "result": "FAILED",
             "current": true,
             "exit_code": 1
           },
           {
-            "revision": "6dcc54f9c4a2c45b7688ea60b5a6903ed0de2a62",
+            "revision": "5b6b530b43e2963e41185e414c1e5cc1641f7545",
             "id": 1,
             "result": "PASSED",
             "current": false,
             "exit_code": 0
           }
         ],
-        "head": "aca35c2ce6d0faceeec4cf055c56ae9ce21dba8b",
+        "head": "da32967a30899b63558366f916cb1a02333dc7be",
         "gate": "FAILED",
         "gate_badge": "failed",
-        "base": "6dcc54f9c4a2c45b7688ea60b5a6903ed0de2a62",
+        "base": "5b6b530b43e2963e41185e414c1e5cc1641f7545",
         "transition": "REGRESSION",
         "summary": "| DIS-001 | DIS-001-01 | negative-discount / negative-discount | REGRESSION | PASSED #1 | FAILED #2 |  |",
-        "base_approval": "fff326a7053b2da38aef850fc1a75800cd4ee5df32f556c651041a12d8a26d7e",
-        "head_approval": "b332b48ac5f8fb49dd07f6f698ec269ad22c5dcb873659d85325a8fca88007a8"
+        "base_approval": "894980958c39e043d0627aeb790db472c5e9a9cfa37a898c249f3e314efc0933",
+        "head_approval": "5adbd246f6ea67acd5c0e70d8e54f1513e383987af1af1c8b70a5b2af4961168"
       },
       {
-        "job": 4,
+        "job": 3,
         "result": "success",
         "event": "merge_request_event",
-        "sha": "8e5b04bb47582abeb8ba26ea813c6e3afca9e855",
-        "time": "2026-12-23T07:05:38.260Z",
-        "digest": "sha256:e171235da7210771a889c191661c27d4f66e6e013d89f2441b2213e3f646d505",
-        "package": "vt_0.10.0_linux_amd64.tar.gz",
+        "sha": "9b8b1a6ee2b82a3638c2d286373ccc2c0b6f9d07",
+        "time": "2026-12-26T10:55:20.481Z",
+        "digest": "sha256:967ad75f965bc33a285ce5169b75d03dbb21c293e28afed68ff7235551066216",
+        "package": "vt_0.11.0_linux_amd64.tar.gz",
         "history": [
           {
-            "revision": "8e5b04bb47582abeb8ba26ea813c6e3afca9e855",
+            "revision": "9b8b1a6ee2b82a3638c2d286373ccc2c0b6f9d07",
             "id": 2,
             "result": "PASSED",
             "current": true,
             "exit_code": 0
           },
           {
-            "revision": "aca35c2ce6d0faceeec4cf055c56ae9ce21dba8b",
+            "revision": "da32967a30899b63558366f916cb1a02333dc7be",
             "id": 1,
             "result": "FAILED",
             "current": false,
             "exit_code": 1
           }
         ],
-        "head": "8e5b04bb47582abeb8ba26ea813c6e3afca9e855",
+        "head": "9b8b1a6ee2b82a3638c2d286373ccc2c0b6f9d07",
         "gate": "PASSED",
         "gate_badge": "passed",
-        "base": "aca35c2ce6d0faceeec4cf055c56ae9ce21dba8b",
+        "base": "da32967a30899b63558366f916cb1a02333dc7be",
         "transition": "FIXED",
         "summary": "| DIS-001 | DIS-001-01 | negative-discount / negative-discount | FIXED | FAILED #1 | PASSED #2 |  |",
-        "base_approval": "70b03af03612cdec7d0b0eaf9fc3a1075c33b61d229fbd4738b222eeb6bb8cc2",
-        "head_approval": "dd2ce9b467effa586f1e33fac4aaf851938d55badc1926634d9838192bc02b6e"
+        "base_approval": "26cbf4930c86a625673069c9f0f2d677bf29c51254de39c5055c451ca2e5b8ba",
+        "head_approval": "7b5de79ffb8107af79dceef351c7fc8a4899530b586c204206ae64b4cde5cbd7"
       }
     ]
   },
   "DST-002-01": {
-    "template": "5a7aa34a6b096742b97267897b02a39c06621da9389f43cd6f1bf702cc91a084",
+    "template": "f1c8ecc693e98fc590d61bf2941c5eb2658a8b2312caadd3482b2a23e8313c9b",
     "jobs": [
       {
-        "job": 158019694405,
+        "job": 160576104998,
         "result": "success",
-        "artifact": 17593697144,
-        "digest": "sha256:f56d007e2a4b0d0f6308ae5d6873cfff6320518480a1ad65c5b48c7fa4287234",
+        "artifact": 17906983690,
+        "digest": "sha256:080affb6df46db81790b4d774949738a51b79d71c115334ade08f3f5bb93c65c",
         "event": "push",
         "attempt": 1,
-        "sha": "1ed1193b4087713756de73f56369f017bbae085c",
-        "time": "2026-12-22T20:53:11Z",
-        "run": 51164958091,
-        "package": "vt_0.10.0_darwin_arm64.tar.gz",
+        "sha": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
+        "time": "2026-12-26T10:42:33Z",
+        "run": 51936174951,
+        "package": "vt_0.11.0_windows_amd64.zip",
         "history": [
           {
-            "revision": "1ed1193b4087713756de73f56369f017bbae085c",
+            "revision": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
             "id": 2,
             "result": "PASSED",
             "current": true,
             "exit_code": 0
           },
           {
-            "revision": "58b6b08eb42043cdeb26c627e09f8ffc692dfc94",
+            "revision": "1ed1193b4087713756de73f56369f017bbae085c",
             "id": 1,
             "result": "PASSED",
             "current": false,
             "exit_code": 0
           }
         ],
-        "head": "1ed1193b4087713756de73f56369f017bbae085c",
+        "head": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
         "gate": "PASSED",
         "gate_badge": "passed",
-        "head_approval": "40994f8b7b3f82fefe247729c5d22eb2b1adbe46266f38404155e3238effea7d"
+        "head_approval": "b9d9c393c59f6ebabf857128dad0e9760161347d6bed0b552b671e61fcd2f4a8"
       },
       {
-        "job": 158019693854,
+        "job": 160576105191,
         "result": "success",
-        "artifact": 17592926151,
-        "digest": "sha256:b4ca4e31625352a239e3cb87a806898bffa489836debbbbdf23c3f90f9296792",
+        "artifact": 17906374955,
+        "digest": "sha256:8ce617fb6c7be19dd1b3f8be106f0c0d84396f970e05f46aa6574705064d9c0e",
         "event": "push",
         "attempt": 1,
-        "sha": "1ed1193b4087713756de73f56369f017bbae085c",
-        "time": "2026-12-22T20:43:07Z",
-        "run": 51164958091,
-        "package": "vt_0.10.0_linux_amd64.tar.gz",
+        "sha": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
+        "time": "2026-12-26T10:42:33Z",
+        "run": 51936174951,
+        "package": "vt_0.11.0_linux_amd64.tar.gz",
         "history": [
           {
-            "revision": "1ed1193b4087713756de73f56369f017bbae085c",
+            "revision": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
             "id": 2,
             "result": "PASSED",
             "current": true,
             "exit_code": 0
           },
           {
-            "revision": "58b6b08eb42043cdeb26c627e09f8ffc692dfc94",
+            "revision": "1ed1193b4087713756de73f56369f017bbae085c",
             "id": 1,
             "result": "PASSED",
             "current": false,
             "exit_code": 0
           }
         ],
-        "head": "1ed1193b4087713756de73f56369f017bbae085c",
+        "head": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
         "gate": "PASSED",
         "gate_badge": "passed",
-        "head_approval": "eb425d163a0873e5da93609d9a9da35495ca4ba9c4810f111c72cd57c52243ff"
+        "head_approval": "1529332bffe98d0326f1b8587d223b7fbb3ab881680ff394396b6a865dffe96f"
       },
       {
-        "job": 158019694362,
+        "job": 160576105203,
         "result": "success",
-        "artifact": 17591619987,
-        "digest": "sha256:694cf070f57451d0fd729352a6d03b639f876df80ccbb7f8b42b37be0fb7bfca",
+        "artifact": 17906932897,
+        "digest": "sha256:3e33964a65564d2e835b8534c35c77a6f18ddcdf4c09edb4e480ca6d68c93cfc",
         "event": "push",
         "attempt": 1,
-        "sha": "1ed1193b4087713756de73f56369f017bbae085c",
-        "time": "2026-12-22T20:43:51Z",
-        "run": 51164958091,
-        "package": "vt_0.10.0_windows_amd64.zip",
+        "sha": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
+        "time": "2026-12-26T10:42:08Z",
+        "run": 51936174951,
+        "package": "vt_0.11.0_darwin_arm64.tar.gz",
         "history": [
           {
-            "revision": "1ed1193b4087713756de73f56369f017bbae085c",
+            "revision": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
             "id": 2,
             "result": "PASSED",
             "current": true,
             "exit_code": 0
           },
           {
-            "revision": "58b6b08eb42043cdeb26c627e09f8ffc692dfc94",
+            "revision": "1ed1193b4087713756de73f56369f017bbae085c",
             "id": 1,
             "result": "PASSED",
             "current": false,
             "exit_code": 0
           }
         ],
-        "head": "1ed1193b4087713756de73f56369f017bbae085c",
+        "head": "80f57eeb4a4d923d716ef6f922f50426867f6d58",
         "gate": "PASSED",
         "gate_badge": "passed",
-        "head_approval": "1aa1d2b7b03d90d34bd8ed5f9a530a34574064c06ec62a1c0e5971c1ee366083"
+        "head_approval": "345ab5fe457c76d92fe3a0616cf863f99466763747bfbcc96757c669f44d181e"
       },
       {
-        "job": 158019715172,
+        "job": 160576116666,
         "result": "failure",
-        "artifact": 17591353361,
-        "digest": "sha256:9b3325ecd2d80149e9a37d410ed6adbd98d7a5ecfe5e94c7c9b48cd772a0d881",
+        "artifact": 17908020151,
+        "digest": "sha256:e68cf8d33e490b863fe7138cd29c3b5cd66b3f39c5cb669630cf930b189dbbc6",
         "event": "push",
         "attempt": 1,
-        "sha": "766305877ea83d54ec3d08ad50c25ddf42191afd",
-        "time": "2026-12-22T20:43:34Z",
-        "run": 51164965007,
-        "package": "vt_0.10.0_linux_amd64.tar.gz",
+        "sha": "9cbbf1cda669cb7a0b7a21c85198455bab13895d",
+        "time": "2026-12-26T10:42:04Z",
+        "run": 51936178574,
+        "package": "vt_0.11.0_linux_amd64.tar.gz",
         "history": [
+          {
+            "revision": "9cbbf1cda669cb7a0b7a21c85198455bab13895d",
+            "id": 2,
+            "result": "FAILED",
+            "current": true,
+            "exit_code": 1
+          },
           {
             "revision": "766305877ea83d54ec3d08ad50c25ddf42191afd",
-            "id": 2,
-            "result": "FAILED",
-            "current": true,
-            "exit_code": 1
-          },
-          {
-            "revision": "116269816382d70b6b66ff139a09258314762c16",
             "id": 1,
             "result": "FAILED",
             "current": false,
             "exit_code": 1
           }
         ],
-        "head": "766305877ea83d54ec3d08ad50c25ddf42191afd",
+        "head": "9cbbf1cda669cb7a0b7a21c85198455bab13895d",
         "gate": "FAILED",
         "gate_badge": "failed",
-        "head_approval": "2e2cef0ec15eb8200174ce6e1269abbca0c3eb30018921b9a739c9a545430b1a"
+        "head_approval": "84adc514cfed6228167a45d24b85fcedafc7ded276cfc27fb6ef0f1a72c23e0d"
       }
     ]
   },
   "DST-003-01": {
-    "template": "5a7aa34a6b096742b97267897b02a39c06621da9389f43cd6f1bf702cc91a084",
+    "template": "f1c8ecc693e98fc590d61bf2941c5eb2658a8b2312caadd3482b2a23e8313c9b",
     "jobs": [
       {
-        "job": 157957616305,
+        "job": 160575780620,
         "result": "failure",
-        "artifact": 17585711091,
-        "digest": "sha256:fbf231f472c013e05eb1f51e553eaa754333f0bb7f4867179db5b93832cc3d19",
+        "artifact": 17906994953,
+        "digest": "sha256:bebce3b7df40c72a82328e3ec075bdfa175640efaaf24f115ade6e2c6c85581f",
         "event": "pull_request",
         "attempt": 1,
-        "sha": "8e99de475d1ba49c8c16e5ba45c1bbbc63d0ad1b",
-        "time": "2026-12-22T19:18:54Z",
-        "run": 51147109506,
-        "package": "vt_0.10.0-rc.2_linux_amd64.tar.gz",
-        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51147109506/artifacts/17585711091",
+        "sha": "95187097097f241e96ca02b8a697a0cff7d1db99",
+        "time": "2026-12-26T10:41:05Z",
+        "run": 51936071452,
+        "package": "vt_0.11.0-rc.2_linux_amd64.tar.gz",
+        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51936071452/artifacts/17906994953",
         "history": [
           {
-            "revision": "4d3d795ef84d1ff57051d9d664ec52c6bc2c38d8",
+            "revision": "24306b38e3e82d8ba5c890098533c615021187b3",
             "id": 2,
             "result": "FAILED",
             "current": true,
             "exit_code": 1
           },
           {
-            "revision": "9c8ffd327ff4d715bb4b8ae9422c84fb559036c3",
+            "revision": "38a6bd86e61aca9a6d5dc2cbe21ae9b95bac60f0",
             "id": 1,
             "result": "PASSED",
             "current": false,
             "exit_code": 0
           }
         ],
-        "head": "4d3d795ef84d1ff57051d9d664ec52c6bc2c38d8",
+        "head": "24306b38e3e82d8ba5c890098533c615021187b3",
         "gate": "FAILED",
         "gate_badge": "failed",
-        "base": "9c8ffd327ff4d715bb4b8ae9422c84fb559036c3",
+        "base": "38a6bd86e61aca9a6d5dc2cbe21ae9b95bac60f0",
         "transition": "REGRESSION",
         "summary": "| DIS-001 | DIS-001-01 | negative-discount / negative-discount | REGRESSION | PASSED #1 | FAILED #2 |  |",
-        "base_approval": "e1e0c6fa688213ed0fdfac0f9f0f9115e0974b86a1ccd5c02d086220bcc063fe",
-        "head_approval": "f7dd40f25d408052c8163fc283117c0677716800df2fc6809da5721c825941f6"
+        "base_approval": "ca5d7c966d89c8e9accdb3bac3caba2eb9f5badf086d085a48414d6370fa4f52",
+        "head_approval": "ca12676e57460d8d4110688dc9962bebb636e97c5c5d43c2ae1cf47b6a81fa04"
       },
       {
-        "job": 157957619446,
+        "job": 160575786071,
         "result": "success",
-        "artifact": 17582939992,
-        "digest": "sha256:48949718930a4211c303085621a11e81d0d72ccaf7536d753559dbbf58adcb4e",
+        "artifact": 17907243539,
+        "digest": "sha256:aef2c69908316ae7ef86f7a181ec55d9652f06b804291851f084c450deb6f5ff",
         "event": "pull_request",
         "attempt": 1,
-        "sha": "4fc119895681c2bbf7f8c3fa774929a7c73d11d6",
-        "time": "2026-12-22T19:19:12Z",
-        "run": 51147112104,
-        "package": "vt_0.10.0-rc.2_linux_amd64.tar.gz",
-        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51147112104/artifacts/17582939992",
+        "sha": "866d580c25e18bf2ee5cc72b9639a1997831fcb3",
+        "time": "2026-12-26T10:41:11Z",
+        "run": 51936073194,
+        "package": "vt_0.11.0-rc.2_linux_amd64.tar.gz",
+        "url": "https://github.com/ignaciosp82/VeriTrellis-js-pilot/actions/runs/51936073194/artifacts/17907243539",
         "history": [
           {
-            "revision": "1dd9e2317bd7dd401a179574611d38f969c16526",
+            "revision": "26083b3db7e4dd8fa09077ecd441b1aea43ae4f9",
             "id": 2,
             "result": "PASSED",
             "current": true,
             "exit_code": 0
           },
           {
-            "revision": "8e99de475d1ba49c8c16e5ba45c1bbbc63d0ad1b",
+            "revision": "95187097097f241e96ca02b8a697a0cff7d1db99",
             "id": 1,
             "result": "FAILED",
             "current": false,
             "exit_code": 1
           }
         ],
-        "head": "1dd9e2317bd7dd401a179574611d38f969c16526",
+        "head": "26083b3db7e4dd8fa09077ecd441b1aea43ae4f9",
         "gate": "PASSED",
         "gate_badge": "passed",
-        "base": "8e99de475d1ba49c8c16e5ba45c1bbbc63d0ad1b",
+        "base": "95187097097f241e96ca02b8a697a0cff7d1db99",
         "transition": "FIXED",
         "summary": "| DIS-001 | DIS-001-01 | negative-discount / negative-discount | FIXED | FAILED #1 | PASSED #2 |  |",
-        "base_approval": "f956b8fd7db550be327e08072040a2f175a6da6ccc849739e82d4d9547409f92",
-        "head_approval": "b0844f7bf0234c902e3f5ae8fdb0328eb4efafa8baf0f10b91acfe84635aa0de"
+        "base_approval": "ad910bcc8f6277487c00a1d1200508c4ca59a7aafdd3b91d1b387c541f924ec9",
+        "head_approval": "01bd9d214662934d8e5b50216cc84afe035b511b5e1858b00b12a32b86e9de0d"
       }
     ]
   }
