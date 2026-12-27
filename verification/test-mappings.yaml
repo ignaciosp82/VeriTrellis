@@ -948,6 +948,14 @@ requirements:
         tests: ["evidence-integrity"]
       - id: EVD-011-06
         tests: ["veritrellis/internal/project::TestEvidenceIntegrity"]
+  - id: EVD-012
+    criteria:
+      - id: EVD-012-01
+        tests: ["veritrellis/internal/project::TestHistoryModel"]
+      - id: EVD-012-02
+        tests: ["veritrellis/internal/project::TestHistoryModel"]
+      - id: EVD-012-03
+        tests: ["veritrellis/internal/project::TestHistoryModel"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

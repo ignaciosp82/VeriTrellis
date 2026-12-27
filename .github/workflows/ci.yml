@@ -71,6 +71,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
+      - name: Check importer compatibility with OpenSpec
+        env:
+          OPENSPEC_VERSION: '2.4.2'
+          OPENSPEC_TELEMETRY: '0'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/openspec" --ignore-scripts --no-audit --no-fund "@fission-ai/openspec@$OPENSPEC_VERSION"
+          python scripts/check_openspec.py "$RUNNER_TEMP/vt" "$RUNNER_TEMP/openspec/node_modules/.bin/openspec" "$OPENSPEC_VERSION"
       - name: Exercise quality gates on the JavaScript pilot
         run: python scripts/gate_pilot.py "$RUNNER_TEMP/vt" examples/downstream-js "$RUNNER_TEMP/quality-gates"
       - name: Verify the project with vt
