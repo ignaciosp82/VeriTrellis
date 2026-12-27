@@ -956,6 +956,16 @@ requirements:
         tests: ["veritrellis/internal/project::TestHistoryModel"]
       - id: EVD-012-03
         tests: ["veritrellis/internal/project::TestHistoryModel"]
+      - id: EVD-012-04
+        tests: ["veritrellis/internal/project::TestHistoryModel"]
+  - id: EVD-013
+    criteria:
+      - id: EVD-013-01
+        tests: ["veritrellis/internal/project::TestHistoryRunIdentity"]
+      - id: EVD-013-02
+        tests: ["veritrellis/internal/project::TestHistoryRunIdentity"]
+      - id: EVD-013-03
+        tests: ["veritrellis/internal/project::TestHistoryRunIdentity"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

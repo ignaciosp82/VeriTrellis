@@ -174,3 +174,37 @@ jobs:
           path: |
             ${{ runner.temp }}/docker-isolation*.json
             ${{ runner.temp }}/docker-isolation.html
+
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CGO_ENABLED: "1"
+      CC: gcc
+      GOFLAGS: -timeout=25m
+      # Many integration tests launch another copy of the test binary.
+      GORACE: atexit_sleep_ms=0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check Linux amd64 race toolchain
+        run: |
+          test "$(go env GOOS)/$(go env GOARCH)" = linux/amd64
+          go version
+          gcc --version
+      - name: Run Go race detector
+        shell: bash
+        run: |
+          set -o pipefail
+          CGO_ENABLED=1 go test -race -count=1 ./... 2>&1 | tee "$RUNNER_TEMP/race.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: go-race
+          path: ${{ runner.temp }}/race.log
+          if-no-files-found: warn
+          retention-days: 7

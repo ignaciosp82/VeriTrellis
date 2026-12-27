@@ -1,0 +1,51 @@
+name: Dependency check fixtures
+
+on:
+  pull_request:
+    paths:
+      - go.mod
+      - go.sum
+      - examples/go-vulncheck/**
+      - .github/workflows/dependency-checks.yml
+      - .github/workflows/ci.yml
+  push:
+    branches: [main]
+    paths:
+      - go.mod
+      - go.sum
+      - examples/go-vulncheck/**
+      - .github/workflows/dependency-checks.yml
+      - .github/workflows/ci.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            examples/go-vulncheck/*/go.sum
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify project, scanner and fixture modules
+        run: |
+          for module in . examples/go-vulncheck/{tools,fixed,violation}; do
+            go -C "$module" mod download
+            go -C "$module" mod verify
+          done
+          git diff --exit-code -- go.mod go.sum examples/go-vulncheck
+      - name: Distinguish clean results, called vulnerabilities and missing data
+        env:
+          GOPROXY: 'off'
+        run: python -B examples/go-vulncheck/check_ci_outcomes.py
