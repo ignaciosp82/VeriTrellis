@@ -7,13 +7,13 @@ import (
 )
 
 func historyCriteria(h *historyModel) (string, string) {
-	parent := h.Requirements.retain(requirementVersion{"REQ", "body"})
-	return h.Criteria.retain(criterionVersion{"REQ", parent, "A", "first"}), h.Criteria.retain(criterionVersion{"REQ", parent, "B", "second"})
+	parent := h.Requirements.retain(h.ProjectID, requirementVersion{"REQ", "body"})
+	return h.Criteria.retain(h.ProjectID, criterionVersion{"REQ", parent, "A", "first"}), h.Criteria.retain(h.ProjectID, criterionVersion{"REQ", parent, "B", "second"})
 }
 
 func testHistoryCheck(h *historyModel, v, selector string) historyCheck {
-	profile := h.Profiles.retain(historyProfile{"go", "command"})
-	mapping := h.Mappings.retain(historyMapping{CriterionVersion: v, ProfileVersion: profile, CaseID: selector})
+	profile := h.Profiles.retain(h.ProjectID, historyProfile{"go", "command"})
+	mapping := h.Mappings.retain(h.ProjectID, historyMapping{CriterionVersion: v, ProfileVersion: profile, CaseID: selector})
 	return historyCheck{v, mapping, selector}
 }
 
@@ -22,7 +22,7 @@ func TestHistoryScopeVersions(t *testing.T) {
 	a, b := historyCriteria(&h)
 	edited := h.Criteria[a]
 	edited.ContentDigest = "modified"
-	next := h.Criteria.retain(edited)
+	next := h.Criteria.retain(h.ProjectID, edited)
 	for _, s := range []struct {
 		id      string
 		members []string
@@ -80,7 +80,7 @@ func mixedHistory(t *testing.T) historyModel {
 	h.Processes = map[string]historyProcess{"launch": {"run", checks, 2 * time.Second, 1}}
 	duration := time.Millisecond
 	h.Results = map[string]caseObservation{"pass": {&duration, "launch", "shared", "PASSED"}, "fail": {nil, "launch", "failed", "FAILED"}}
-	context := h.Contexts.retain(historyContext{"local", "portable", "strict"})
+	context := h.Contexts.retain(h.ProjectID, historyContext{"local", "portable", "strict"})
 	h.Evidence = make(map[string]evidenceLink)
 	for i, id := range []string{"one", "two", "three"} {
 		check := checks[i]
@@ -90,7 +90,7 @@ func mixedHistory(t *testing.T) historyModel {
 		}
 		h.Evidence[id] = evidenceLink{result, check.CriterionVersion, check.MappingVersion, context, i != 0}
 	}
-	manual := h.Mappings.retain(historyMapping{CriterionVersion: a, ManualFingerprint: "manual"})
+	manual := h.Mappings.retain(h.ProjectID, historyMapping{CriterionVersion: a, ManualFingerprint: "manual"})
 	h.Reviews = map[string]historyReview{"review": {"scope", a, "accepted", "alice", manual}}
 	if err := h.validate(); err != nil {
 		t.Fatal(err)
@@ -132,10 +132,10 @@ func TestHistoryContextVersions(t *testing.T) {
 	local := h.Evidence["one"].MappingVersion
 	original := h.Mappings[local]
 	modified := original
-	modified.ProfileVersion = h.Profiles.retain(historyProfile{"go", "changed"})
-	changed := h.Mappings.retain(modified)
-	reverted := h.Profiles.retain(historyProfile{"go", "command"})
-	if changed == local || reverted != original.ProfileVersion || len(h.Profiles) != 2 || h.Mappings.retain(original) != local || h.Contexts.retain(saved) != h.Evidence["one"].ContextVersion {
+	modified.ProfileVersion = h.Profiles.retain(h.ProjectID, historyProfile{"go", "changed"})
+	changed := h.Mappings.retain(h.ProjectID, modified)
+	reverted := h.Profiles.retain(h.ProjectID, historyProfile{"go", "command"})
+	if changed == local || reverted != original.ProfileVersion || len(h.Profiles) != 2 || h.Mappings.retain(h.ProjectID, original) != local || h.Contexts.retain(h.ProjectID, saved) != h.Evidence["one"].ContextVersion {
 		t.Fatal("version reuse")
 	}
 	if !h.matchesEvidence("one", "rev", local, saved, matchStrict) || h.matchesEvidence("one", "later", local, saved, matchStrict) || h.matchesEvidence("one", "rev", changed, saved, matchStrict) {
@@ -149,7 +149,7 @@ func TestHistoryContextVersions(t *testing.T) {
 	manual := h.Reviews["review"].MappingVersion
 	different := h.Mappings[manual]
 	different.ManualFingerprint = "changed"
-	if !h.matchesReview("review", "rev", manual) || h.matchesReview("review", "later", manual) || h.matchesReview("review", "rev", h.Mappings.retain(different)) {
+	if !h.matchesReview("review", "rev", manual) || h.matchesReview("review", "later", manual) || h.matchesReview("review", "rev", h.Mappings.retain(h.ProjectID, different)) {
 		t.Fatal("manual identity lost")
 	}
 	if err := h.validate(); err != nil {

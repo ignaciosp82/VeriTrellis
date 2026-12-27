@@ -23,6 +23,60 @@ the review with `vt evidence add-manual --requirement <id> --criterion <id>
 records the supplied author and binds the review to the current clean Git
 revision. Status uses the newest review applicable to that criterion.
 
+## History storage decision
+
+[Decision #211](https://github.com/ignaciosp82/VeriTrellis/issues/211) follows the [package review](../openspec/changes/archive/2026-12-26-plan-history-delivery/design.md). The internal contracts below are implemented and covered by tests. The shipped CLI and MCP still use the [schema 12 tables](data-model.md). There is no provider switch, new storage directory, remote connection or user migration in this change.
+
+### Current paths and transaction boundaries
+
+1. **Write.** In [verify.go](../internal/project/verify.go), `executeGroup` opens the project database and enters `databaseTransaction` in write mode. On the same connection it rechecks the approved plans, runs the shared command, verifies the clean revision, migrates if necessary and inserts evidence for each check. A failed test can have valid recorded evidence. A failed transaction cannot publish half the group. The lock spans the command. Rollback cannot undo external process side effects, so never rerun a command automatically after a storage error.
+2. **Read.** In [status.go](../internal/project/status.go), `readCheckedRequirements` opens read-only, enables query-only access through the transaction helper, validates the schema and reads scope and evidence in one snapshot. Project code evaluates mappings, source freshness and profiles afterwards. MCP uses `ReadOnlyStatus` without Docker probing. Reads must not create, migrate or repair a database.
+3. **Migration.** In [storage.go](../internal/project/storage.go), `initializeDatabase` invokes `migrate` under `BEGIN IMMEDIATE`. The helper enables foreign keys and defers rollback, committing only after successful work. `databaseVersion` checks ownership and supported versions. Only an empty unowned database can be initialized as new. A busy writer returns a blocked error. The [migration matrix](../internal/project/storage_migration_test.go) checks versions 1–12, rejection of 13, injected SQL failure, integrity, retry and repeated upgrade. It does not simulate power loss.
+
+### Immutable objects
+
+[Issue #151](https://github.com/ignaciosp82/VeriTrellis/issues/151) defines [schema 1](../internal/project/history_object.go). Compute lowercase hexadecimal SHA-256 over this exact concatenation. Integers are unsigned and big-endian. A frame is a 64-bit byte length followed by those bytes.
+
+```text
+ASCII "vt-history" | 00 byte | frame(project) | frame(kind) | uint32(schema) | frame(payload)
+```
+
+Project and kind must be nonempty UTF-8. Schema zero is reserved. Each definition payload concatenates framed UTF-8 fields in the following order. Empty optional fields still have a length. Compare bytes exactly without trimming, case folding or Unicode normalization. Reject invalid text before encoding. The artifact payload is raw bytes, including zero bytes.
+
+| Kind | Fields in order |
+| --- | --- |
+| requirement | Logical ID, content digest |
+| criterion | Requirement ID, requirement version, criterion ID, content digest |
+| profile | Name, definition digest |
+| mapping | Criterion version, profile version, case ID, manual fingerprint |
+| context | Approval, portable fingerprint, strict fingerprint |
+| artifact | Raw payload |
+
+Changing field order or encoding requires a new schema. The [independent test vector](../internal/project/history_object_test.go) fixes the profile encoding. Definition retention returns an empty ID on invalid input or a conflicting stored value. Graph validation recomputes keys. Artifact reads validate before returning a copy. A damaged entry causes an error and must be recovered from a trusted source. Hash equality does not authenticate a publisher. Keep attempts, reviews, observations and import events distinct even when payloads match.
+
+Hashing costs linear time in payload bytes. The in-memory artifact table copies on first insertion and read. Replays compare bytes without copying the full payload. Reproduce with `go test ./internal/project -run '^$' -bench HistoryArtifactReplay -benchmem`. A local isolated Go 1.27.5 Linux amd64 run on AMD EPYC 9V74 measured 232 B and five allocations per replay at both 1 KiB and 1 MiB. This excludes initial retention, database I/O and network transfer. See [runtime baselines](grouping-benchmark.md) for whole-command measurements.
+
+### Provider contract and failure policy
+
+[Issue #152](https://github.com/ignaciosp82/VeriTrellis/issues/152) defines [three interfaces](../internal/project/history_provider.go). Project code chooses policy, validates the graph and evaluates currentness. Storage owns isolation, durable ordering and atomicity. Use the project and run together for every lookup.
+
+| Interface | Responsibility |
+| --- | --- |
+| historyReader | Return a detached, consistent single-run snapshot or an error. A missing run cannot count as a successful empty result. |
+| historyPublisher | Also publish a complete snapshot atomically. Identical replay succeeds. Conflicting reuse leaves the original intact. |
+| historySync | Optionally transfer missing immutable objects outside the publication transaction. Transferred objects alone cannot make a run visible. |
+
+Queries require snapshot reads and project isolation. Writes also require the writer interface and atomic publication. Callers may require authenticated transport, authorized writes, signed manifests and rollback detection. Unknown or absent required guarantees block the operation before storage access. Providers must still enforce authorization at commit. A declaration is not proof of enforcement. Do not silently downgrade or retry against a weaker provider. See the [threat model](history-threat-model.md).
+
+Run [historyContract](../internal/project/history_provider_test.go) against a fresh writable adapter. The test double uses a mutex and JSON copies for isolation. It exercises replay, conflicts, failed writes, detached reads and concurrent access. It cannot prove crash safety, remote authentication or persistence. In-memory validation indexes selections and memberships in linear space. A durable adapter must bound snapshots and query ranges before materializing them.
+
+### Migration plan and alternatives
+
+[SQLite implementation #153](https://github.com/ignaciosp82/VeriTrellis/issues/153) and [migration #154](https://github.com/ignaciosp82/VeriTrellis/issues/154) remain planned. Preserve the default path, offline reads, legacy UIDs, ordering, source provenance and existing CLI, MCP, gate and bundle semantics. Take a consistent backup before upgrading. Compare counts, relationships, integrity and observable results before switching. Roll back failed transactions. After a committed incompatible upgrade, stop writers and restore the verified backup separately under the [compatibility policy](stability.md#database-schema-and-migrations). Keep the failed copy for diagnosis. Do not downgrade by editing the version number.
+
+Keeping SQL in each query would duplicate policy across providers. Passing SQL connections through the domain would couple remote implementations to SQLite. A single mutable provider interface would grant unnecessary authority to readers. Network transfer inside a write transaction would extend lock time and complicate recovery. Keep interfaces in the project package until a separate leaf package is justified.
+
+
 ## Select an importer
 
 Set `importer` under `[paths]` to use one importer consistently for scanning,
