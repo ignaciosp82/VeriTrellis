@@ -1,8 +1,6 @@
 package project
 
-import (
-	"fmt"
-)
+import "fmt"
 
 // historyModel holds one project's facts. Map keys identify records within
 // the project and record kind. No provider or wire encoding is implied.
@@ -63,10 +61,14 @@ func (h historyModel) validate() error {
 		if id == "" || s.Revision == "" {
 			return fmt.Errorf("invalid scope %q", id)
 		}
+		logical := make(map[[2]string]bool, len(s.Members))
 		for _, member := range s.Members {
-			if _, ok := h.Criteria[member]; !ok || members[id][member] {
+			c, ok := h.Criteria[member]
+			key := [2]string{c.RequirementID, c.CriterionID}
+			if !ok || logical[key] {
 				return fmt.Errorf("invalid or duplicate criterion %q in scope %q", member, id)
 			}
+			logical[key] = true
 			members[id][member] = true
 		}
 	}
@@ -78,6 +80,9 @@ func (h historyModel) validate() error {
 			return fmt.Errorf("invalid run %q", id)
 		}
 		for _, check := range r.Selection {
+			if selected[id][check] {
+				return fmt.Errorf("duplicate selection in run %q", id)
+			}
 			selected[id][check] = true
 			if check.MappingVersion == "" || check.CaseID == "" || !members[r.Scope][check.CriterionVersion] {
 				return fmt.Errorf("invalid selection in run %q", id)

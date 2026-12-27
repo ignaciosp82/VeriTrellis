@@ -35,7 +35,19 @@ func TestHistoryModel(t *testing.T) {
 	if !reflect.DeepEqual(h, got) {
 		t.Fatalf("history changed: %#v", got)
 	}
+	shared := restore()
+	shared.Runs["attempt"].Selection[1].CaseID = "a"
+	shared.Evidence["second"] = evidenceLink{"observed", "v2", "map2"}
+	if err := shared.validate(); err != nil {
+		t.Fatal(err)
+	}
 	for name, change := range map[string]func(historyModel){
+		"competing versions": func(m historyModel) { m.Criteria["v2"] = criterionVersion{"REQ", "def2", "A"} },
+		"duplicate selection": func(m historyModel) {
+			r := m.Runs["attempt"]
+			r.Selection = append(r.Selection, r.Selection[0])
+			m.Runs["attempt"] = r
+		},
 		"missing process": func(m historyModel) { delete(m.Processes, "launch") },
 		"missing result":  func(m historyModel) { delete(m.Results, "observed") },
 		"wrong case":      func(m historyModel) { m.Evidence["uid"] = evidenceLink{"observed", "v2", "map2"} },

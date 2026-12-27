@@ -308,3 +308,8 @@ The internal history model SHALL preserve project-scoped identities, original sc
 
 - **WHEN** a restored graph references missing facts or attributes an observation outside its selected scope
 - **THEN** validation fails without synthesizing records
+
+#### Scenario: EVD-012-04 Reject ambiguous membership and selection
+
+- **WHEN** a scope contains competing versions of a logical criterion or a run repeats an identical selection tuple
+- **THEN** validation rejects the graph while allowing distinct criteria to select the same case
