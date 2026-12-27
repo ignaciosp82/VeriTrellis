@@ -1,6 +1,9 @@
 package project
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // historyModel holds one project's facts. Map keys identify records within
 // the project and record kind. No provider or wire encoding is implied.
@@ -25,9 +28,11 @@ type criterionVersion struct {
 }
 
 type historyRun struct {
-	Scope     string
-	Partial   bool
-	Selection []historyCheck
+	Scope          string
+	Partial        bool
+	Attempt        int
+	Started, Ended time.Time
+	Selection      []historyCheck
 }
 
 type historyCheck struct {
@@ -74,20 +79,11 @@ func (h historyModel) validate() error {
 	}
 	selected := make(map[string]map[historyCheck]bool)
 	for id, r := range h.Runs {
-		selected[id] = make(map[historyCheck]bool, len(r.Selection))
-		_, ok := h.Scopes[r.Scope]
-		if id == "" || !ok {
-			return fmt.Errorf("invalid run %q", id)
+		index, err := r.index(id, members[r.Scope])
+		if err != nil {
+			return err
 		}
-		for _, check := range r.Selection {
-			if selected[id][check] {
-				return fmt.Errorf("duplicate selection in run %q", id)
-			}
-			selected[id][check] = true
-			if check.MappingVersion == "" || check.CaseID == "" || !members[r.Scope][check.CriterionVersion] {
-				return fmt.Errorf("invalid selection in run %q", id)
-			}
-		}
+		selected[id] = index
 	}
 	for id, run := range h.Processes {
 		if _, ok := h.Runs[run]; id == "" || !ok {

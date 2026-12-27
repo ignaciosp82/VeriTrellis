@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestHistoryModel(t *testing.T) {
@@ -11,7 +12,7 @@ func TestHistoryModel(t *testing.T) {
 		ProjectID: "project", CurrentScope: "after",
 		Scopes:    map[string]historyScope{"before": {"rev1", []string{"v1", "v2"}}, "after": {"rev2", []string{"v2"}}},
 		Criteria:  map[string]criterionVersion{"v1": {"REQ", "def1", "A"}, "v2": {"REQ", "def1", "B"}},
-		Runs:      map[string]historyRun{"attempt": {"before", true, []historyCheck{{"v1", "map1", "a"}, {"v2", "map2", "b"}}}},
+		Runs:      map[string]historyRun{"attempt": {Scope: "before", Partial: true, Attempt: 1, Started: time.Unix(1, 0).UTC(), Ended: time.Unix(2, 0).UTC(), Selection: []historyCheck{{"v1", "map1", "a"}, {"v2", "map2", "b"}}}},
 		Processes: map[string]string{"launch": "attempt"},
 		Results:   map[string]caseObservation{"observed": {"launch", "a", "FAILED"}},
 		Evidence:  map[string]evidenceLink{"uid": {"observed", "v1", "map1"}},
