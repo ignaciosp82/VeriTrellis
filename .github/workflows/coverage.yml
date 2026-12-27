@@ -1,0 +1,70 @@
+name: Cross-package coverage
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: base
+            revision: ${{ github.event.pull_request.base.sha }}
+          - side: head
+            revision: ${{ github.event.pull_request.head.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "0"
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Measure all packages
+        shell: bash
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          git rev-parse HEAD > "$RUNNER_TEMP/revision.txt"
+          go env GOVERSION GOOS GOARCH CGO_ENABLED > "$RUNNER_TEMP/config.txt"
+          go test -count=1 -coverpkg=./... -coverprofile="$RUNNER_TEMP/coverage.out" ./...
+          go tool cover -func="$RUNNER_TEMP/coverage.out" > "$RUNNER_TEMP/functions.txt"
+          tail -1 "$RUNNER_TEMP/functions.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.side }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/coverage.out
+            ${{ runner.temp }}/config.txt
+            ${{ runner.temp }}/revision.txt
+            ${{ runner.temp }}/functions.txt
+
+  compare:
+    needs: measure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Test coverage reporting
+        run: python3 -B scripts/test_compare_coverage.py
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          path: ${{ runner.temp }}/profiles
+      - name: Publish advisory comparison
+        run: python3 -I scripts/compare_coverage.py "$RUNNER_TEMP/profiles" >> "$GITHUB_STEP_SUMMARY"
