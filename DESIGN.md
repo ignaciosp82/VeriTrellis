@@ -1042,6 +1042,10 @@ Match Go events by package and test, pytest results by node ID and JUnit XML cas
 
 #### Local storage and identity
 
+**Internal model.** [#146](https://github.com/ignaciosp82/VeriTrellis/issues/146) implements [EVD-012](openspec/specs/evidence/spec.md#requirement-evd-012-preserve-history-relationships) in [history_model.go](internal/project/history_model.go). Resolve each record by project, kind and stable key. The current scope points to one import at a revision. Retirement changes membership in a later scope while prior runs and reviews keep their original scope. Each run selects criterion version, mapping version and case tuples. A launch belongs to one run and may yield zero or more observations. Only matching selected tuples may link to observations. An absent observation remains unknown even if another case passed. A review records its own decision, reviewer and fingerprint independently of process results.
+
+Reject graphs with dangling references, duplicate membership or mismatched evidence before use. Validation indexes memberships and selections for linear traversal. The round-trip test uses JSON only as an in-memory test transport. ID generation, trusted ingestion, persistence and recovery remain separate work. Existing CLI and SQLite behavior is unchanged.
+
 SQLite at `.veritrellis/state.db` remains the zero-configuration default. Local verification, queries and reports work offline. A history service resolves scope, latest applicable evidence, trends and comparisons for the CLI and MCP. A provider contract covers reads, atomic publication, capabilities and recovery. A separate synchronization layer transfers missing data. Providers may execute bounded queries directly or use a local index. Avoid requiring a full remote replica for one query.
 
 | Record | Lifetime and identity |
