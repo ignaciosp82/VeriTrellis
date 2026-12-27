@@ -24,13 +24,14 @@ func startHistoryRun(project, scope string, selection []historyCheck, attempt in
 }
 
 // index validates terminal facts and returns the tuples eligible for evidence.
-func (r historyRun) index(id string, members map[string]bool) (map[historyCheck]bool, error) {
+func (r historyRun) index(id string, members map[string]bool, mappings versions[historyMapping]) (map[historyCheck]bool, error) {
 	if id == "" || members == nil || r.Attempt < 1 || r.Started.IsZero() || r.Ended.IsZero() || r.Ended.Before(r.Started) {
 		return nil, fmt.Errorf("invalid history run %q", id)
 	}
 	selected := make(map[historyCheck]bool, len(r.Selection))
 	for _, check := range r.Selection {
-		if selected[check] || check.MappingVersion == "" || check.CaseID == "" || !members[check.CriterionVersion] {
+		mapping := mappings[check.MappingVersion]
+		if mapping.CriterionVersion != check.CriterionVersion || mapping.CaseID != check.CaseID || selected[check] || check.MappingVersion == "" || check.CaseID == "" || !members[check.CriterionVersion] {
 			return nil, fmt.Errorf("invalid or duplicate selection in run %q", id)
 		}
 		selected[check] = true
@@ -60,7 +61,7 @@ func (h *historyModel) admitRun(inv historyInvocation) error {
 	for _, id := range scope.Members {
 		members[id] = true
 	}
-	if _, err := r.index(inv.ID, members); err != nil {
+	if _, err := r.index(inv.ID, members, h.Mappings); err != nil {
 		return err
 	}
 	r.Started, r.Ended = r.Started.UTC(), r.Ended.UTC()
