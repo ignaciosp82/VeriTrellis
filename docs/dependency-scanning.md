@@ -238,3 +238,5 @@ so the exception is reviewed and tied to a revision.
 - One profile scans one lockfile. A repository with several lockfiles needs a
   profile and a mapping for each; `-r .` gives a report vt rejects.
 - Secret scanning, static analysis and container images need separate checks.
+
+See the [CI security inventory](ci-security-checks.md) for scanner scope, fixture outcomes and failure handling.
