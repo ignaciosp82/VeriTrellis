@@ -36,3 +36,19 @@ Repeat the real jobs before updating the fingerprint. Download their original ar
 - GitLab uses `gl<job-id>/` with metadata.json, artifact.zip, extracted vt-artifacts/ and summary.log containing the package check and summary rows from the trace. Metadata fields are job, result, event, sha, time and digest.
 
 Each job's extracted artifact must contain `vt-gate.json` and `vt-badges/gate.json`. Receipts record the gate decision and the gate badge and require them to agree with the job result. Run `python scripts/pilot_receipts.py capture <directory>` and review the diff before committing. Capture checks the original artifacts and linked evidence. Subsequent CI runs validate the retained fields and input fingerprint. These records are reviewable fixtures, not signed attestations. A change to a reviewed input requires a new review. Update the version matrix in the validator when changing reference releases.
+
+## OpenSpec importer compatibility
+
+CI validates a small specification with the upstream CLI, reads its JSON and imports the same file with vt. Both tools must find the expected two requirements and three scenarios under the right parents. A fenced Markdown example must contribute no IDs. This is a separate CI check so ordinary Go tests do not install or invoke OpenSpec.
+
+To reproduce the check on Linux with Node 24, Python 3, Git and Go, run from the repository root:
+
+```sh
+work=$(mktemp -d)
+export OPENSPEC_VERSION=2.4.2 OPENSPEC_TELEMETRY=0
+npm install --prefix "$work" --ignore-scripts --no-audit --no-fund "@fission-ai/openspec@$OPENSPEC_VERSION"
+go build -o "$work/vt" ./cmd/vt
+python3 scripts/check_openspec.py "$work/vt" "$work/node_modules/.bin/openspec" "$OPENSPEC_VERSION"
+```
+
+To upgrade, rerun with the candidate exact version and review the reported version and both ID lists. Update `OPENSPEC_VERSION` in [CI](../.github/workflows/ci.yml) and this example together. If IDs differ, keep the current pin and file a reproducer with the fixture, CLI version and output. Track any importer behavior change separately through OpenSpec.
