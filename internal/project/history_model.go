@@ -10,9 +10,13 @@ import (
 type historyModel struct {
 	ProjectID, CurrentScope string
 	Scopes                  map[string]historyScope
-	Criteria                map[string]criterionVersion
+	Criteria                versions[criterionVersion]
+	Requirements            versions[requirementVersion]
+	Profiles                versions[historyProfile]
+	Mappings                versions[historyMapping]
+	Contexts                versions[historyContext]
 	Runs                    map[string]historyRun
-	Processes               map[string]string // process ID to run ID
+	Processes               map[string]historyProcess
 	Results                 map[string]caseObservation
 	Evidence                map[string]evidenceLink
 	Reviews                 map[string]historyReview
@@ -24,7 +28,7 @@ type historyScope struct {
 }
 
 type criterionVersion struct {
-	RequirementID, RequirementVersion, CriterionID string
+	RequirementID, RequirementVersion, CriterionID, ContentDigest string
 }
 
 type historyRun struct {
@@ -39,72 +43,63 @@ type historyCheck struct {
 	CriterionVersion, MappingVersion, CaseID string
 }
 
+type historyProcess struct {
+	RunID    string
+	Checks   []historyCheck
+	Duration time.Duration
+	ExitCode int
+}
+
 type caseObservation struct {
+	Duration                   *time.Duration
 	ProcessID, CaseID, Outcome string
 }
 
 type evidenceLink struct {
-	ResultID, CriterionVersion, MappingVersion string
+	ResultID, CriterionVersion, MappingVersion, ContextVersion string
+	Imported                                                   bool
 }
 
 type historyReview struct {
-	Scope, CriterionVersion, Decision, Reviewer, Fingerprint string
+	Scope, CriterionVersion, Decision, Reviewer, MappingVersion string
 }
 
 func (h historyModel) validate() error {
 	if h.ProjectID == "" || h.Scopes[h.CurrentScope].Revision == "" {
 		return fmt.Errorf("missing project or current scope")
 	}
+	if err := h.validateVersions(); err != nil {
+		return err
+	}
 	for id, c := range h.Criteria {
-		if id == "" || c.RequirementID == "" || c.RequirementVersion == "" || c.CriterionID == "" {
+		if id == "" || c.RequirementID == "" || c.RequirementVersion == "" || c.CriterionID == "" || c.ContentDigest == "" || h.Requirements[c.RequirementVersion].ID != c.RequirementID {
 			return fmt.Errorf("invalid criterion version %q", id)
 		}
 	}
 	members := make(map[string]map[string]bool)
 	for id, s := range h.Scopes {
-		members[id] = make(map[string]bool, len(s.Members))
 		if id == "" || s.Revision == "" {
 			return fmt.Errorf("invalid scope %q", id)
 		}
-		logical := make(map[[2]string]bool, len(s.Members))
-		for _, member := range s.Members {
-			c, ok := h.Criteria[member]
-			key := [2]string{c.RequirementID, c.CriterionID}
-			if !ok || logical[key] {
-				return fmt.Errorf("invalid or duplicate criterion %q in scope %q", member, id)
-			}
-			logical[key] = true
-			members[id][member] = true
+		index, err := h.membership(s)
+		if err != nil {
+			return err
 		}
+		members[id] = index
 	}
 	selected := make(map[string]map[historyCheck]bool)
 	for id, r := range h.Runs {
-		index, err := r.index(id, members[r.Scope])
+		index, err := r.index(id, members[r.Scope], h.Mappings)
 		if err != nil {
 			return err
 		}
 		selected[id] = index
 	}
-	for id, run := range h.Processes {
-		if _, ok := h.Runs[run]; id == "" || !ok {
-			return fmt.Errorf("invalid process %q", id)
-		}
-	}
-	for id, result := range h.Results {
-		if _, ok := h.Processes[result.ProcessID]; id == "" || !ok || result.CaseID == "" || result.Outcome == "" {
-			return fmt.Errorf("invalid observation %q", id)
-		}
-	}
-	for uid, link := range h.Evidence {
-		result, ok := h.Results[link.ResultID]
-		run := h.Processes[result.ProcessID]
-		check := historyCheck{link.CriterionVersion, link.MappingVersion, result.CaseID}
-		if uid == "" || !ok || !selected[run][check] {
-			return fmt.Errorf("unselected or missing observation for evidence %q", uid)
-		}
+	if err := h.validateProcesses(selected); err != nil {
+		return err
 	}
 	for id, r := range h.Reviews {
-		if id == "" || !members[r.Scope][r.CriterionVersion] || r.Decision == "" || r.Reviewer == "" || r.Fingerprint == "" {
+		if id == "" || !members[r.Scope][r.CriterionVersion] || r.Decision == "" || r.Reviewer == "" || h.Mappings[r.MappingVersion].ManualFingerprint == "" || h.Mappings[r.MappingVersion].CriterionVersion != r.CriterionVersion {
 			return fmt.Errorf("invalid review %q", id)
 		}
 	}

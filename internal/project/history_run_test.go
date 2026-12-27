@@ -7,8 +7,12 @@ import (
 )
 
 func TestHistoryRunIdentity(t *testing.T) {
-	h := historyModel{ProjectID: "p", CurrentScope: "s", Scopes: map[string]historyScope{"s": {"rev", []string{"v"}}}, Criteria: map[string]criterionVersion{"v": {"R", "version", "C"}}}
-	check := historyCheck{"v", "mapping", "case"}
+	h := historyModel{ProjectID: "p"}
+	v, _ := historyCriteria(&h)
+	if err := h.recordScope("s", "rev", []string{v}); err != nil {
+		t.Fatal(err)
+	}
+	check := testHistoryCheck(&h, v, "case")
 	instant := time.Unix(123, 456).UTC()
 	var first historyInvocation
 	for attempt := 1; attempt <= 3; attempt++ {
@@ -28,8 +32,9 @@ func TestHistoryRunIdentity(t *testing.T) {
 			t.Fatalf("lost attempt %d: %+v", attempt, got)
 		}
 	}
-	h.Processes = map[string]string{"proc": first.ID}
-	h.Results = map[string]caseObservation{"result": {"proc", "case", "FAILED"}}
+	h.Processes = map[string]historyProcess{"proc": {RunID: first.ID, Checks: []historyCheck{check}}}
+	h.Results = map[string]caseObservation{"result": {ProcessID: "proc", CaseID: "case", Outcome: "FAILED"}}
+	h.Evidence = map[string]evidenceLink{"uid": {"result", v, check.MappingVersion, h.Contexts.retain(historyContext{Approval: "approval"}), false}}
 	if err := h.validate(); err != nil {
 		t.Fatal(err)
 	}
