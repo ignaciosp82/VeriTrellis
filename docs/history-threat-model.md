@@ -1,0 +1,75 @@
+# History threat model
+
+[Issue #158](https://github.com/ignaciosp82/VeriTrellis/issues/158) informs the [proposed history design](../DESIGN.md#security-and-privacy-boundaries). **Local, Team and Enterprise are design targets.** No preset, remote synchronization or independent rollback check is available today.
+
+## Current guarantees
+
+The [signed bundle importer](security.md) follows [EVD-008](../openspec/specs/evidence/spec.md#requirement-evd-008-move-evidence-between-workspaces). The committed configuration and local checkout must be trustworthy. A listed key holder can assert false results. A signed bundle alone cannot prove that the claimed tests ran or that later failures have been retained.
+
+| OpenSpec scenario | Existing check |
+| --- | --- |
+| EVD-008-01, 05 | Round trip with signer attribution and require a project ID for export. |
+| EVD-008-02, 06 | Reimport without duplicates and preserve observation order despite late arrival. |
+| EVD-008-03 | Reject altered entries, traversal, unknown commits, other projects and untrusted keys without writes. |
+| EVD-008-04, 07 | Check execution context and fingerprint committed configuration. |
+
+## Boundaries for future work
+
+1. **Workspace to runner.** PR code, mappings, subprocesses and agent input may be hostile. Keep privileged policy, signing keys and publication credentials outside this boundary. Approval of a command does not confer release authority.
+2. **Runner to publisher.** A protected job authenticates the workflow, event, repository, revision, selection and complete results before signing. It must not execute incoming code. Bind the run, attempts, scope, configuration, mappings, context and object digests to that statement.
+3. **Storage to reader.** Treat remote paths, indexes, manifests and objects as hostile even over an authenticated connection. Authorize reads, writes and deduplication per project. Separate storage administration from verification authority. Keep independent checkpoints outside the provider's control.
+4. **Reader to decision.** Separate retained observations from evidence eligible for status or gates. Require authorized provenance, matching scope and revision, strict context unless explicitly portable, and any freshness guarantee the decision needs. Apply output permissions to CLI, MCP, reports and diagnostics.
+
+## Negative test matrix
+
+Each row gives the enforcement point, a counterexample with the expected outcome and the remaining risk. Run lower-level tests again under stronger policies where applicable. For shared policies, test direct provider access as well as vt. These are acceptance cases for future changes, separate from the current EVD-008 checks.
+
+### Local
+
+Trust the OS account and local SQLite files. Require no network or account service. Keep explicit signed bundle exchange.
+
+| Threat | Enforcement | Negative test and expected result | Residual risk |
+| --- | --- | --- | --- |
+| Malicious writer | Check project ID and committed signer list before import. | Import a valid bundle for another project with a listed key. Reject without writes. | A process with database write access can bypass vt. |
+| Untrusted PR | Keep import data inert and execution separately approved. | Supply a bundle containing a script entry. Reject it and verify no process ran. | A user can still approve malicious local code. |
+| Replay | Compare immutable record identity and content inside the transaction. | Reimport the same attempt twice. Counts and order stay unchanged. Reject changed content under the same ID. | Distinct attempts can convey identical claims. |
+| Rollback | Mark freshness unknown without an independent checkpoint. | Restore yesterday's database. Refuse a decision requiring latest history. | Local deletion may be undetectable. |
+| Tampering | Verify signature, digests and complete references before commit. | Flip a result byte. Reject the entire bundle including valid rows. | A stolen trusted key can sign false data. |
+| Data leak | Restrict local files and allowlist exported fields. | Seed environment and output with a canary. Check it is absent from the export and errors. | Users sharing the OS account can inspect local data. |
+| Resource exhaustion | Bound input, expanded bytes, entries and paths before extraction. | Offer a compressed entry just above the expansion limit. Abort without staging outside the project. | Repeated attempts consume local resources. |
+
+### Team
+
+Add signed shared runs, scoped roles and separate audit events. Require authenticated transport and enforce access at the provider.
+
+| Threat | Enforcement | Negative test and expected result | Residual risk |
+| --- | --- | --- | --- |
+| Malicious writer | Check publisher authority independently of storage rights. | Let a maintainer append a self-signed pass directly. Exclude it and record rejection. | An authorized publisher can lie. |
+| Untrusted PR | Isolate credentials and constrain publishers to approved refs and jobs. | Submit a fork artifact claiming main. Deny signing and publication without exposing secrets. | A compromised approved runner can fabricate output. |
+| Replay | Bind source revision, selection and attempt to the manifest. | Present a previous pass for a new revision. Keep it historical and deny current credit. | Valid retries can obscure failures in summaries. |
+| Rollback | Compare against any independent anchor and expose missing guarantees. | Serve an older signed index to a fresh clone without an anchor. Report unknown freshness and block freshness-dependent gates. | Consumers accepting unknown freshness can see stale history. |
+| Tampering | Verify every required object before activating the manifest. | Interrupt upload before the last pack. Preserve the previous view and report incomplete publication. | A writer can withhold objects indefinitely. |
+| Data leak | Scope credentials, reads and object lookups to a project. | Request a known digest belonging only to another project. Deny without revealing existence or payload. | Authorized readers can redistribute results. |
+| Resource exhaustion | Cap concurrent transfers, retry counts and aggregate decoded bytes. | Return transient errors forever. Stop at the retry limit without advancing the cursor. | Many independent readers can overload a share. |
+
+### Enterprise
+
+Require independent freshness, tested recovery and provider audit controls. Use managed identities where available. Fail closed when mandatory controls are unavailable.
+
+| Threat | Enforcement | Negative test and expected result | Residual risk |
+| --- | --- | --- | --- |
+| Malicious writer | Check protected role policy, revocation and independent provider logs. | Replay a revoked publisher's signed run. Quarantine it, reassess affected gates and retain the audit trail. | Revocation cannot undo earlier release decisions. |
+| Untrusted PR | Validate workload identity and workflow provenance in the protected job. | Supply an approved repository token from an unauthorized workflow. Deny signing and audit the decision. | Compromise of the identity issuer undermines checks. |
+| Replay | Bind publications to project and protected checkpoint lineage. | Resubmit a previously accepted run as a new checkpoint without a valid successor. Refuse advancement. | Independent checkpoint compromise defeats this control. |
+| Rollback | Require an independently verified head during reads and recovery. | Restore an older valid backup below the anchored head. Block official use until recovery reconciles both. | An unavailable anchor can delay releases. |
+| Tampering | Reconcile restored objects, signed references and external audit records. | Remove an attempt and rebuild the index. Reject the inconsistent restore and alert operators. | Correlated loss can prevent recovery. |
+| Data leak | Enforce least privilege and redact audit and diagnostic output. | Use an expired credential containing a canary. Deny access and check all logs for the canary. | Audit metadata can reveal activity patterns. |
+| Resource exhaustion | Isolate project quotas and cap verification work per request. | Flood one project with oversized manifests. Reject over-budget work while a second project remains readable. | Shared infrastructure can still be saturated. |
+
+## Failure handling and ownership
+
+Stage incoming data until validation completes. On failure roll back partial writes, preserve the last accepted snapshot and distinguish stale or unavailable history from a successful empty result. Never silently weaken policy or turn missing evidence into a pass. A failed publication must remain visible separately from the original verification result.
+
+Record project, actor, operation, target, time and decision for shared operations without secrets. If mandatory auditing fails, block the operation. After suspected compromise, suspend the affected authority, quarantine suspect evidence, verify the independent checkpoint where required, restore from a validated backup and recompute decisions before resuming.
+
+Use #152 for capability negotiation, #159–#163 for authority, credentials, signing and revocation, #164–#165 for privacy and audit, and #166–#177 for provider-specific limits, recovery and conformance. Specify numerical limits and test both sides of each limit before enabling a provider.

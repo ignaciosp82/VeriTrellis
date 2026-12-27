@@ -1065,6 +1065,8 @@ A grouped process running 100 cases produces 100 observed outcomes if all are re
 
 #### Security and privacy boundaries
 
+The [history threat model](docs/history-threat-model.md) maps each planned policy to enforcement points, negative tests, residual risks and recovery steps.
+
 Treat imported data, indexes, branches, agent input and PR code as untrusted. A valid signature authenticates a statement. Eligibility also requires an authorized publisher, trustworthy execution provenance, project and scope binding, revision and compatible context. Preserve existing strict matching by default and explicit portable matching. A storage administrator cannot grant verification authority by writing a record. Keep [keyless bundle signing and re-export](https://github.com/ignaciosp82/VeriTrellis/issues/58) separate.
 
 | Threat | Required control and failure behavior |
