@@ -34,7 +34,7 @@ func TestHistoryRunIdentity(t *testing.T) {
 	}
 	h.Processes = map[string]historyProcess{"proc": {RunID: first.ID, Checks: []historyCheck{check}}}
 	h.Results = map[string]caseObservation{"result": {ProcessID: "proc", CaseID: "case", Outcome: "FAILED"}}
-	h.Evidence = map[string]evidenceLink{"uid": {"result", v, check.MappingVersion, h.Contexts.retain(historyContext{Approval: "approval"}), false}}
+	h.Evidence = map[string]evidenceLink{"uid": {"result", v, check.MappingVersion, h.Contexts.retain(h.ProjectID, historyContext{Approval: "approval"}), false}}
 	if err := h.validate(); err != nil {
 		t.Fatal(err)
 	}

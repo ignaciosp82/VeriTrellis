@@ -984,6 +984,18 @@ requirements:
         tests: ["veritrellis/internal/project::TestHistoryContextVersions"]
       - id: EVD-016-02
         tests: ["veritrellis/internal/project::TestHistoryContextVersions"]
+  - id: EVD-017
+    criteria:
+      - id: EVD-017-01
+        tests: ["veritrellis/internal/project::TestHistoryObjects"]
+      - id: EVD-017-02
+        tests: ["veritrellis/internal/project::TestHistoryObjects"]
+  - id: EVD-018
+    criteria:
+      - id: EVD-018-01
+        tests: ["veritrellis/internal/project::TestHistoryProvider"]
+      - id: EVD-018-02
+        tests: ["veritrellis/internal/project::TestHistoryProvider"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

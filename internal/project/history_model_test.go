@@ -26,9 +26,9 @@ func TestHistoryModel(t *testing.T) {
 	}
 	h.Processes = map[string]historyProcess{"launch": {RunID: "attempt", Checks: []historyCheck{one, two}}}
 	h.Results = map[string]caseObservation{"observed": {ProcessID: "launch", CaseID: "a", Outcome: "FAILED"}}
-	context := h.Contexts.retain(historyContext{Approval: "approval"})
+	context := h.Contexts.retain(h.ProjectID, historyContext{Approval: "approval"})
 	h.Evidence = map[string]evidenceLink{"uid": {"observed", a, one.MappingVersion, context, false}}
-	manual := h.Mappings.retain(historyMapping{CriterionVersion: a, ManualFingerprint: "original"})
+	manual := h.Mappings.retain(h.ProjectID, historyMapping{CriterionVersion: a, ManualFingerprint: "original"})
 	h.Reviews = map[string]historyReview{"review": {"before", a, "rejected", "alice", manual}}
 	data, err := json.Marshal(h)
 	if err != nil {
@@ -58,15 +58,15 @@ func TestHistoryModel(t *testing.T) {
 	}
 	for name, change := range map[string]func(historyModel){
 		"mixed parent versions": func(m historyModel) {
-			parent := m.Requirements.retain(requirementVersion{"REQ", "def2"})
-			v := m.Criteria.retain(criterionVersion{"REQ", parent, "B", "other"})
+			parent := m.Requirements.retain(m.ProjectID, requirementVersion{"REQ", "def2"})
+			v := m.Criteria.retain(m.ProjectID, criterionVersion{"REQ", parent, "B", "other"})
 			m.Scopes["before"] = historyScope{"rev1", []string{a, v}}
 		},
 		"unknown mapping": func(m historyModel) { m.Runs["attempt"].Selection[1].MappingVersion = "missing" },
 		"competing versions": func(m historyModel) {
 			c := m.Criteria[a]
 			c.ContentDigest = "edited"
-			v := m.Criteria.retain(c)
+			v := m.Criteria.retain(m.ProjectID, c)
 			m.Scopes["before"] = historyScope{"rev1", []string{a, v}}
 		},
 		"duplicate selection": func(m historyModel) {

@@ -7,22 +7,29 @@ import (
 
 // Each table belongs to a single project and record kind. Values must be
 // immutable JSON-compatible facts. Configuration payloads stay outside it.
-type versions[T comparable] map[string]T
+type versions[T definition] map[string]T
 
-func (v *versions[T]) retain(value T) string {
-	id := fingerprint(value)
+func (v *versions[T]) retain(project string, value T) string {
+	id := definitionID(project, value)
+	if id == "" {
+		return ""
+	}
 	if *v == nil {
 		*v = make(versions[T])
 	}
-	if _, exists := (*v)[id]; !exists {
+	if old, exists := (*v)[id]; exists {
+		if old != value {
+			return ""
+		}
+	} else {
 		(*v)[id] = value
 	}
 	return id
 }
 
-func (v versions[T]) intact() bool {
+func (v versions[T]) intact(project string) bool {
 	for id, value := range v {
-		if id != fingerprint(value) {
+		if id == "" || id != definitionID(project, value) {
 			return false
 		}
 	}
@@ -38,7 +45,7 @@ type historyMapping struct {
 type historyContext struct{ Approval, Portable, Strict string }
 
 func (h historyModel) validateVersions() error {
-	if !h.Requirements.intact() || !h.Criteria.intact() || !h.Profiles.intact() || !h.Mappings.intact() || !h.Contexts.intact() {
+	if !h.Requirements.intact(h.ProjectID) || !h.Criteria.intact(h.ProjectID) || !h.Profiles.intact(h.ProjectID) || !h.Mappings.intact(h.ProjectID) || !h.Contexts.intact(h.ProjectID) {
 		return fmt.Errorf("changed history definition")
 	}
 	for _, r := range h.Requirements {
@@ -100,7 +107,12 @@ func (h *historyModel) recordScope(id, revision string, members []string) error 
 	ids := slices.Clone(members)
 	slices.Sort(ids)
 	if old, ok := h.Scopes[id]; ok {
-		if old.Revision != revision || !slices.Equal(old.Members, ids) {
+		prior := old.Members
+		if !slices.IsSorted(prior) {
+			prior = slices.Clone(prior)
+			slices.Sort(prior)
+		}
+		if old.Revision != revision || !slices.Equal(prior, ids) {
 			return fmt.Errorf("conflicting import %q", id)
 		}
 		return nil

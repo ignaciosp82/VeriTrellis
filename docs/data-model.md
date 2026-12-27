@@ -6,6 +6,8 @@ It rejects databases created by newer schema versions. See
 [stability and compatibility](stability.md#database-schema-and-migrations)
 for the migration policy.
 
+The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Internal object IDs and provider contracts do not add tables or change schema 12.
+
 The first migration records the project name and initialization time.
 Version 2 adds requirements and their acceptance criteria. Each record has a
 local row ID, a source-local key, an optional external ID and a heading line.
