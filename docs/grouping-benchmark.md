@@ -54,3 +54,29 @@ python scripts/benchmark_grouping.py ./vt --repository 0260020 --repeat 2
 The first command only checks equivalence, in about half a minute. The second is the Linux fixture and the third compares this repository with its configuration at [0260020](https://github.com/ignaciosp82/VeriTrellis/commit/026002086885835606c0220a47ffe1ca8e12904b), before the [migration](self-verification.md#adding-a-check). Windows and macOS used `--packages 4 --tests 20 --repeat 2`. The report is JSON with the environment, every median and the range of its runs.
 
 The measurements used GitHub-hosted runners with 4 CPUs (`ubuntu-latest`, `windows-latest` and `macos-26-intel`), Go 1.27.5 and Python 3.12. Docker was not measured.
+
+## Runtime baseline for local history
+
+[Issue #213](https://github.com/ignaciosp82/VeriTrellis/issues/213) uses a smaller fixed fixture for repeated measurements. On Linux with Python 3.11+, Go and Git, run from a clean checkout with no competing builds.
+
+```sh
+go build -o /tmp/vt ./cmd/vt
+python3 -B scripts/benchmark_runtime.py /tmp/vt > /tmp/runtime.json
+```
+
+Each of five temporary workspaces contains two Go packages and a JUnit producer. Import compares the first apply with reapplying unchanged definitions. Status compares the first and second status calls after import and selection checks, before verification. Verification compares an empty Go build cache with its reuse on the same revision. The OS page cache is left alone. Setup, approval and report queries are outside the timed interval.
+
+The script checks imported criterion and selector pairs, identical status output within each pair and exact outcomes for every grouped run. Two failures and one skip are deliberate. Commands count distinct check invocations inside one vt call. Linux wait4 reports user plus system CPU time and the highest individual RSS among vt and waited descendants. This differs from the sampled process-tree total above.
+
+Measured at `d6b3fbc` on Linux 6.18.64 amd64, Intel Xeon Platinum 8573C, five CPUs in the affinity mask with a four-CPU quota, Python 3.12.14, Git 2.56.1 and Go 1.27.5. The fixture contained 10,551 bytes before Git initialization, three requirements and 31 checks. All five pairs matched. Values show median (minimum–maximum).
+
+| Scenario | Elapsed ms | CPU ms | Peak RSS MiB | Commands |
+| --- | ---: | ---: | ---: | ---: |
+| import cold | 55.2 (51.7–59.1) | 48.0 (43.7–65.3) | 16.6 (16.5–16.9) | 0 |
+| import warm | 47.1 (46.7–56.9) | 47.6 (44.6–53.8) | 16.6 (16.4–16.8) | 0 |
+| status cold | 72.6 (61.4–74.5) | 75.5 (67.0–85.2) | 16.9 (16.7–17.2) | 0 |
+| status warm | 69.8 (61.2–86.2) | 74.1 (64.5–87.0) | 16.8 (16.7–17.1) | 0 |
+| verify cold | 24315.4 (24234.3–24843.0) | 82811.2 (81804.6–84417.1) | 269.4 (260.3–271.8) | 5 |
+| verify warm | 1975.2 (1845.0–2065.6) | 2749.2 (2460.0–2769.1) | 86.7 (86.2–86.9) | 5 |
+
+The cold verification includes Go compilation. Compare like cache states on the same runner. These timings do not isolate SQLite costs or establish a regression threshold. Large history and migration parity belong to #157.
