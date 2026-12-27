@@ -6,6 +6,8 @@ Each successful job publishes its profile (`coverage.out`), function report, rev
 
 ## Interpret the summary
 
+Use the profile counts for both sides. The diagnostic `go tool cover -func` total can differ because Go 1.27.5 sums blocks inside declared functions. The profile also includes function literals in package-level initializers. At `e5d4e60` the local profile contained 8,117 covered statements out of 9,355 (86.77%). Excluding 17 covered initializer statements gives 8,100 out of 9,338 (86.74%, printed as 86.7%). This example is not a threshold.
+
 The [repository helper](../scripts/compare_coverage.py) counts statements in Go set-mode profiles. When multiple binaries report the same source block, any hit covers it and its statements count once. Check both the covered and measured counts. For example, moving from 3/4 to 3/8 lowers coverage by 37.5 percentage points even though the number of covered statements stays constant. File counts identify additions and removals. Net changes cannot establish which individual lines lost coverage.
 
 Reports use PR-controlled code and are advisory only. Check revision.txt in each artifact before comparing results. Failed Go tests still fail the measurement job and the workflow. The comparison job can run after a failure, but partial profiles from failed tests are never uploaded. Missing, malformed or empty profiles and differences in Go version, OS, architecture or CGO settings make the comparison unavailable. Missing evidence does not count as zero or as a pass. Requirements, evidence and vt gates remain unchanged.
