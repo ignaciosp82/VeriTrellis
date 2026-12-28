@@ -28,6 +28,7 @@ Keep history offline and preserve every attempt. See the [storage design](DESIGN
 | [#155](https://github.com/ignaciosp82/VeriTrellis/issues/155) | Compress history blocks and batch writes without losing attempts | Medium |
 | [#156](https://github.com/ignaciosp82/VeriTrellis/issues/156) | Report history storage statistics and diagnostics | Medium |
 | [#157](https://github.com/ignaciosp82/VeriTrellis/issues/157) | Benchmark historical storage and verify functional parity | High |
+| [#242](https://github.com/ignaciosp82/VeriTrellis/issues/242) | Review SQLite write and disk overhead before release | High |
 | [#158](https://github.com/ignaciosp82/VeriTrellis/issues/158) | Define the distributed history threat model and security guarantees | High |
 | [#202](https://github.com/ignaciosp82/VeriTrellis/issues/202) | Report cross-package coverage and detect regressions in CI | Medium |
 | [#205](https://github.com/ignaciosp82/VeriTrellis/issues/205) | Test SQLite migration rollback and evidence integrity | High |

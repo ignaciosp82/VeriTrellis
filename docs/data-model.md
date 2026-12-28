@@ -71,6 +71,8 @@ The current CLI reads the existing evidence projection for status, history, diff
 
 For projects without `project.id`, `history_local_project` stores a database-local random ID generated once at upgrade. This ID survives renaming and is not portable trust. Each local invocation starts at attempt one and retries receive fresh IDs. The recorded scope is a snapshot of active imported criteria when the first group commits. Case duration remains unknown when unavailable. A missing grouped case has no normalized observation even when the compatibility projection reports an error or timeout.
 
+A new automated observation must link to its normalized facts. If SQLite skips a required link, the current group rolls back with an incomplete history write error. Earlier committed groups remain available. Historical evidence without a verifiable source remains unlinked.
+
 The adapter limits a snapshot to 250,000 facts and definitions, 64 MiB of accounted payloads, identifiers and run metadata, 16 MiB per payload or metadata record and 4,096 bytes per record key. These are storage guards, not process memory limits. Exceeding a limit aborts the current transaction. Checksums detect accidental changes to fact payloads and run metadata. They do not authenticate the writer. Shared definitions must match byte for byte. Each extension checks the original selection and scope again, so many small launches can cost more than a grouped run. SQL batching reduces statement overhead inside a group. It leaves the number of transactions and the duration of external commands unchanged.
 
 ## Fact storage and accounting

@@ -1030,6 +1030,14 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestHistoryDiagnosticsPartial"]
       - id: EVD-022-04
         tests: ["veritrellis/cmd/vt::TestHistoryDiagnosticsInvalid", "veritrellis/cmd/vt::TestHistoryDiagnosticsProjectIsolation"]
+  - id: EVD-023
+    criteria:
+      - id: EVD-023-01
+        tests: ["veritrellis/cmd/vt::TestHistoryQueryParity"]
+      - id: EVD-023-02
+        tests: ["veritrellis/internal/project::TestHistoryStorageWorkload"]
+      - id: EVD-023-03
+        tests: ["veritrellis/cmd/vt::TestHistoryLinkRollback"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01
