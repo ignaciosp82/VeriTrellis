@@ -92,7 +92,12 @@ INSERT INTO criterion(id,requirement_id,source_key,external_id,title,body,line)
 	if benchmark {
 		timer.StartTimer()
 	}
-	for range retries {
+	for attempt := range retries {
+		if !benchmark && attempt == 1 {
+			plans[0].Selector += "Changed"
+			plans[0].Approval = fingerprint(plans[0].Selector)
+			facts[0].context.Approval = plans[0].Approval
+		}
 		var capture *historyCapture
 		for start := 0; start < len(plans); start += width {
 			end := start + width
@@ -117,6 +122,11 @@ INSERT INTO criterion(id,requirement_id,source_key,external_id,title,body,line)
 		}
 	}
 	if !benchmark {
+		var bindingCount int
+		must(db.QueryRow("SELECT count(*) FROM history_definition WHERE kind=?", bindingsKind).Scan(&bindingCount))
+		if bindingCount != 2 {
+			t.Fatalf("expected separate bindings, got %d", bindingCount)
+		}
 		// Both runs should share the same immutable definitions, without
 		// sharing observed attempts. A damaged catalog invalidates the run.
 		rollback := errors.New("undo catalog corruption")

@@ -83,8 +83,8 @@ When one command completes the entire selection of at least eight checks, the wr
 
 - `history_compact_group` identifies the process by the first evidence row, including when that case timed out.
 - `history_compact_link` uses integer evidence IDs for observed cases. The `history_automated` view resolves both encodings back to UIDs.
-- A full provider read verifies the template, fact checksum, reconstructed graph and links against evidence. Missing or changed links fail the read. Ordinary CLI history lists the original evidence without decoding the graph.
-- Multiple groups retain transaction-by-transaction publication. Runs with eight or more active criteria can share a catalog of definitions while observations remain addressable individually. Templates or catalogs above 16 MiB fall back to smaller records subject to the same snapshot limits.
+- A full provider read verifies the template, fact checksum, reconstructed graph and links against evidence. Missing or changed links fail the read. Sequential reads reuse only the last decoded template within a transaction. The reader validates its digest again and copies each collection before exposing the snapshot. Ordinary CLI history lists the original evidence without decoding the graph.
+- Multiple groups retain transaction-by-transaction publication. Runs with eight or more active criteria share the active requirements and criteria independently of the selected profiles and mappings. Changing the selection reuses the same catalog. Observations remain individually addressable. Templates or catalogs above 16 MiB fall back to smaller records subject to the same snapshot limits.
 
 Evidence inserts bind up to 55 rows (990 SQL variables) and target 1 MiB of text per statement. A larger report travels alone. Returned IDs are matched by random UID regardless of row order. A missing, unexpected or repeated UID aborts publication. Groups of at least 256 checks request a 16 MiB page cache on the writing connection. Durability, foreign keys and transaction boundaries remain unchanged.
 

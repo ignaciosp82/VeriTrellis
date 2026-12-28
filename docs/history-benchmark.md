@@ -102,7 +102,7 @@ The initial schema 16 experiment with a 32 MiB page cache and separate decoding 
 
 ### Multiple processes
 
-Run `go test ./internal/project -run '^TestHistoryMultiGroup$' -bench '^BenchmarkHistoryMultiGroup$' -benchtime=10x -benchmem`. The fixture selects two groups of 32 among 1,000 active criteria and retries ten times per database. Three alternating samples per layout gave median times of 313.87 ms and 198.17 ms per invocation, and median sizes of 4,231,168 and 2,666,496 bytes for schemas 15 and 16. The baseline used the same fixture with the original evidence insert from executeGroup. The separate smoke test checks the partial snapshot, completed invocation, retry and corrupt shared catalog. Smaller groups can still pay for separate commits and repeated manifest checks.
+Run `go test ./internal/project -run '^TestHistoryMultiGroup$' -bench '^BenchmarkHistoryMultiGroup$' -benchtime=10x -benchmem`. The fixture selects two groups of 32 among 1,000 active criteria and retries ten times per database. Three alternating samples per layout gave median times of 313.87 ms and 198.17 ms per invocation, and median sizes of 4,231,168 and 2,666,496 bytes for schemas 15 and 16. The baseline used the same fixture with the original evidence insert from executeGroup. After splitting catalog and selection bindings, two further ten-retry samples took 205 and 215 ms per invocation and occupied 2,678,784 and 2,666,496 bytes. The smoke test checks the partial snapshot, completed invocation, changed selection and corrupt shared catalog. Smaller groups can still pay for separate commits and repeated manifest checks.
 
 ### Repeated 10k writes
 

@@ -226,12 +226,15 @@ func (c *compactRead) restore(key historyKey, h *historyModel) error {
 // Incremental captures cannot seal their observations up front. Share the
 // immutable catalog across runs, but continue storing new contexts per group.
 const catalogKind = "catalog-v1"
+const bindingsKind = "bindings-v1"
 
 type historyCatalog struct {
 	Requirements versions[requirementVersion]
 	Criteria     versions[criterionVersion]
-	Profiles     versions[historyProfile]
-	Mappings     versions[historyMapping]
+}
+type historyBindings struct {
+	Profiles versions[historyProfile]
+	Mappings versions[historyMapping]
 }
 
 func catalogCodecs(h historyModel) (map[string]historyCodec, error) {
@@ -239,29 +242,44 @@ func catalogCodecs(h historyModel) (map[string]historyCodec, error) {
 	if len(h.Criteria) < compactMin {
 		return codecs, nil
 	}
-	catalog := historyCatalog{h.Requirements, h.Criteria, h.Profiles, h.Mappings}
-	data, err := json.Marshal(catalog)
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > historyMaxPayload {
-		return codecs, nil
+	// Selecting a different test must not duplicate the active scope.
+	for kind, value := range map[string]any{
+		catalogKind:  historyCatalog{h.Requirements, h.Criteria},
+		bindingsKind: historyBindings{h.Profiles, h.Mappings},
+	} {
+		data, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		if len(data) > historyMaxPayload {
+			return historyCodecs(&h), nil
+		}
+		id := objectID(h.ProjectID, kind, 1, data)
+		codecs[kind] = historyCodec{shared: true, write: func(emit func(string, any) error) error {
+			return emit(id, json.RawMessage(data))
+		}}
 	}
 	for _, kind := range []string{"requirement", "criterion", "profile", "mapping"} {
 		delete(codecs, kind)
 	}
-	id := objectID(h.ProjectID, catalogKind, 1, data)
-	codecs[catalogKind] = historyCodec{shared: true, write: func(emit func(string, any) error) error {
-		return emit(id, json.RawMessage(data))
-	}}
 	return codecs, nil
 }
 
-func (c *historyCatalog) restore(h *historyModel) error {
-	if len(c.Criteria) < compactMin || h.Requirements != nil || h.Criteria != nil || h.Profiles != nil || h.Mappings != nil {
+func sharedHistoryCodec[T any](project, kind string, target **T) historyCodec {
+	return historyCodec{shared: true, read: func(id string, b []byte) error {
+		if *target != nil || objectID(project, kind, 1, b) != id {
+			return errCompact
+		}
+		*target = new(T)
+		return json.Unmarshal(b, *target)
+	}}
+}
+
+func (c *historyCatalog) restore(h *historyModel, bindings *historyBindings) error {
+	if c == nil || bindings == nil || len(c.Criteria) < compactMin || h.Requirements != nil || h.Criteria != nil || h.Profiles != nil || h.Mappings != nil {
 		return errCompact
 	}
-	h.Requirements, h.Criteria, h.Profiles, h.Mappings = c.Requirements, c.Criteria, c.Profiles, c.Mappings
+	h.Requirements, h.Criteria, h.Profiles, h.Mappings = c.Requirements, c.Criteria, bindings.Profiles, bindings.Mappings
 	return nil
 }
 

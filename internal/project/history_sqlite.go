@@ -306,17 +306,17 @@ func storeHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey, h hist
 		}
 	}
 	// The header counts physical records. Enforce the logical limit as well
-	// when several definitions share a single catalog row.
+	// when definitions share a catalog and a separate bindings row.
 	extra := 0
 	if _, packed := codecs[catalogKind]; packed {
-		extra = catalogRecords(h) - 1
+		extra = catalogRecords(h) - 2
 	} else if extend && len(h.Criteria) >= compactMin {
 		var packed bool
 		if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM history_run_definition WHERE project=? AND run=? AND kind=?)", key.Project, key.Run, catalogKind).Scan(&packed); err != nil {
 			return err
 		}
 		if packed {
-			extra = catalogRecords(h) - 1
+			extra = catalogRecords(h) - 2
 		}
 	}
 	for kind, codec := range codecs {
@@ -473,13 +473,9 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 	h := historyModel{ProjectID: key.Project, CurrentScope: header.scope, Runs: map[string]historyRun{key.Run: header.run}}
 	codecs := historyCodecs(&h)
 	var catalog *historyCatalog
-	codecs[catalogKind] = historyCodec{shared: true, read: func(id string, b []byte) error {
-		if catalog != nil || objectID(key.Project, catalogKind, 1, b) != id {
-			return errCompact
-		}
-		catalog = new(historyCatalog)
-		return json.Unmarshal(b, catalog)
-	}}
+	var bindings *historyBindings
+	codecs[catalogKind] = sharedHistoryCodec(key.Project, catalogKind, &catalog)
+	codecs[bindingsKind] = sharedHistoryCodec(key.Project, bindingsKind, &bindings)
 	var packed compactRead
 	if header.records == 2 {
 		packed.codecs(codecs, header.manifest, key.Project, cache)
@@ -538,8 +534,8 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 	if header.records != 0 || header.bytes != 0 {
 		return historyModel{}, errors.New("incomplete history snapshot")
 	}
-	if catalog != nil {
-		if err := catalog.restore(&h); err != nil {
+	if catalog != nil || bindings != nil {
+		if err := catalog.restore(&h, bindings); err != nil {
 			return historyModel{}, err
 		}
 		if snapshotRecords(h) > historyMaxRecords {
