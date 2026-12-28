@@ -250,12 +250,16 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDeta
 	case version >= 5:
 		columns = "evidence_type, evidence_origin, '', '', '', '', '', '', ''"
 	}
+	table := "verification_evidence"
+	if version >= 14 {
+		table = "history_automated"
+	}
 	for _, batch := range historyBatches(criteria) {
 		ids := batchIDs(batch)
 		filter, args := revisionFilter(ids, revisions)
 		rows, err := conn.QueryContext(ctx, `
 			SELECT criterion_id, id, result, revision, selector, recorded_at, profile, plan_hash, exit_code, duration_ms, `+columns+`
-			FROM verification_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)`+filter+`
+			FROM `+table+` WHERE criterion_id IN (`+placeholders(len(ids))+`)`+filter+`
 			ORDER BY criterion_id, recorded_at DESC, id DESC`, args...)
 		if err != nil {
 			return err

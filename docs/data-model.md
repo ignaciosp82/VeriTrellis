@@ -6,7 +6,7 @@ It rejects databases created by newer schema versions. See
 [stability and compatibility](stability.md#database-schema-and-migrations)
 for the migration policy.
 
-The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Schema 13 extends schema 12 in place.
+The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Schemas 13 and 14 extend schema 12 in place.
 
 The first migration records the project name and initialization time.
 Version 2 adds requirements and their acceptance criteria. Each record has a
@@ -67,8 +67,28 @@ An approved invocation gets a fresh ID. Commands in a shared batch use that ID a
 | `history_fact` | Individual process, result and evidence records, including the original evidence UID |
 | `history_assignment` | Unique process assignment for a selected mapping in a run |
 
-The current CLI reads existing evidence tables for status, history, diff, reports, gates, badges and release verification. Bundles retain their existing format. The internal provider reads one run at a time and validates its graph. It does not expose a new command. A missing or corrupt run fails the read. No remote storage, network access or credentials are required.
+The current CLI reads the existing evidence projection for status, history, diff, reports, gates, badges and release verification. Bundles retain their existing format. The internal provider reads one run at a time and validates its graph. It does not expose a new command. A missing or corrupt run fails the read. No remote storage, network access or credentials are required.
 
 For projects without `project.id`, `history_local_project` stores a database-local random ID generated once at upgrade. This ID survives renaming and is not portable trust. Each local invocation starts at attempt one and retries receive fresh IDs. The recorded scope is a snapshot of active imported criteria when the first group commits. Case duration remains unknown when unavailable. A missing grouped case has no normalized observation even when the compatibility projection reports an error or timeout.
 
 The adapter limits a snapshot to 250,000 facts and definitions, 64 MiB of accounted payloads, identifiers and run metadata, 16 MiB per payload or metadata record and 4,096 bytes per record key. These are storage guards, not process memory limits. Exceeding a limit aborts the current transaction. Checksums detect accidental changes to fact payloads and run metadata. They do not authenticate the writer. Shared definitions must match byte for byte. Each extension checks the original selection and scope again, so many small launches can cost more than a grouped run. Measure this trade-off before tuning batching in #155.
+
+## Legacy evidence and migration
+
+Version 14 adds a nullable relationship without copying or rewriting the original evidence. The `history_automated` and `history_manual` views expose all original columns plus `history_project`, `history_run`, `history_process` and `history_result`. A missing relationship leaves these fields SQL NULL. It never means a check passed, failed or was skipped. Manual reviews retain their own attribution and never imply a process launch.
+
+| Source | Upgrade behavior |
+| --- | --- |
+| Versions 1–12 | Apply the existing forward migrations, including generation of missing UIDs for pre-7 rows. Retain all available provenance, times, manual decisions, scan and mutation details. No reconstructed runs. |
+| Version 13 | Read one validated snapshot at a time in project and run order. Match local evidence by unique UID, revision, logical requirement and criterion, profile, selector, approval, portable and strict context and outcome. |
+| New commands | Insert the link in the same transaction as the observed case and compatibility evidence. Multiple checks can share one observation. |
+| Imported, ambiguous or unmatched rows | Keep the original row visible with no inferred link. Never use a matching timestamp or process ID to infer an observation. |
+
+`history_evidence_link` has one entry per linked automated UID and references the corresponding normalized facts. Reopening a current database does not repeat the backfill. Status and history reads use the views on version 14 and the previous paths on older versions. An upgrade from version 13 takes the write lock while validating prior runs and building links. Plan time for this step on large databases.
+
+### Upgrade and recovery
+
+1. Stop other writers and take a verified backup of the SQLite database. Use SQLite's backup facility or copy a cleanly closed database with no pending journal or WAL state. Keep the matching binary and configuration.
+2. Run `vt init` in the project to upgrade explicitly. Check `vt status` and `vt history <id>` against known records. In a read-only SQLite session run `PRAGMA integrity_check;` and `PRAGMA foreign_key_check;`. Expect `ok` and no rows respectively.
+3. To inspect unavailable links, run `SELECT count(*) FROM history_automated WHERE history_run IS NULL;`. Older and imported evidence can legitimately contribute to this count.
+4. On error the transaction rolls back. Preserve the failing file, resolve the reported problem and retry initialization. If corruption is reported, recover from a validated backup. After a successful commit use backup restoration for downgrade. Never delete records to force a migration or rerun external checks solely to retry storage.

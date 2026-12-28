@@ -144,7 +144,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 13
+const schemaVersion = 14
 
 // The local-only ID is longer than user-configured project IDs and survives
 // renames. Two independent databases with the same project name stay isolated.
@@ -379,8 +379,12 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 		if _, err := conn.ExecContext(ctx, localHistoryDDL+historyDDL); err != nil {
 			return err
 		}
-		_, err := conn.ExecContext(ctx, "PRAGMA user_version = 13")
-		return err
+		if _, err := conn.ExecContext(ctx, "PRAGMA user_version = 13"); err != nil {
+			return err
+		}
+	}
+	if version < 14 {
+		return migrateHistoryLinks(ctx, conn, version)
 	}
 	return nil
 }
