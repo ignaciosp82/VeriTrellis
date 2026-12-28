@@ -1,10 +1,12 @@
 """Check the published CLI index, argument lists, links and safe examples."""
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -58,6 +60,8 @@ def check_reference(binary):
     check_skill(commands)
     check_stability(commands)
     check_links(ROOT / "README.md")
+    for page in (ROOT / "examples").glob("*/README.md"):
+        check_links(page)
     for page in CLI.glob("*.md"):
         check_links(page)
     for guide in ("configuration", "test-mappings", "quality-gates", "troubleshooting", "stability"):
@@ -124,10 +128,12 @@ def check_stability(commands):
 def check_examples(binary, root):
     root.mkdir()
     shutil.copytree(ROOT / "examples/downstream-js/openspec", root / "openspec")
-    for name in ("init", "scan", "requirements-import", "requirement", "status", "history", "report", "integrate"):
+    for name in ("init", "scan", "requirements-import", "requirement", "status", "history",
+                 "history-stats", "history-status", "report", "integrate"):
         page = read(CLI / (name + ".md"))
         examples = page.split("```sh\n")[1].split("```")[0].splitlines()
-        expected = page.split("```text\n")[-1].splitlines()[0]
+        excerpt = page.split("```text\n")[-1].split("```")[0].strip()
+        expected = excerpt if name.startswith("history-") else excerpt.splitlines()[0]
         output = []
         for example in examples:
             if ">" in example:
@@ -140,10 +146,55 @@ def check_examples(binary, root):
             raise ValueError(f"{name}: expected {expected!r}, received {output}")
 
 
+def check_example_selectors(binary, root):
+    """Use vt's YAML importer. Example projects have separate mapping scopes."""
+    def selectors(directory):
+        def run(*args):
+            return subprocess.check_output([binary, *args], cwd=directory, text=True)
+        run("init")
+        run("requirements", "import", "--apply")
+        status = json.loads(run("status", "--format", "json"))
+        return {check["selector"] for requirement in status["requirements"]
+                for criterion in requirement["criteria"] for check in criterion["checks"]}
+
+    shutil.copytree(ROOT / "openspec/specs", root / "openspec/specs")
+    (root / "verification").mkdir()
+    shutil.copy(ROOT / "verification/test-mappings.yaml", root / "verification")
+    config = root / "veritrellis.toml"
+    shutil.copy(ROOT / "verification/verification.toml", config)
+    mapped = selectors(root)
+    profiles = tomllib.loads(read(config))["profiles"].values()
+    for selector in mapped:
+        if selector.startswith("examples/") and not any(p["selector"] == selector for p in profiles):
+            raise ValueError(f"{selector} missing from verification/verification.toml")
+    for profile in profiles:
+        selector = profile["selector"]
+        paths = [arg for arg in [selector, *profile["command"]] if arg.startswith("examples/")]
+        if paths and selector not in mapped:
+            raise ValueError(f"{selector} missing from verification/test-mappings.yaml")
+        for path in paths:
+            if not (ROOT / path.partition("::")[0]).exists():
+                raise ValueError(f"missing example path {path}")
+
+    for source in (ROOT / "examples").glob("*/veritrellis.toml"):
+        specs = source.parent / "openspec/specs"
+        if source.parent.name == "dependency-scan":
+            continue  # The dependency scan pilot imports repository specs separately.
+        project = root.parent / source.parent.name
+        shutil.copytree(specs, project / "openspec/specs")
+        shutil.copy(source, project)
+        shutil.copy(source.parent / "test-mappings.yaml", project)
+        expected = {p["selector"] for p in tomllib.loads(read(source))["profiles"].values()}
+        actual = selectors(project)
+        if actual != expected:
+            raise ValueError(f"{source}: expected selectors {sorted(expected)}, found {sorted(actual)}")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
         binary = Path(temp) / ("vt.exe" if os.name == "nt" else "vt")
         subprocess.run(["go", "build", "-mod=readonly", "-o", binary, "./cmd/vt"], cwd=ROOT, check=True)
         check_reference(binary)
         check_examples(binary, Path(temp) / "discount")
+        check_example_selectors(binary, Path(temp) / "repository")
         print("CLI reference and examples verified.")

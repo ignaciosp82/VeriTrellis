@@ -29,7 +29,7 @@ MODE = --dry-run [--format text|json] | --approve <digest>
 
 ## Prerequisites
 
-Use a clean commit, [mapped tests](../test-mappings.md) and an authorized [runner](../configuration.md). Choose one selection and one mode. Review every command, timeout and execution environment before approving.
+Start at the Git worktree root. Use a clean commit, [mapped tests](../test-mappings.md) and an authorized [runner](../configuration.md). Choose one selection and one mode. Review every command, timeout and execution environment before approving.
 
 ## Examples
 
@@ -50,7 +50,7 @@ vt verify --requirement DIS-001 --criterion DIS-001-01 --profile negative-discou
 Result: PASSED DIS-001 / DIS-001-01 [negative-discount], evidence 1
 ```
 
-A batch (`--all` or `--changed`) runs each distinct check command once. Criteria that share a profile on the same snapshot, with the same command, environment, selector, result format and timeout, reuse that run's outcome, and each criterion still gets its own evidence record. Before a shared command starts, VeriTrellis prepares every check that shares it again from one snapshot of the project; if any of them changed after approval, the command does not start and nothing is recorded. Afterwards the whole group is recorded in one transaction, so the cost of a batch grows with its checks, not with their square. The last line reports the shared runs:
+A batch (`--all` or `--changed`) runs each distinct check command once. Criteria that share a profile on the same snapshot, with the same command, environment, selector, result format and timeout, reuse that run's outcome, and each criterion still gets its own evidence record. Before a shared command starts, VeriTrellis prepares every check that shares it again from one snapshot of the project; if any of them changed after approval, the command does not start and nothing is recorded. Afterwards the whole group is recorded in one transaction. If a later group fails to commit, earlier groups remain available in [history](history.md). Check [partial runs](history-status.md) before repeating a command. The final line reports the shared runs.
 
 ```text
 Ran 61 distinct check commands for 157 checks.
@@ -66,12 +66,14 @@ Result: FAILED SEC-001 / SEC-001-02 [violation], evidence 2
     lodash 4.17.20: GHSA-35jh-r3h4-6jhm (high)
 ```
 
-A [`mutation-json`](../configuration.md#mutation-reports) check prints its score, one count per mutant status and the mutants that survived or had no coverage:
+A [`mutation-json`](../configuration.md#mutation-reports) check prints its score, one count per mutant status and the mutants that survived or had no coverage. This example uses the [weakened test suite](../../examples/mutation-report/README.md#weaken-the-tests).
 
 ```text
 Result: FAILED DSC-001 / DSC-001-01 [discount-mutations], evidence 2
-  Mutation score: 50.00% (minimum 80%), 3 killed, 3 survived, 1 without coverage · StrykerJS 10.2.0
+  Mutation score: 66.66% (minimum 80%), 4 killed, 2 survived, 1 without coverage · StrykerJS 10.2.0
     Survived discount.mjs:2:7 ConditionalExpression -> true, covered by discount.test.mjs
+    Survived discount.mjs:2:7 EqualityOperator -> discount <= 0, covered by discount.test.mjs
+    NoCoverage discount.mjs:3:10 ArithmeticOperator -> price + discount
 ```
 
 A changed preview with a dependency graph marks inferred checks and compares the subset with all runnable checks:
