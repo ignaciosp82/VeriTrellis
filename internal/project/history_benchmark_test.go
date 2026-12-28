@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -17,7 +18,7 @@ func BenchmarkHistoryStore(b *testing.B) {
 	if os.Getenv("VT_BENCH_HISTORY_MILLION") == "1" {
 		runs, checks = 500, 2000
 	}
-	for _, schema := range []int{12, 15} {
+	for _, schema := range []int{12, schemaVersion} {
 		b.Run(fmt.Sprintf("schema%d", schema), func(b *testing.B) {
 			b.StopTimer()
 			totals := make(map[string]float64)
@@ -32,9 +33,9 @@ func BenchmarkHistoryStore(b *testing.B) {
 }
 
 func TestHistoryStorageWorkload(t *testing.T) {
-	for _, schema := range []int{12, 15} {
+	for _, schema := range []int{12, schemaVersion} {
 		t.Run(fmt.Sprintf("schema%d", schema), func(t *testing.T) {
-			benchmarkHistorySample(t, schema, 4, 4, nil)
+			benchmarkHistorySample(t, schema, 8, 8, nil)
 		})
 	}
 }
@@ -84,7 +85,7 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 				return err
 			}
 			plans[i] = VerificationPlan{criterionID: int64(i + 1), Requirement: "REQ", Criterion: id, Profile: "local",
-				Revision: "abcdef", Selector: "test::" + id, Approval: fingerprint(id), EnvironmentHash: fingerprint("local")}
+				Command: []string{"test"}, EvidenceType: "test", Revision: "abcdef", Selector: "test::" + id, Approval: fingerprint(id), EnvironmentHash: fingerprint("local")}
 			facts[i].context = historyContext{plans[i].Approval, fingerprint("portable" + id), fingerprint("strict" + id)}
 		}
 		return nil
@@ -111,7 +112,7 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 				return err
 			}
 			var capture *historyCapture
-			if schema == 15 {
+			if schema == schemaVersion {
 				c, err := beginHistoryCapture(ctx, conn, cfg, plans, time.Now())
 				if err != nil {
 					return err
@@ -119,13 +120,16 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 				capture = c
 				keys[run] = historyKey{cfg.Project.ID, c.invocation.ID}
 			}
-			// Mirror the evidence INSERT in executeGroup for both schemas.
+			// Keep the original single-row writer as the schema 12 baseline.
 			for i, p := range plans {
 				result := "PASSED"
 				if i == run {
 					result = "FAILED"
 				}
-				results[i].Outcome = result
+				results[i] = VerificationResult{Outcome: result, Duration: launch.Duration, ExitCode: launch.ExitCode}
+				if capture != nil {
+					continue
+				}
 				err := conn.QueryRowContext(ctx, `INSERT INTO verification_evidence
  (criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,exit_code,duration_ms,evidence_type,evidence_origin,
  evidence_uid,context_portable,context_strict,failure_kind,scan_json,mutation_json)
@@ -137,6 +141,9 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 				}
 			}
 			if capture != nil {
+				if err := insertGroupEvidence(ctx, conn, plans, results, facts); err != nil {
+					return err
+				}
 				return capture.store(ctx, conn, plans, launch, results, facts)
 			}
 			return nil
@@ -144,6 +151,9 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 	}
 	if timer != nil {
 		timer.StopTimer()
+	}
+	if timer == nil && schema == schemaVersion {
+		checkCompactCorruption(b, db, keys[0])
 	}
 	must(db.Close())
 	info, err := os.Stat(filepath.Join(root, "history.db"))
@@ -153,15 +163,14 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 	reader, err := openReadOnlyDatabase(root, "history.db")
 	must(err)
 	defer reader.Close()
-	if schema == 15 {
+	if schema == schemaVersion {
 		for _, label := range []string{"first-ms", "repeat-ms"} {
 			start := time.Now()
 			must(databaseTransaction(ctx, reader, false, func(conn *sql.Conn) error {
-				for run := runs - 1; run >= max(0, runs-100); run-- {
-					h, err := loadHistoryRun(ctx, conn, keys[run])
-					if err != nil {
-						return err
-					}
+				latest := slices.Clone(keys[max(0, runs-100):])
+				slices.Reverse(latest)
+				return visitHistoryRuns(ctx, conn, latest, func(i int, h historyModel) error {
+					run := runs - 1 - i
 					if len(h.Results) != checks || len(h.Evidence) != checks || h.Runs[keys[run].Run].Partial {
 						return fmt.Errorf("incomplete run %d", run)
 					}
@@ -174,8 +183,8 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 							return fmt.Errorf("wrong outcome in run %d", run)
 						}
 					}
-				}
-				return nil
+					return nil
+				})
 			}))
 			report(float64(time.Since(start))/float64(time.Millisecond), label)
 		}
@@ -193,7 +202,7 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 		report(float64(d.DeduplicationSavedBytes), "reuse-bytes")
 		report(float64(d.LogicalBytes), "logical-bytes")
 		var links int
-		must(reader.QueryRow("SELECT count(*) FROM history_evidence_link").Scan(&links))
+		must(reader.QueryRow("SELECT count(*) FROM history_compact_link").Scan(&links))
 		if links != runs*checks {
 			b.Fatalf("links: %d", links)
 		}

@@ -26,7 +26,7 @@ The report includes the [history status fields](history-status.md) plus these me
 | JSON field | Meaning |
 | --- | --- |
 | `definitions`, `definition_references` | Shared definitions and the number of references to them across runs. |
-| `facts` | Individual fact records. One attempt can produce several facts. |
+| `facts` | Stored fact records. A compact group may represent many checks in one fact. Other attempts can produce several facts. |
 | `logical_bytes` | Uncompressed payloads including run metadata and each use of a definition. |
 | `deduplication_saved_bytes` | Bytes saved by storing shared definitions once. |
 | `compression_saved_bytes` | Bytes saved by encoding facts, including the cost of block headers. |

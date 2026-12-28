@@ -125,9 +125,11 @@ timeout_seconds = 30
 		return out
 	}
 	scalar("SELECT count(*) FROM history_evidence_link", 3)
-	linked := snapshot(15)
+	linked := snapshot(16)
 	if _, err := db.Exec(`DROP VIEW history_manual;
 DROP VIEW history_automated;
+DROP TABLE history_compact_link;
+DROP TABLE history_compact_group;
 DROP TABLE history_evidence_link;
 DROP TABLE history_assignment;
 DROP TABLE history_fact;
@@ -141,7 +143,7 @@ PRAGMA user_version=12;`); err != nil {
 	legacy := snapshot(12)
 	p.ok("init")
 	scalar("SELECT count(*) FROM history_automated WHERE history_run IS NULL", 3)
-	upgraded := snapshot(15)
+	upgraded := snapshot(16)
 	for cmd, want := range legacy {
 		for layout, got := range map[string]string{"linked": linked[cmd], "upgraded": upgraded[cmd]} {
 			if got != want {

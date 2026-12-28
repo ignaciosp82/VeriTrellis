@@ -621,29 +621,12 @@ func executeGroup(ctx context.Context, group []VerificationPlan, shared *SharedR
 		}
 		facts := make([]capturedEvidence, len(current))
 		for i, item := range current {
-			argv := item.Command
-			if item.Docker != nil {
-				argv = item.DisplayCommand()
-			}
-			command, err := json.Marshal(argv)
-			if err != nil {
-				return err
-			}
-			kind, origin := current[i].evidenceSource()
-			portable, strict := current[i].contextHashes(cfg.Profiles[item.Profile])
+			portable, strict := item.contextHashes(cfg.Profiles[item.Profile])
 			facts[i].context = historyContext{item.Approval, portable, strict}
-			result := result.forCheck(item)
-			results[i] = result
-			if err := conn.QueryRowContext(ctx, `
-				INSERT INTO verification_evidence
-				  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin,
-				   evidence_uid, context_portable, context_strict, failure_kind, scan_json, mutation_json)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?, ?, ?, ?)
-				RETURNING id, evidence_uid`, item.criterionID, item.Revision, item.Selector, item.Profile, item.Approval,
-				item.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin,
-				portable, strict, result.FailureKind, encodeScan(result.Scan), encodeMutation(result.Mutation)).Scan(&results[i].ID, &facts[i].uid); err != nil {
-				return err
-			}
+			results[i] = result.forCheck(item)
+		}
+		if err := insertGroupEvidence(ctx, conn, current, results, facts); err != nil {
+			return err
 		}
 		return capture.store(ctx, conn, current, result, results, facts)
 	})

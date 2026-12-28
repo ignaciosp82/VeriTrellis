@@ -120,6 +120,11 @@ func (c *historyCapture) store(ctx context.Context, conn *sql.Conn, plans []Veri
 		h.Evidence[facts[i].uid] = evidenceLink{ResultID: resultID, CriterionVersion: check.CriterionVersion, MappingVersion: check.MappingVersion, ContextVersion: version}
 	}
 	h.Processes = map[string]historyProcess{processID: launch}
+	if c.recorded == 0 && !run.Partial && len(plans) == len(run.Selection) && len(plans) >= compactMin {
+		if written, err := writeCompact(ctx, conn, key, h, launch, results, facts); err != nil || written {
+			return err
+		}
+	}
 	if err := storeHistoryRun(ctx, conn, key, h, c.recorded > 0); err != nil {
 		return err
 	}

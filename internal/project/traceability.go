@@ -251,7 +251,7 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDeta
 		columns = "evidence_type, evidence_origin, '', '', '', '', '', '', ''"
 	}
 	table := "verification_evidence"
-	if version >= 14 {
+	if version >= 14 && version < 16 {
 		table = "history_automated"
 	}
 	for _, batch := range historyBatches(criteria) {

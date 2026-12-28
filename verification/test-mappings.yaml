@@ -1038,6 +1038,16 @@ requirements:
         tests: ["veritrellis/internal/project::TestHistoryStorageWorkload"]
       - id: EVD-023-03
         tests: ["veritrellis/cmd/vt::TestHistoryLinkRollback"]
+  - id: EVD-024
+    criteria:
+      - id: EVD-024-01
+        tests: ["veritrellis/internal/project::TestEvidenceBatchAttribution", "veritrellis/internal/project::TestHistoryConnectionReuse"]
+      - id: EVD-024-02
+        tests: ["veritrellis/internal/project::TestHistoryStorageWorkload"]
+      - id: EVD-024-03
+        tests: ["veritrellis/cmd/vt::TestCompactGroupAudit", "veritrellis/internal/project::TestCompactLinkIntegrity"]
+      - id: EVD-024-04
+        tests: ["veritrellis/internal/project::TestHistoryMultiGroup"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

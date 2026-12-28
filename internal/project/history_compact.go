@@ -1,0 +1,274 @@
+package project
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"maps"
+	"slices"
+	"time"
+)
+
+// A sealed group has no future assignments. Store its immutable shape once
+// and address the per-attempt observations by position in process order.
+const compactMin = 8
+const compactFact = "group-v1"
+const compactDefinition = "template-v1"
+
+type groupTemplate struct {
+	Members           []string
+	Requirements      versions[requirementVersion]
+	Criteria          versions[criterionVersion]
+	Profiles          versions[historyProfile]
+	Mappings          versions[historyMapping]
+	Contexts          versions[historyContext]
+	Selection, Checks []historyCheck
+	ContextIDs        []string
+}
+
+type groupAttempts struct {
+	Revision       string
+	Duration       time.Duration
+	ExitCode       int
+	UIDs, Outcomes []string
+}
+
+var errCompact = errors.New("inconsistent compact history group")
+
+// Return false only before writing anything, when the normal graph encoding
+// is needed for an unusually large template.
+func writeCompact(ctx context.Context, conn *sql.Conn, key historyKey, h historyModel, launch historyProcess, results []VerificationResult, facts []capturedEvidence) (bool, error) {
+	if len(results) != len(facts) || len(facts) != len(launch.Checks) || len(facts) == 0 {
+		return false, errCompact
+	}
+	if err := validateSnapshot(key, h); err != nil {
+		return false, err
+	}
+	scope := h.Scopes[key.Run]
+	run := h.Runs[key.Run]
+	if snapshotRecords(h) > historyMaxRecords {
+		return false, errHistoryLimit
+	}
+	t := groupTemplate{scope.Members, h.Requirements, h.Criteria, h.Profiles, h.Mappings, h.Contexts, run.Selection, launch.Checks, make([]string, len(facts))}
+	a := groupAttempts{scope.Revision, launch.Duration, launch.ExitCode, make([]string, len(facts)), make([]string, len(facts))}
+	links := make([]compactLink, 0, len(facts))
+	ids := make(map[string]int64, len(facts))
+	for i, f := range facts {
+		if err := historyKeys(f.uid); err != nil {
+			return false, err
+		}
+		if ids[f.uid] != 0 || results[i].ID <= 0 {
+			return false, errCompact
+		}
+		ids[f.uid] = results[i].ID
+		a.UIDs[i] = f.uid
+		if e, ok := h.Evidence[f.uid]; ok {
+			t.ContextIDs[i] = e.ContextVersion
+			a.Outcomes[i] = h.Results[e.ResultID].Outcome
+			links = append(links, compactLink{id: results[i].ID, result: ids[e.ResultID]})
+		}
+	}
+	template, err := json.Marshal(t)
+	if err != nil {
+		return false, err
+	}
+	payload, err := json.Marshal(a)
+	if err != nil {
+		return false, err
+	}
+	if len(template) > historyMaxPayload || len(payload) > historyMaxPayload {
+		return false, nil
+	}
+	block, err := encodeHistoryBlock(payload)
+	if err != nil {
+		return false, err
+	}
+	run.Selection = nil
+	raw, err := json.Marshal(run)
+	if err != nil {
+		return false, err
+	}
+	digest := sha256.Sum256(template)
+	id := hex.EncodeToString(digest[:])
+	process := facts[0].uid
+	size := len(raw) + len(id) + len(template) + len(process) + len(payload)
+	checksum := historyChecksum(key, "header", string(digest[:]), raw)
+	if err := historyWriteOne(conn.ExecContext(ctx, "INSERT INTO history_run VALUES(?,?,?,?,?,?,2,?)", key.Project, key.Run, key.Run, raw, checksum, digest[:], size)); err != nil {
+		return false, err
+	}
+	// Compare in SQLite. Avoid writing (and journaling) the large shared
+	// template on every run, and never accept a corrupted existing definition.
+	var same bool
+	err = conn.QueryRowContext(ctx, "SELECT payload=? FROM history_definition WHERE project=? AND kind=? AND id=?", template, key.Project, compactDefinition, id).Scan(&same)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		if err := historyWriteOne(conn.ExecContext(ctx, "INSERT INTO history_definition VALUES(?,?,?,?)", key.Project, compactDefinition, id, template)); err != nil {
+			return false, err
+		}
+	case err != nil:
+		return false, err
+	case !same:
+		return false, errCompact
+	}
+	if err := historyWriteOne(conn.ExecContext(ctx, "INSERT INTO history_run_definition VALUES(?,?,?,?)", key.Project, key.Run, compactDefinition, id)); err != nil {
+		return false, err
+	}
+	if err := historyWriteOne(conn.ExecContext(ctx, "INSERT INTO history_fact VALUES(?,?,?,?,?,?)", key.Project, key.Run, compactFact, process, block, historyChecksum(key, compactFact, process, block))); err != nil {
+		return false, err
+	}
+	return true, storeCompactLinks(ctx, conn, key, results[0].ID, links)
+}
+
+// A sequential reader retains just the last decoded template, never a run.
+// Verify stored bytes on every access. All map values are immutable strings
+// or structs containing strings. The caller owns its maps and slices.
+type templateCache struct {
+	project, id string
+	value       groupTemplate
+}
+
+func (t groupTemplate) clone() groupTemplate {
+	t.Members = slices.Clone(t.Members)
+	t.Requirements = maps.Clone(t.Requirements)
+	t.Criteria = maps.Clone(t.Criteria)
+	t.Profiles = maps.Clone(t.Profiles)
+	t.Mappings = maps.Clone(t.Mappings)
+	t.Contexts = maps.Clone(t.Contexts)
+	t.Selection = slices.Clone(t.Selection)
+	t.Checks = slices.Clone(t.Checks)
+	t.ContextIDs = slices.Clone(t.ContextIDs)
+	return t
+}
+
+type compactRead struct {
+	template groupTemplate
+	attempts groupAttempts
+	process  string
+	loaded   bool
+}
+
+func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, project string, cache *templateCache) {
+	codecs[compactDefinition] = historyCodec{shared: true, read: func(id string, b []byte) error {
+		sum := sha256.Sum256(b)
+		if c.loaded || !bytes.Equal(sum[:], manifest) || id != hex.EncodeToString(sum[:]) {
+			return errCompact
+		}
+		c.loaded = true
+		if cache != nil && cache.project == project && cache.id == id {
+			c.template = cache.value.clone()
+			return nil
+		}
+		if err := json.Unmarshal(b, &c.template); err != nil {
+			return err
+		}
+		if cache != nil {
+			*cache = templateCache{project, id, c.template.clone()}
+		}
+		return nil
+	}}
+	codecs[compactFact] = historyCodec{read: func(id string, b []byte) error {
+		if id == "" || c.process != "" {
+			return errCompact
+		}
+		c.process = id
+		return json.Unmarshal(b, &c.attempts)
+	}}
+}
+
+func (c *compactRead) restore(key historyKey, h *historyModel) error {
+	t, a := c.template, c.attempts
+	n := len(t.Checks)
+	run := h.Runs[key.Run]
+	if !c.loaded || n < compactMin || n > historyMaxRecords || len(t.Selection) != n || len(a.UIDs) != n || len(a.Outcomes) != n || len(t.ContextIDs) != n || a.UIDs[0] != c.process || run.Scope != key.Run || h.CurrentScope != key.Run || run.Partial || len(run.Selection) != 0 {
+		return errCompact
+	}
+	run.Selection = t.Selection
+	h.Runs[key.Run] = run
+	h.Scopes = map[string]historyScope{key.Run: {Revision: a.Revision, Members: t.Members}}
+	h.Criteria, h.Requirements, h.Profiles, h.Mappings, h.Contexts = t.Criteria, t.Requirements, t.Profiles, t.Mappings, t.Contexts
+	h.Processes = map[string]historyProcess{c.process: {RunID: key.Run, Duration: a.Duration, ExitCode: a.ExitCode, Checks: t.Checks}}
+	h.Results = make(map[string]caseObservation, n)
+	h.Evidence = make(map[string]evidenceLink, n)
+	seen := make(map[string]bool, n)
+	observed := make(map[string]string, n)
+	for i, check := range t.Checks {
+		uid := a.UIDs[i]
+		if historyKeys(uid) != nil || seen[uid] {
+			return errCompact
+		}
+		seen[uid] = true
+		if a.Outcomes[i] == "" {
+			if t.ContextIDs[i] != "" {
+				return errCompact
+			}
+			continue
+		}
+		result := observed[check.CaseID]
+		if result == "" {
+			result = uid
+			observed[check.CaseID] = uid
+			h.Results[uid] = caseObservation{ProcessID: c.process, CaseID: check.CaseID, Outcome: a.Outcomes[i]}
+		} else if h.Results[result].Outcome != a.Outcomes[i] {
+			return errCompact
+		}
+		h.Evidence[uid] = evidenceLink{ResultID: result, CriterionVersion: check.CriterionVersion, MappingVersion: check.MappingVersion, ContextVersion: t.ContextIDs[i]}
+	}
+	if snapshotRecords(*h) > historyMaxRecords {
+		return errHistoryLimit
+	}
+	return validateSnapshot(key, *h)
+}
+
+// Incremental captures cannot seal their observations up front. Share the
+// immutable catalog across runs, but continue storing new contexts per group.
+const catalogKind = "catalog-v1"
+
+type historyCatalog struct {
+	Requirements versions[requirementVersion]
+	Criteria     versions[criterionVersion]
+	Profiles     versions[historyProfile]
+	Mappings     versions[historyMapping]
+}
+
+func catalogCodecs(h historyModel) (map[string]historyCodec, error) {
+	codecs := historyCodecs(&h)
+	if len(h.Criteria) < compactMin {
+		return codecs, nil
+	}
+	catalog := historyCatalog{h.Requirements, h.Criteria, h.Profiles, h.Mappings}
+	data, err := json.Marshal(catalog)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > historyMaxPayload {
+		return codecs, nil
+	}
+	for _, kind := range []string{"requirement", "criterion", "profile", "mapping"} {
+		delete(codecs, kind)
+	}
+	id := objectID(h.ProjectID, catalogKind, 1, data)
+	codecs[catalogKind] = historyCodec{shared: true, write: func(emit func(string, any) error) error {
+		return emit(id, json.RawMessage(data))
+	}}
+	return codecs, nil
+}
+
+func (c *historyCatalog) restore(h *historyModel) error {
+	if len(c.Criteria) < compactMin || h.Requirements != nil || h.Criteria != nil || h.Profiles != nil || h.Mappings != nil {
+		return errCompact
+	}
+	h.Requirements, h.Criteria, h.Profiles, h.Mappings = c.Requirements, c.Criteria, c.Profiles, c.Mappings
+	return nil
+}
+
+func catalogRecords(h historyModel) int {
+	return len(h.Criteria) + len(h.Requirements) + len(h.Profiles) + len(h.Mappings)
+}
+
+func snapshotRecords(h historyModel) int {
+	return catalogRecords(h) + len(h.Contexts) + len(h.Results) + len(h.Evidence) + len(h.Scopes) + len(h.Processes) + len(h.Reviews)
+}

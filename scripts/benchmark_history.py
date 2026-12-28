@@ -75,9 +75,10 @@ def validate(path, schema, checks, runs):
         expected = [(i+1, 1, f"{i//2:040x}", "ctx", "Reviewer", "Review", "PASSED",
                      f"{i+1:032x}") for i in range(runs)]
         check(list(reviews) == expected, "lost or changed reviews")
-        if schema == 15:
-            check(db.execute("SELECT count(*) FROM history_evidence_link").fetchone() == (0,),
-                  "unexpected links for legacy evidence")
+        if schema == 16:
+            for table in ("history_evidence_link", "history_compact_group", "history_compact_link"):
+                check(db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,),
+                      f"unexpected links for legacy evidence in {table}")
 
 
 def measure(base, head, scale):
@@ -94,8 +95,8 @@ def measure(base, head, scale):
         result = dict(scale=scale, sqlite=sqlite3.sqlite_version,
                       seed_s=seed(path, checks, runs))
         baseline = None
-        for schema, binary in [(12, base), (15, head)]:
-            if schema == 15:
+        for schema, binary in [(12, base), (16, head)]:
+            if schema == 16:
                 start = CLOCK()
                 run(head, "init")
                 result["upgrade_ms"] = 1000 * (CLOCK() - start)

@@ -89,11 +89,11 @@ func TestHistoryLegacyBlock(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Exec("PRAGMA user_version=14"); err != nil {
+	if _, err := db.Exec(dropCompact); err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []int{14, 15} {
-		if version == 15 {
+	for _, version := range []int{14, schemaVersion} {
+		if version == schemaVersion {
 			if err := p.publishRun(ctx, key, h); err != nil {
 				t.Fatal(err)
 			}

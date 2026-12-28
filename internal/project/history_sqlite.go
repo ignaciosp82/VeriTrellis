@@ -95,8 +95,10 @@ func (s sqliteHistory) readRun(ctx context.Context, key historyKey) (historyMode
 		if version < 13 {
 			return fmt.Errorf("history unavailable for schema %d", version)
 		}
-		h, err = loadHistoryRun(ctx, conn, key)
-		return err
+		return visitHistoryRuns(ctx, conn, []historyKey{key}, func(_ int, snapshot historyModel) error {
+			h = snapshot
+			return nil
+		})
 	})
 	if err != nil {
 		return historyModel{}, err
@@ -296,7 +298,28 @@ func storeHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey, h hist
 	}
 	facts := historyInsertBatch{table: "history_fact", tuple: "(?,?,?,?,?,?)"}
 	records, size := old.records, old.bytes+len(raw)
-	for kind, codec := range historyCodecs(&h) {
+	codecs := historyCodecs(&h)
+	if !extend {
+		codecs, err = catalogCodecs(h)
+		if err != nil {
+			return err
+		}
+	}
+	// The header counts physical records. Enforce the logical limit as well
+	// when several definitions share a single catalog row.
+	extra := 0
+	if _, packed := codecs[catalogKind]; packed {
+		extra = catalogRecords(h) - 1
+	} else if extend && len(h.Criteria) >= compactMin {
+		var packed bool
+		if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM history_run_definition WHERE project=? AND run=? AND kind=?)", key.Project, key.Run, catalogKind).Scan(&packed); err != nil {
+			return err
+		}
+		if packed {
+			extra = catalogRecords(h) - 1
+		}
+	}
+	for kind, codec := range codecs {
 		if extend && kind != "context" && kind != "process" && kind != "result" && kind != "evidence" {
 			continue
 		}
@@ -356,7 +379,7 @@ func storeHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey, h hist
 			}
 			records++
 			size += len(payload) + len(id)
-			if size > historyMaxBytes || records > historyMaxRecords {
+			if size > historyMaxBytes || records+extra > historyMaxRecords {
 				return errHistoryLimit
 			}
 			return nil
@@ -417,13 +440,50 @@ func sameHistoryRows(a, b historyCodec) error {
 	return nil
 }
 
+// visitHistoryRuns walks an ordered selection in a single transaction.
+// Each callback owns its validated snapshot. Keep only the most recent
+// immutable template across calls, never results or the caller's maps.
+func visitHistoryRuns(ctx context.Context, conn *sql.Conn, keys []historyKey, visit func(int, historyModel) error) error {
+	var memo *templateCache
+	if len(keys) > 1 {
+		memo = new(templateCache)
+	}
+	for i, key := range keys {
+		h, err := readSnapshot(ctx, conn, key, memo)
+		if err != nil {
+			return err
+		}
+		if err := visit(i, h); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func loadHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey) (historyModel, error) {
+	return readSnapshot(ctx, conn, key, nil)
+}
+
+// Share a cache only within a single database transaction.
+func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *templateCache) (historyModel, error) {
 	header, err := readHistoryHeader(ctx, conn, key)
 	if err != nil {
 		return historyModel{}, err
 	}
 	h := historyModel{ProjectID: key.Project, CurrentScope: header.scope, Runs: map[string]historyRun{key.Run: header.run}}
 	codecs := historyCodecs(&h)
+	var catalog *historyCatalog
+	codecs[catalogKind] = historyCodec{shared: true, read: func(id string, b []byte) error {
+		if catalog != nil || objectID(key.Project, catalogKind, 1, b) != id {
+			return errCompact
+		}
+		catalog = new(historyCatalog)
+		return json.Unmarshal(b, catalog)
+	}}
+	var packed compactRead
+	if header.records == 2 {
+		packed.codecs(codecs, header.manifest, key.Project, cache)
+	}
 	rows, err := conn.QueryContext(ctx, `
  SELECT shared,CASE WHEN length(CAST(kind AS BLOB))<=32 THEN kind END,
  CASE WHEN length(CAST(id AS BLOB))<=? THEN id END,
@@ -477,6 +537,23 @@ func loadHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey) (histor
 	}
 	if header.records != 0 || header.bytes != 0 {
 		return historyModel{}, errors.New("incomplete history snapshot")
+	}
+	if catalog != nil {
+		if err := catalog.restore(&h); err != nil {
+			return historyModel{}, err
+		}
+		if snapshotRecords(h) > historyMaxRecords {
+			return historyModel{}, errHistoryLimit
+		}
+	}
+	if packed.loaded || packed.process != "" {
+		if err := packed.restore(key, &h); err != nil {
+			return historyModel{}, err
+		}
+		if err := validateCompactLinks(ctx, conn, key, h); err != nil {
+			return historyModel{}, err
+		}
+		return h, nil
 	}
 	if err := validateSnapshot(key, h); err != nil {
 		return historyModel{}, err

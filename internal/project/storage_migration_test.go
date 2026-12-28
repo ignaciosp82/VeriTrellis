@@ -10,15 +10,18 @@ import (
 	"testing"
 )
 
-const dropLinks = "DROP VIEW history_manual; DROP VIEW history_automated; DROP TABLE history_evidence_link; DROP INDEX history_evidence_lookup;"
+const dropCompact = "DROP VIEW history_manual; DROP VIEW history_automated; DROP TABLE history_compact_link; DROP TABLE history_compact_group;" + historyViewsDDL
+const dropLinks = dropCompact + dropOldLinks
+const dropOldLinks = "DROP VIEW history_manual; DROP VIEW history_automated; DROP TABLE history_evidence_link; DROP INDEX history_evidence_lookup;"
 const dropNormalized = historyDropDDL + " DROP TABLE history_local_project;"
 const dropHistorySchema = dropLinks + dropNormalized
 
-// Undo the additive migrations in storage.go on a disposable v15 fixture.
+// Undo the additive migrations in storage.go on a disposable v16 fixture.
 // Each key names the layout left after removing the following version.
 var historyLayouts = map[int]string{
+	15: dropCompact,
 	14: "", // v15 adds a codec, not tables
-	13: dropLinks,
+	13: dropOldLinks,
 	12: dropNormalized,
 	11: "DROP TABLE agent_request",
 	10: "ALTER TABLE verification_evidence DROP COLUMN mutation_json",
@@ -101,21 +104,24 @@ func TestSQLiteHistoryMigration(t *testing.T) {
 				checkHistoryIntegrity(t, dir, version)
 				return
 			}
-			if version < 13 {
-				// Collide with a v13 table after earlier steps (including
-				// random UID assignment) have executed, all inside the write transaction.
+			if version < 13 || version == 15 {
+				// Collide after earlier DDL has executed inside the same transaction.
+				conflict := "history_fact"
+				if version == 15 {
+					conflict = "history_compact_link"
+				}
 				db, err := openDatabase(dir, "copy.db", false)
 				if err != nil {
 					t.Fatal(err)
 				}
 				err = databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
-					if _, err := conn.ExecContext(ctx, "CREATE TABLE history_fact (conflict TEXT)"); err != nil {
+					if _, err := conn.ExecContext(ctx, "CREATE TABLE "+conflict+" (conflict TEXT)"); err != nil {
 						return err
 					}
 					return migrate(ctx, conn, "demo")
 				})
 				db.Close()
-				if err == nil || !strings.Contains(err.Error(), "history_fact already exists") {
+				if err == nil || !strings.Contains(err.Error(), conflict+" already exists") {
 					t.Fatalf("expected a late migration failure, got %v", err)
 				}
 				if !bytes.Equal(before, snapshot()) {
