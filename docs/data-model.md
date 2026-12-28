@@ -6,7 +6,7 @@ It rejects databases created by newer schema versions. See
 [stability and compatibility](stability.md#database-schema-and-migrations)
 for the migration policy.
 
-The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Schemas 13 and 14 extend schema 12 in place.
+The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Schemas 13 through 15 extend schema 12 in place.
 
 The first migration records the project name and initialization time.
 Version 2 adds requirements and their acceptance criteria. Each record has a
@@ -71,7 +71,17 @@ The current CLI reads the existing evidence projection for status, history, diff
 
 For projects without `project.id`, `history_local_project` stores a database-local random ID generated once at upgrade. This ID survives renaming and is not portable trust. Each local invocation starts at attempt one and retries receive fresh IDs. The recorded scope is a snapshot of active imported criteria when the first group commits. Case duration remains unknown when unavailable. A missing grouped case has no normalized observation even when the compatibility projection reports an error or timeout.
 
-The adapter limits a snapshot to 250,000 facts and definitions, 64 MiB of accounted payloads, identifiers and run metadata, 16 MiB per payload or metadata record and 4,096 bytes per record key. These are storage guards, not process memory limits. Exceeding a limit aborts the current transaction. Checksums detect accidental changes to fact payloads and run metadata. They do not authenticate the writer. Shared definitions must match byte for byte. Each extension checks the original selection and scope again, so many small launches can cost more than a grouped run. Measure this trade-off before tuning batching in #155.
+The adapter limits a snapshot to 250,000 facts and definitions, 64 MiB of accounted payloads, identifiers and run metadata, 16 MiB per payload or metadata record and 4,096 bytes per record key. These are storage guards, not process memory limits. Exceeding a limit aborts the current transaction. Checksums detect accidental changes to fact payloads and run metadata. They do not authenticate the writer. Shared definitions must match byte for byte. Each extension checks the original selection and scope again, so many small launches can cost more than a grouped run. SQL batching reduces statement overhead inside a group. It leaves the number of transactions and the duration of external commands unchanged.
+
+## Fact storage and accounting
+
+Schema 15 permits per-fact compression. Upgrading does not repack existing rows. A run can contain both plain JSON and compressed facts. Back up the database before upgrading because older binaries reject the new schema.
+
+For new facts of at least 512 bytes, the writer keeps the compressed representation only when the entire block is smaller. A block starts with bytes `01 5a`, then a four-byte unsigned big-endian decoded length and a zlib stream. The checksum covers stored bytes. The run budget counts decoded bytes. Loading a run with a corrupt, truncated or oversized block fails without returning a partial snapshot. Definitions and run metadata remain uncompressed.
+
+Each batch holds up to 128 rows and targets at most 1 MiB of payload. A larger valid record travels alone. A failed batch rolls back the entire group, including previous batches in that transaction. Earlier committed groups remain available. No retry is coalesced with another attempt.
+
+Use [vt history stats](cli/history-stats.md) for payload accounting and [vt history status](cli/history-status.md) for partial runs. The diagnostics describe normalized history. Original evidence without a normalized run still occupies database pages and remains available through `vt history <id>`.
 
 ## Legacy evidence and migration
 
@@ -84,7 +94,7 @@ Version 14 adds a nullable relationship without copying or rewriting the origina
 | New commands | Insert the link in the same transaction as the observed case and compatibility evidence. Multiple checks can share one observation. |
 | Imported, ambiguous or unmatched rows | Keep the original row visible with no inferred link. Never use a matching timestamp or process ID to infer an observation. |
 
-`history_evidence_link` has one entry per linked automated UID and references the corresponding normalized facts. Reopening a current database does not repeat the backfill. Status and history reads use the views on version 14 and the previous paths on older versions. An upgrade from version 13 takes the write lock while validating prior runs and building links. Plan time for this step on large databases.
+`history_evidence_link` has one entry per linked automated UID and references the corresponding normalized facts. Reopening a current database does not repeat the backfill. Status and history reads use the views from version 14 onward and the previous paths on older versions. An upgrade from version 13 takes the write lock while validating prior runs and building links. Plan time for this step on large databases.
 
 ### Upgrade and recovery
 

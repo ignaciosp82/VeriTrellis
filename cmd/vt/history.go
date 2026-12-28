@@ -13,6 +13,9 @@ import (
 )
 
 func showHistory(ctx context.Context, root string, args []string, out io.Writer) error {
+	if len(args) > 0 && (args[0] == "stats" || args[0] == "status") {
+		return showHistoryDiagnostics(ctx, root, args[0], args[1:], out)
+	}
 	flags := flag.NewFlagSet("vt history", flag.ContinueOnError)
 	flags.SetOutput(out)
 	format := flags.String("format", "text", "output format: text or json")
@@ -44,7 +47,7 @@ func showHistory(ctx context.Context, root string, args []string, out io.Writer)
 		return errors.New("--limit requires --trend")
 	}
 	if flags.NArg() != 1 || strings.TrimSpace(flags.Arg(0)) == "" || (*format != "text" && *format != "json") {
-		return errors.New("use vt history [--format text|json] <requirement-id>, vt history --trend [--limit n] or vt history --flaky [--all]")
+		return errors.New("use vt history [--format text|json] <requirement-id>, vt history --trend [--limit n], vt history --flaky [--all] or vt history stats|status [--format text|json]")
 	}
 	history, err := project.ReadVerificationHistory(ctx, root, flags.Arg(0))
 	if err != nil {

@@ -263,7 +263,7 @@ func storeHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey, h hist
 	old, err := readHistoryHeader(ctx, conn, key)
 	switch {
 	case errors.Is(err, sql.ErrNoRows) && !extend:
-		_, err = conn.ExecContext(ctx, "INSERT INTO history_run VALUES(?,?,?,?,?,?,0,0)", key.Project, key.Run, h.CurrentScope, raw, checksum, manifest[:])
+		err = historyWriteOne(conn.ExecContext(ctx, "INSERT INTO history_run VALUES(?,?,?,?,?,?,0,0)", key.Project, key.Run, h.CurrentScope, raw, checksum, manifest[:]))
 		if err != nil {
 			return err
 		}
@@ -294,6 +294,7 @@ func storeHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey, h hist
 			return errors.New("invalid history extension")
 		}
 	}
+	facts := historyInsertBatch{table: "history_fact", tuple: "(?,?,?,?,?,?)"}
 	records, size := old.records, old.bytes+len(raw)
 	for kind, codec := range historyCodecs(&h) {
 		if extend && kind != "context" && kind != "process" && kind != "result" && kind != "evidence" {
@@ -332,11 +333,26 @@ func storeHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey, h hist
 				if err != nil {
 					return err
 				}
-				if n, err := res.RowsAffected(); err != nil || n == 0 {
+				n, err = res.RowsAffected()
+				if err != nil {
 					return err
 				}
-			} else if _, err := conn.ExecContext(ctx, "INSERT INTO history_fact VALUES(?,?,?,?,?,?)", key.Project, key.Run, kind, id, payload, historyChecksum(key, kind, id, payload)); err != nil {
-				return err
+				if n == 0 {
+					// Only an extension may reuse an existing context association.
+					if !extend {
+						return errors.New("missing history definition link")
+					}
+					var found int
+					return conn.QueryRowContext(ctx, `SELECT 1 FROM history_run_definition WHERE project=? AND run=? AND kind=? AND id=?`, key.Project, key.Run, kind, id).Scan(&found)
+				}
+			} else {
+				stored, err := encodeHistoryBlock(payload)
+				if err != nil {
+					return err
+				}
+				if err := facts.add(ctx, conn, len(stored), key.Project, key.Run, kind, id, stored, historyChecksum(key, kind, id, stored)); err != nil {
+					return err
+				}
 			}
 			records++
 			size += len(payload) + len(id)
@@ -349,17 +365,37 @@ func storeHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey, h hist
 			return err
 		}
 	}
+	if err := facts.flush(ctx, conn); err != nil {
+		return err
+	}
+	assignments := historyInsertBatch{table: "history_assignment", tuple: "(?,?,?)"}
 	// A mapping identifies exactly one selected (criterion, case) pair.
 	// Its unique assignment prevents a later group from reusing a prior check.
 	for _, p := range h.Processes {
 		for _, c := range p.Checks {
-			if _, err := conn.ExecContext(ctx, "INSERT INTO history_assignment VALUES(?,?,?)", key.Project, key.Run, c.MappingVersion); err != nil {
+			if err := assignments.add(ctx, conn, 0, key.Project, key.Run, c.MappingVersion); err != nil {
 				return err
 			}
 		}
 	}
-	_, err = conn.ExecContext(ctx, `UPDATE history_run SET metadata=?,checksum=?,records=?,bytes=? WHERE project=? AND run=?`, raw, checksum, records, size, key.Project, key.Run)
-	return err
+	if err := assignments.flush(ctx, conn); err != nil {
+		return err
+	}
+	return historyWriteOne(conn.ExecContext(ctx, `UPDATE history_run SET metadata=?,checksum=?,records=?,bytes=? WHERE project=? AND run=?`, raw, checksum, records, size, key.Project, key.Run))
+}
+
+func historyWriteOne(result sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errors.New("incomplete history write")
+	}
+	return nil
 }
 
 func sameHistoryRows(a, b historyCodec) error {
@@ -411,7 +447,7 @@ func loadHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey) (histor
 			return historyModel{}, err
 		}
 		header.records--
-		header.bytes -= len(id) + len(payload)
+		header.bytes -= len(id)
 		if header.records < 0 || header.bytes < 0 || len(payload) == 0 {
 			return historyModel{}, errHistoryLimit
 		}
@@ -421,6 +457,16 @@ func loadHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey) (histor
 		}
 		if !shared && !bytes.Equal(checksum, historyChecksum(key, kind, id, payload)) {
 			return historyModel{}, errors.New("history fact checksum mismatch")
+		}
+		if !shared {
+			payload, err = decodeHistoryBlock(payload, header.bytes)
+			if err != nil {
+				return historyModel{}, err
+			}
+		}
+		header.bytes -= len(payload)
+		if header.bytes < 0 {
+			return historyModel{}, errHistoryLimit
 		}
 		if err := codec.read(id, payload); err != nil {
 			return historyModel{}, err

@@ -440,3 +440,46 @@ A write upgrade SHALL retain original evidence and manual decisions without infe
 
 - **WHEN** migrating existing normalized runs or recording new local evidence
 - **THEN** link only unambiguous observed cases and retain unrelated or imported records without guessed associations
+
+### Requirement: EVD-021 Preserve attempts through bounded history compression
+
+SQLite history SHALL retain independent invocation identities, durations and errors through versioned lossless fact encoding and bounded writes.
+
+#### Scenario: EVD-021-01 Read repeated attempts selectively
+
+- **WHEN** a caller reads one of one hundred repeated attempts
+- **THEN** the selected attempt retains its duration and error without decoding unrelated runs
+
+#### Scenario: EVD-021-02 Reject malformed blocks
+
+- **WHEN** a selected block is truncated, oversized, inconsistent or unsupported
+- **THEN** the read fails without partial results and valid legacy JSON remains readable
+
+#### Scenario: EVD-021-03 Keep batches atomic
+
+- **WHEN** a write fails after an earlier batch in the same publication
+- **THEN** the transaction rolls back without committing a partial group
+
+### Requirement: EVD-022 Report local history storage and synchronization limits
+
+The CLI SHALL report a read-only project snapshot through `vt history status` and `vt history stats` in text and JSON, separating completion, synchronization, deduplication, compression and whole-database size.
+
+#### Scenario: EVD-022-01 Inspect empty local storage
+
+- **WHEN** both commands inspect a new local database
+- **THEN** counts are zero and pending synchronization is unknown in text and null in JSON
+
+#### Scenario: EVD-022-02 Measure repeated history
+
+- **WHEN** multiple runs reference the same definitions
+- **THEN** stats counts each attempt and reports separate bytes saved by reuse and compression along with logical, stored and whole-database bytes
+
+#### Scenario: EVD-022-03 Distinguish partial runs from synchronization
+
+- **WHEN** local runs include an incomplete invocation and remote synchronization is unavailable
+- **THEN** both formats report partial runs separately and keep the number of pending records unknown
+
+#### Scenario: EVD-022-04 Refuse unavailable or inconsistent storage
+
+- **WHEN** stats encounters an unsupported schema or inconsistent size accounting
+- **THEN** it fails without changing storage or printing misleading totals

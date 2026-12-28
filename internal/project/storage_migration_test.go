@@ -14,9 +14,10 @@ const dropLinks = "DROP VIEW history_manual; DROP VIEW history_automated; DROP T
 const dropNormalized = historyDropDDL + " DROP TABLE history_local_project;"
 const dropHistorySchema = dropLinks + dropNormalized
 
-// Undo the additive migrations in storage.go on a disposable v14 fixture.
+// Undo the additive migrations in storage.go on a disposable v15 fixture.
 // Each key names the layout left after removing the following version.
 var historyLayouts = map[int]string{
+	14: "", // v15 adds a codec, not tables
 	13: dropLinks,
 	12: dropNormalized,
 	11: "DROP TABLE agent_request",

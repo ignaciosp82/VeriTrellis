@@ -1,0 +1,145 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"veritrellis/internal/project"
+)
+
+func diagnosticsDB(t *testing.T, p requestProject) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.ToSlash(filepath.Join(p.root, ".veritrellis", "state.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+// Compare both encodings and keep null distinct from a missing field or zero.
+func checkHistoryDiagnostics(t *testing.T, p requestProject, runs, partial int64) project.HistoryDiagnostics {
+	t.Helper()
+	var stats project.HistoryDiagnostics
+	for _, verb := range []string{"status", "stats"} {
+		out := p.ok("history", verb, "--format", "json")
+		var d project.HistoryDiagnostics
+		if err := json.Unmarshal([]byte(out), &d); err != nil {
+			t.Fatal(err)
+		}
+		if d.Provider != "sqlite" || d.SchemaVersion < 13 || d.Runs != runs || d.PartialRuns != partial || d.SyncSupported || !strings.Contains(out, `"pending_records": null`) || !strings.Contains(out, `"sync_supported": false`) || (d.HistoryStorage != nil) != (verb == "stats") {
+			t.Fatalf("unexpected %s output: %s", verb, out)
+		}
+		text := p.ok("history", verb)
+		for _, line := range []string{fmt.Sprintf("Runs: %d", runs), fmt.Sprintf("Partial runs: %d", partial), "Pending records: unknown", "Synchronization: unsupported"} {
+			if !strings.Contains(text, line+"\n") {
+				t.Fatalf("missing %q in %s", line, text)
+			}
+		}
+		if verb == "stats" {
+			stats = d
+			for label, n := range map[string]int64{"Definitions": d.Definitions, "Definition references": d.DefinitionReferences, "Facts": d.Facts, "Logical bytes": d.LogicalBytes, "Stored bytes": d.StoredBytes, "Deduplication saved bytes": d.DeduplicationSavedBytes, "Compression saved bytes": d.CompressionSavedBytes, "Database bytes (all projects)": d.DatabaseBytes} {
+				if !strings.Contains(text, fmt.Sprintf("%s: %d\n", label, n)) {
+					t.Fatalf("incorrect %s in %s", label, text)
+				}
+			}
+		}
+	}
+	return stats
+}
+
+func TestHistoryDiagnosticsEmpty(t *testing.T) {
+	p := newRequestProject(t, "")
+	d := checkHistoryDiagnostics(t, p, 0, 0)
+	if d.DatabaseBytes <= 0 || *d.HistoryStorage != (project.HistoryStorage{DatabaseBytes: d.DatabaseBytes}) {
+		t.Fatalf("empty stats: %+v", d.HistoryStorage)
+	}
+	for _, args := range [][]string{{"stats", "extra"}, {"status", "--format", "xml"}, {"stats", "--trend"}} {
+		if _, err := p.vt(append([]string{"history"}, args...)...); err == nil {
+			t.Fatalf("accepted %v", args)
+		}
+	}
+	db := diagnosticsDB(t, p)
+	if _, err := db.Exec("UPDATE requirement SET external_id='stats' WHERE external_id='ORD-001'"); err != nil {
+		t.Fatal(err)
+	}
+	if out := p.ok("history", "--", "stats"); !strings.Contains(out, "Verification history for stats") {
+		t.Fatal(out)
+	}
+}
+
+func TestHistoryDiagnosticsRepeated(t *testing.T) {
+	p := newRequestProject(t, "")
+	// A large scope exercises encoding even with short test selectors.
+	spec := readFile(t, filepath.Join(p.root, "openspec/specs/orders/spec.md"))
+	for i := 4; i < 24; i++ {
+		spec += fmt.Sprintf("\n#### Scenario: ORD-001-%02d Another criterion\n", i)
+	}
+	p.write("openspec/specs/orders/spec.md", spec)
+	p.commit("Large scope")
+	p.ok("requirements", "import", "--apply")
+	approval := approveAll(t, p)
+	for range 2 {
+		if out, err := p.vt("verify", "--all", "--approve", approval); err == nil || !strings.Contains(out, "Ran 2 distinct check commands") {
+			t.Fatalf("expected mixed run: %s %v", out, err)
+		}
+	}
+	d := checkHistoryDiagnostics(t, p, 2, 0)
+	db := diagnosticsDB(t, p)
+	var stored, logical, unique int64
+	if err := db.QueryRow(`SELECT
+ (SELECT sum(length(metadata)) FROM history_run)+(SELECT sum(length(payload)) FROM history_fact)+(SELECT sum(length(payload)) FROM history_definition),
+ (SELECT sum(bytes) FROM history_run)-(SELECT sum(length(id)) FROM history_fact)-(SELECT sum(length(id)) FROM history_run_definition),
+ (SELECT sum(length(payload)) FROM history_definition)`).Scan(&stored, &logical, &unique); err != nil {
+		t.Fatal(err)
+	}
+	if d.Facts != 14 || d.Definitions == 0 || d.DefinitionReferences != 2*d.Definitions || d.LogicalBytes != logical || d.StoredBytes != stored || d.DeduplicationSavedBytes != unique || d.CompressionSavedBytes <= 0 || d.CompressionSavedBytes != logical-stored-unique {
+		t.Fatalf("stats %+v, stored=%d logical=%d unique=%d", d.HistoryStorage, stored, logical, unique)
+	}
+	// Reuse savings can hide a small orphan if only aggregate counts are compared.
+	if _, err := db.Exec(`INSERT INTO history_definition SELECT project,'profile','orphan',x'7b7d' FROM history_run LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := p.vt("history", "stats"); err == nil || out != "" {
+		t.Fatalf("orphan accepted: %q, %v", out, err)
+	}
+}
+
+func TestHistoryDiagnosticsPartial(t *testing.T) {
+	p := newRequestProject(t, "")
+	db := diagnosticsDB(t, p)
+	if _, err := db.Exec(`CREATE TRIGGER stop_second BEFORE INSERT ON history_fact
+ WHEN NEW.kind='process' AND EXISTS (SELECT 1 FROM history_fact WHERE kind='process')
+ BEGIN SELECT RAISE(ABORT,'second command fault'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := p.vt("verify", "--all", "--approve", approveAll(t, p)); err == nil || !strings.Contains(out+err.Error(), "second command fault") {
+		t.Fatalf("expected partial invocation: %s %v", out, err)
+	}
+	d := checkHistoryDiagnostics(t, p, 1, 1)
+	if d.Facts != 4 || d.DeduplicationSavedBytes != 0 {
+		t.Fatalf("partial stats: %+v", d.HistoryStorage)
+	}
+}
+
+func TestHistoryDiagnosticsInvalid(t *testing.T) {
+	p := newRequestProject(t, "")
+	if out, err := p.vt("verify", "--all", "--approve", approveAll(t, p)); err == nil || !strings.Contains(out, "Ran 2 distinct check commands") {
+		t.Fatalf("expected mixed run: %s %v", out, err)
+	}
+	db := diagnosticsDB(t, p)
+	for _, query := range []string{"UPDATE history_run SET bytes=bytes+1", "UPDATE history_run SET bytes=bytes-1; UPDATE history_fact SET payload=zeroblob(length(payload))", "PRAGMA user_version=12"} {
+		if _, err := db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+		for _, format := range []string{"text", "json"} {
+			if out, err := p.vt("history", "stats", "--format", format); err == nil || out != "" {
+				t.Fatalf("accepted %s: %q, %v", query, out, err)
+			}
+		}
+	}
+}
