@@ -14,6 +14,7 @@ type checkGroup struct {
 
 // caseResult is the outcome of one selected case of a shared process.
 type caseResult struct {
+	missing     bool // A complete report omitted this selector. Keep ERROR in the legacy projection.
 	Outcome     string
 	FailureKind string
 }

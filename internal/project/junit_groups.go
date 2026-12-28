@@ -45,7 +45,7 @@ func junitGroupOutcomes(reports []reportFile, selectors []string, exitCode int) 
 	}
 	results := make(map[string]caseResult, len(selectors))
 	for _, selector := range selectors {
-		result := caseResult{Outcome: "ERROR"}
+		result := caseResult{Outcome: "ERROR", missing: len(bySelector[selector]) == 0}
 		if matches := bySelector[selector]; len(matches) == 1 {
 			// The exit status is settled, so each case is judged as if it ran alone.
 			exit := 0

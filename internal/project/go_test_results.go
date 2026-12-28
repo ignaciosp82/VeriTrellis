@@ -174,10 +174,11 @@ func settleGoCases(cases map[string]string, failedSubtests map[string]bool, proc
 	}
 	results := make(map[string]caseResult, len(cases))
 	for key, state := range cases {
+		missing := state == ""
 		if state == "" || state == goCaseRunning || state == "PASSED" && !explained {
 			state = "ERROR"
 		}
-		results[key] = caseResult{Outcome: state}
+		results[key] = caseResult{Outcome: state, missing: missing}
 	}
 	return results
 }

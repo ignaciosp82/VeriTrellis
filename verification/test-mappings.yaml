@@ -996,6 +996,14 @@ requirements:
         tests: ["veritrellis/internal/project::TestHistoryProvider"]
       - id: EVD-018-02
         tests: ["veritrellis/internal/project::TestHistoryProvider"]
+  - id: EVD-019
+    criteria:
+      - id: EVD-019-01
+        tests: ["veritrellis/internal/project::TestSQLiteHistoryContract"]
+      - id: EVD-019-02
+        tests: ["veritrellis/cmd/vt::TestHistoryAtomicVerification"]
+      - id: EVD-019-03
+        tests: ["veritrellis/internal/project::TestSQLiteHistoryBounds"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

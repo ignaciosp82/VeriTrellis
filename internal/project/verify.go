@@ -444,6 +444,7 @@ type SharedRuns struct {
 	plans   []VerificationPlan
 	results map[string]VerificationResult
 	runs    int
+	history *historyCapture
 }
 
 // NewSharedRuns prepares the shared runs of an approved batch of plans.
@@ -508,7 +509,7 @@ func executeVerification(ctx context.Context, plan VerificationPlan, approval st
 		}
 	}
 	group := shared.group(plan)
-	results, err := executeGroup(ctx, group)
+	results, err := executeGroup(ctx, group, shared)
 	if shared != nil {
 		if results != nil {
 			shared.runs++
@@ -566,7 +567,7 @@ func currentPlans(ctx context.Context, group []VerificationPlan) ([]Verification
 
 // executeGroup runs the command of a group of plans once and records the
 // outcome for every plan. It returns nil results when the command never started.
-func executeGroup(ctx context.Context, group []VerificationPlan) ([]VerificationResult, error) {
+func executeGroup(ctx context.Context, group []VerificationPlan, shared *SharedRuns) ([]VerificationResult, error) {
 	plan := group[0]
 	db, err := openDatabase(plan.Root, plan.database, false)
 	if err != nil {
@@ -574,11 +575,13 @@ func executeGroup(ctx context.Context, group []VerificationPlan) ([]Verification
 	}
 	defer db.Close()
 	var results []VerificationResult
+	var capture *historyCapture
 	err = databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
 		current, err := currentPlans(ctx, group)
 		if err != nil {
 			return err
 		}
+		started := time.Now()
 		var result VerificationResult
 		if current[0].Docker != nil {
 			result, err = runDocker(ctx, current[0])
@@ -603,6 +606,20 @@ func executeGroup(ctx context.Context, group []VerificationPlan) ([]Verification
 		if err := migrate(ctx, conn, cfg.Project.Name); err != nil {
 			return err
 		}
+		if shared != nil {
+			capture = shared.history
+		}
+		if capture == nil {
+			plans := current
+			if shared != nil && len(shared.plans) > 0 {
+				plans = shared.plans
+			}
+			capture, err = beginHistoryCapture(ctx, conn, cfg, plans, started)
+			if err != nil {
+				return err
+			}
+		}
+		facts := make([]capturedEvidence, len(current))
 		for i, item := range current {
 			argv := item.Command
 			if item.Docker != nil {
@@ -614,6 +631,7 @@ func executeGroup(ctx context.Context, group []VerificationPlan) ([]Verification
 			}
 			kind, origin := current[i].evidenceSource()
 			portable, strict := current[i].contextHashes(cfg.Profiles[item.Profile])
+			facts[i].context = historyContext{item.Approval, portable, strict}
 			result := result.forCheck(item)
 			results[i] = result
 			if err := conn.QueryRowContext(ctx, `
@@ -621,14 +639,18 @@ func executeGroup(ctx context.Context, group []VerificationPlan) ([]Verification
 				  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, evidence_type, evidence_origin,
 				   evidence_uid, context_portable, context_strict, failure_kind, scan_json, mutation_json)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?, ?, ?, ?, ?)
-				RETURNING id`, item.criterionID, item.Revision, item.Selector, item.Profile, item.Approval,
+				RETURNING id, evidence_uid`, item.criterionID, item.Revision, item.Selector, item.Profile, item.Approval,
 				item.EnvironmentHash, string(command), result.Outcome, result.ExitCode, result.Duration.Milliseconds(), kind, origin,
-				portable, strict, result.FailureKind, encodeScan(result.Scan), encodeMutation(result.Mutation)).Scan(&results[i].ID); err != nil {
+				portable, strict, result.FailureKind, encodeScan(result.Scan), encodeMutation(result.Mutation)).Scan(&results[i].ID, &facts[i].uid); err != nil {
 				return err
 			}
 		}
-		return nil
+		return capture.store(ctx, conn, current, result, results, facts)
 	})
+	if err == nil && shared != nil {
+		shared.history = capture
+		capture.recorded += len(group)
+	}
 	return results, err
 }
 

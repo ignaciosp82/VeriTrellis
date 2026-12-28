@@ -10,9 +10,12 @@ import (
 	"testing"
 )
 
-// Undo the additive migrations in storage.go on a disposable v12 fixture.
+const dropHistorySchema = historyDropDDL + " DROP TABLE history_local_project;"
+
+// Undo the additive migrations in storage.go on a disposable v13 fixture.
 // Each key names the layout left after removing the following version.
 var historyLayouts = map[int]string{
+	12: dropHistorySchema,
 	11: "DROP TABLE agent_request",
 	10: "ALTER TABLE verification_evidence DROP COLUMN mutation_json",
 	9:  "DROP INDEX verification_evidence_criterion_time; DROP INDEX manual_evidence_criterion_time",
@@ -94,21 +97,21 @@ func TestSQLiteHistoryMigration(t *testing.T) {
 				checkHistoryIntegrity(t, dir, version)
 				return
 			}
-			if version < 12 {
-				// Collide with the last v12 statement after earlier steps (including
+			if version < 13 {
+				// Collide with a v13 table after earlier steps (including
 				// random UID assignment) have executed, all inside the write transaction.
 				db, err := openDatabase(dir, "copy.db", false)
 				if err != nil {
 					t.Fatal(err)
 				}
 				err = databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
-					if _, err := conn.ExecContext(ctx, "CREATE TABLE agent_request (conflict TEXT)"); err != nil {
+					if _, err := conn.ExecContext(ctx, "CREATE TABLE history_fact (conflict TEXT)"); err != nil {
 						return err
 					}
 					return migrate(ctx, conn, "demo")
 				})
 				db.Close()
-				if err == nil || !strings.Contains(err.Error(), "agent_request already exists") {
+				if err == nil || !strings.Contains(err.Error(), "history_fact already exists") {
 					t.Fatalf("expected a late migration failure, got %v", err)
 				}
 				if !bytes.Equal(before, snapshot()) {

@@ -6,7 +6,7 @@ It rejects databases created by newer schema versions. See
 [stability and compatibility](stability.md#database-schema-and-migrations)
 for the migration policy.
 
-The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Internal object IDs and provider contracts do not add tables or change schema 12.
+The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Schema 13 extends schema 12 in place.
 
 The first migration records the project name and initialization time.
 Version 2 adds requirements and their acceptance criteria. Each record has a
@@ -52,3 +52,23 @@ their kind, state, commit, selection, reason, reported client name, dates and a
 JSON payload: the requested operations with the result and evidence ID of each,
 the proposed test links, or the drafted review.
 Requests are not evidence and evidence bundles leave them out.
+
+## Normalized local history
+
+Version 13 adds a project-scoped history provider to the configured SQLite database, normally `.veritrellis/state.db`. Back up the database while writers are stopped before trying this version. Writes upgrade automatically, reads do not. Older binaries reject a newer schema. To revert after commit, preserve the upgraded copy and restore the backup with the older binary. Changing `user_version` by hand does not downgrade data.
+
+An approved invocation gets a fresh ID. Commands in a shared batch use that ID across transactions. Each committed group records process and case facts alongside its existing `verification_evidence` rows. The invocation remains partial until the last group commits. A failed check can belong to a complete run. An aborted group leaves earlier committed groups intact. Never rerun commands automatically after a storage error.
+
+| Table | Role |
+| --- | --- |
+| `history_run` | Project and run key, selected checks, scope, timing, completion and size accounting |
+| `history_definition` | Immutable, reusable definitions within a project |
+| `history_run_definition` | Links from a run to its definitions |
+| `history_fact` | Individual process, result and evidence records, including the original evidence UID |
+| `history_assignment` | Unique process assignment for a selected mapping in a run |
+
+The current CLI reads existing evidence tables for status, history, diff, reports, gates, badges and release verification. Bundles retain their existing format. The internal provider reads one run at a time and validates its graph. It does not expose a new command. A missing or corrupt run fails the read. No remote storage, network access or credentials are required.
+
+For projects without `project.id`, `history_local_project` stores a database-local random ID generated once at upgrade. This ID survives renaming and is not portable trust. Each local invocation starts at attempt one and retries receive fresh IDs. The recorded scope is a snapshot of active imported criteria when the first group commits. Case duration remains unknown when unavailable. A missing grouped case has no normalized observation even when the compatibility projection reports an error or timeout.
+
+The adapter limits a snapshot to 250,000 facts and definitions, 64 MiB of accounted payloads, identifiers and run metadata, 16 MiB per payload or metadata record and 4,096 bytes per record key. These are storage guards, not process memory limits. Exceeding a limit aborts the current transaction. Checksums detect accidental changes to fact payloads and run metadata. They do not authenticate the writer. Shared definitions must match byte for byte. Each extension checks the original selection and scope again, so many small launches can cost more than a grouped run. Measure this trade-off before tuning batching in #155.
