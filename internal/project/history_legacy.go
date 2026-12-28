@@ -98,7 +98,7 @@ func linkHistory(ctx context.Context, conn *sql.Conn, key historyKey, h historyM
 				return err
 			}
 		}
-		if _, err := conn.ExecContext(ctx, `INSERT INTO history_evidence_link(uid,project,run,process,result) VALUES(?,?,?,?,?)`, uid, key.Project, key.Run, result.ProcessID, link.ResultID); err != nil {
+		if err := historyWriteOne(conn.ExecContext(ctx, `INSERT INTO history_evidence_link(uid,project,run,process,result) VALUES(?,?,?,?,?)`, uid, key.Project, key.Run, result.ProcessID, link.ResultID)); err != nil {
 			return err
 		}
 	}

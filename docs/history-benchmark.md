@@ -1,0 +1,81 @@
+# SQLite history measurements
+
+[#157](https://github.com/ignaciosp82/VeriTrellis/issues/157) · [Calibration targets](../DESIGN.md) · [Storage limits and recovery](data-model.md#fact-storage-and-accounting)
+
+## Reproduction
+
+Run from the repository root on Linux with Go, Git and Python 3.12. Use trusted binaries and a local scratch volume with at least 12 GiB free for the largest sample. Each invocation creates a temporary project. A failure exits nonzero. Discard partial timing output and check free space, schema numbers and the failing assertion before retrying. An interrupted process can leave temporary files behind. Keep these opt-in loads outside routine CI.
+
+```sh
+work=$(mktemp -d)
+mkdir "$work/legacy"
+git archive 258382a | tar -x -C "$work/legacy"
+(cd "$work/legacy" && go build -buildvcs=false -o "$work/base" ./cmd/vt)
+go build -buildvcs=false -o "$work/current" ./cmd/vt
+for scale in 20M 1M 15k; do
+  python -B scripts/benchmark_history.py "$work/base" "$work/current" --scale "$scale" || exit 1
+done
+go test -c -o "$work/storage.test" ./internal/project
+for schema in 12 15; do
+  python -c 'import resource, subprocess, sys
+subprocess.run(sys.argv[1:], check=True)
+print("Peak KiB", resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)' "$work/storage.test" -test.run='^$' -test.bench="^BenchmarkHistoryStore$/^schema${schema}$" -test.benchtime=1x -test.benchmem -test.timeout=3h
+done
+```
+
+Set `VT_BENCH_HISTORY_MILLION=1` for the larger native run. Use one process per schema to separate peak RSS. The Go benchmark reports nanoseconds per **whole write workload**, excluding setup and validation. Its allocation count includes memory that has already been reclaimed. Linux peak RSS uses the maximum resident size reported at process exit.
+
+## Migration workload
+
+Baseline `258382a` (schema 12) and candidate `fcfa133` (schema 15). Linux 6.18.64 amd64, AMD EPYC 9V74, four CPU quota, 32 GiB memory limit, overlay filesystem, Go 1.27.5, Python 3.12.14 and SQLite 3.53.1 for fixture generation. Shared cloud hardware. The large workloads overlapped and their timings include resource contention.
+
+The [scale script](../scripts/benchmark_history.py) seeds one criterion per requirement, a rotating mix of five outcomes and one manual review per run. It commits each run separately with Python SQLite and a 64 MiB cache. Load time includes index maintenance and commits. This measures fixture ingestion, not the native writer. The candidate runs `vt init` on the same file. Migration leaves legacy evidence unlinked. File sizes include indexes, free pages and the compatibility tables.
+
+For each layout, check automated row count, UID, criterion, duration and outcome against the generator. Compare the complete parsed JSON from `vt history --format json BEN-1` on every read, including manual reviews. Report the first call after advisory Linux `POSIX_FADV_DONTNEED` on the database file and the median of five subsequent calls. Each starts a new process and SQLite connection. Cold here means a requested file cache eviction. Kernel, executable and device caches can remain warm. Peak memory is the larger of the parent and largest child high-water marks, not a simultaneous sum.
+
+## Native publication
+
+The [Go workload](../internal/project/history_benchmark_test.go) uses the same compatibility inserts in both layouts and the production capture, storage and linking path in schema 15. One transaction per run includes a manual review and a rotating failure. A criterion changes halfway through. The workload skips command execution, planning, Git and network activity. Schema 12 is reconstructed by dropping additive structures and vacuuming. Timings for the latest 100 snapshots use known keys in reverse order, full decoding and validation, first on a new connection and then again without eviction. Legacy rows have no corresponding run keys.
+
+## Decision parity
+
+```sh
+go test -count=1 ./cmd/vt -run '^TestHistoryQueryParity$'
+go test -count=1 ./internal/project -run '^TestHistoryStorageWorkload$'
+```
+
+[The CLI fixture](../cmd/vt/history_parity_test.go) compares linked schema 15, recovered schema 12 and re-upgraded schema 15. It exercises two revisions, a failed retry, successful attempts and manual reviews. Compare history, status, trends and flaky groups byte for byte. Compare passing, failing and indeterminate gates in text and JSON, including error status, excluding only the validated evaluation timestamp. These semantic checks run on a small controlled project. The scale run checks individual outcomes and one requirement, without running a global gate over 20 million records.
+
+## Results on 2026-12-28
+
+The migration workload completed all three sizes. Times below include one CLI launch per read. Each cell with two measurements gives schema 12 followed by schema 15.
+
+| Automated outcomes | Checks × runs | Load (s) | Upgrade (ms) | Database (bytes) | Peak (KiB) | First read (ms) | Warm median (ms) |
+| --- | --- | ---: | ---: | --- | ---: | --- | --- |
+| 15,000 | 150 × 100 | 1.47 | 27.8 | 4,218,880 → 4,263,936 | 18,412 | 268.7 → 60.5 | 33.6 → 28.2 |
+| 1,000,000 | 2,000 × 500 | 99.17 | 41.2 | 296,407,040 → 296,452,096 | 92,928 | 318.8 → 346.2 | 169.3 → 85.8 |
+| 20,000,000 | 20,000 × 1,000 | 1,766.75 | 45.2 | 6,275,223,552 → 6,275,268,608 | 93,184 | 3,143.5 → 959.7 | 87.5 → 216.9 |
+
+There were no mismatches. For 20M, the initial run checked manual counts and CLI JSON on both layouts. A separate read of the upgraded fixture checked all 1,000 reviews and zero fabricated links. These additional checks are now in the script. The identical 45,056-byte increase at each size reflects additive schema structures. Legacy rows are never recompressed.
+
+**One requirement at 1M, below 250 ms.** Warm passed, first read missed on both binaries. The first call touches scattered evidence pages after a file eviction request. At 1M the command returns 500 automated attempts and 500 reviews. At 20M it returns 1,000 of each.
+
+**Existing command slowdown below 10%.** The 20M warm median missed by a wide margin (+148%). The upgraded query reads a compatibility view with an optional link join. Cache state, filesystem contention and process startup also vary. Five samples on a shared host cannot assign the regression to a specific cause. Repeat on dedicated hardware before extrapolating. No other CLI latency is inferred from this sample.
+
+### Native costs and release review
+
+| Outcomes | Schema | Write seconds | Database bytes | Peak KiB | Latest 100 first / repeat (ms) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 100 × 100 | 12 | 3.175 | 5,050,368 | 23,692 | unavailable |
+| 100 × 100 | 15 | 12.627 | 29,507,584 | 26,616 | 636 / 647 |
+| 2,000 × 500 | 12 | 348.18 | 514,785,280 | 26,064 | unavailable |
+| 2,000 × 500 | 15 | 11,449.46 | 2,824,994,816 | 43,480 | 18,707 / 14,295 |
+
+The 10k sample ran separately after the scale tests. The 1M schema 15 load overlapped the migration workload at the start. The million-outcome benchmark used the baseline writer before adding the affected-row check for links. The 10k rerun includes that fix. Each timing is one sample. These stress groups are larger than typical CLI groups. Neither timing predicts total test suite runtime.
+
+- **10k writes below two seconds.** Both missed, with schema 15 about four times slower. A separate CPU profile of the 10k benchmark including reads attributed 32% of samples cumulatively to storing normalized runs and 5% to inserting links. Definition comparisons, associations and secondary indexes add work even when payloads repeat.
+- **Latest 100 below 500 ms at 1M.** Missed. Fully validating 200,000 outcomes on repeat took 14.3 seconds. A summary read would require a separate benchmark and integrity contract.
+- **50% storage reduction on repetitive data.** At 1M, reuse saved 669,755,633 bytes and compression saved 124,161,363 of 1,559,744,888 logical bytes (50.9% combined). The whole database missed the target. It grew 5.49 times because the compatibility rows remain alongside facts, definitions, links and indexes. At 10k the savings were 6,651,833 and 1,544,875 of 15,618,979 logical bytes respectively.
+- **Correctness.** Counts, generated outcomes, links and snapshot checks passed. Fault injection identified a missing affected-row check for a required link. The regression test now verifies rollback when SQLite ignores that insert. Remote synchronization and unchanged-object transfer are outside the local provider. These benchmarks do not test transport, duplicate bundle imports or power loss.
+
+Track the release decision and repeat measurements in [#242](https://github.com/ignaciosp82/VeriTrellis/issues/242). Preserve atomicity and query parity when tuning the writer.

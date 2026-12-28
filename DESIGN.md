@@ -1162,6 +1162,8 @@ Run untrusted code without publishing secrets. A protected job must validate the
 | Inspection | `runs`, `show`, `compare` |
 | Maintenance | `backup`, `restore`, `migrate`, `compact`, `prune`, `gc`, `rebuild` |
 
+**Measurements.** [#157](https://github.com/ignaciosp82/VeriTrellis/issues/157) adds [EVD-023](openspec/specs/evidence/spec.md#requirement-evd-023-verify-sqlite-history-parity-and-cost). See [history benchmarks](docs/history-benchmark.md) for workload boundaries, decision parity, results and misses.
+
 **Measurement plan.** Use 150 checks × 100 runs, 2,000 × 500 and 20,000 × 1,000. Include repeated and changing definitions, manual reviews, mixed outcomes and partial selections. Compare the previous SQLite model on documented hardware with cold and warm caches. Record disk usage, peak memory, launch costs, latency, request counts and bytes. Measure compression and deduplication separately.
 
 Initial targets for calibration are under 500 ms for the latest 100 runs and under 250 ms for one requirement at one million outcomes, under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
