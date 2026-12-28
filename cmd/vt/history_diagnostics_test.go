@@ -74,13 +74,14 @@ func TestHistoryDiagnosticsEmpty(t *testing.T) {
 
 func TestHistoryDiagnosticsRepeated(t *testing.T) {
 	p := newRequestProject(t, "")
-	// A large scope exercises encoding even with short test selectors.
-	spec := readFile(t, filepath.Join(p.root, "openspec/specs/orders/spec.md"))
-	for i := 4; i < 24; i++ {
-		spec += fmt.Sprintf("\n#### Scenario: ORD-001-%02d Another criterion\n", i)
-	}
-	p.write("openspec/specs/orders/spec.md", spec)
-	p.commit("Large scope")
+	// Use a compressible selector. Random project-scoped hashes can legitimately
+	// make even a large scope cheaper to store uncompressed.
+	selector := strings.Repeat("accept", 128)
+	config := readFile(t, filepath.Join(p.root, "veritrellis.toml"))
+	mapping := readFile(t, filepath.Join(p.root, "mapping.yaml"))
+	p.write("veritrellis.toml", strings.Replace(config, `selector = "accept"`, fmt.Sprintf("selector = %q", selector), 1))
+	p.write("mapping.yaml", strings.Replace(mapping, "[accept]", "["+selector+"]", 1))
+	p.commit("Compressible selector")
 	p.ok("requirements", "import", "--apply")
 	approval := approveAll(t, p)
 	for range 2 {
