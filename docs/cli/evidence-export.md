@@ -23,13 +23,13 @@ Set a stable `id` in the `[project]` table of `veritrellis.toml` and commit it. 
 ## Examples
 
 ```sh
-VT_EVIDENCE_SIGNING_KEY="$(cat ci.key)" vt evidence export --revision HEAD --output run.zip
+VT_EVIDENCE_SIGNING_KEY="$(cat ../ci.key)" vt evidence export --revision HEAD --output ../run.zip
 ```
 
 ## Example output
 
 ```text
-Bundle: run.zip
+Bundle: ../run.zip
 Commit: 3f5d8c1e9a7b2c4d6e8f0a1b3c5d7e9f1a2b4c6d
 Signer: ed25519:9Lr0...
 Automated evidence: 12

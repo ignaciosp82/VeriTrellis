@@ -18,6 +18,14 @@ vt requirements import [--apply]
 
 Initialize the project and review the discovered sources. Preview the changes again after any source edit.
 
+## OpenSpec headings
+
+Since v0.11.0, a fourth-level heading inside an OpenSpec requirement can
+introduce a scenario even without the `Scenario:` label. For example,
+`#### Notes` counts as a scenario. Use a paragraph for explanatory notes.
+Review the preview after upgrading because newly discovered criteria need
+their own mappings. A scenario label without a name raises a conflict.
+
 ## Nested OpenSpec sections
 
 Starting with v0.11.1, a `### Requirements` section can contain a `#### Requirement:` heading and `##### Scenario:` headings. A sibling `### Notes` section ends the import scope. The document title `# Requirements` alone does not open a section.

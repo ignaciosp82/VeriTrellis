@@ -25,6 +25,17 @@ Check `provider` and `schema_version` first. Of the `runs` recorded locally, `pa
 
 SQLite works offline. With `sync_supported` false, `pending_records` is unknown (JSON `null`). An empty history also reports an unknown pending count. A partial run does not imply a synchronization backlog.
 
+## Example output
+
+Excerpt from an initialized project before any verification runs.
+
+```text
+Runs: 0
+Partial runs: 0
+Synchronization: unsupported
+Pending records: unknown
+```
+
 ## Exit codes
 
 0 on success, including partial runs. 1 on error. Use an initialized database with normalized history support (schema 13 or later). This command does not migrate or repair storage. Back up older databases before [upgrading](../data-model.md#legacy-evidence-and-migration).

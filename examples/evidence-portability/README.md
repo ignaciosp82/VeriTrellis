@@ -31,13 +31,26 @@ quality gate without running the tests again.
    ci = "ed25519:<public key from vt evidence keygen>"
    ```
 
-Use `match = "portable"` if evidence from Linux CI should also count on Windows
-or macOS workstations. See [evidence portability](../../docs/configuration.md#evidence-portability).
+   Use `match = "portable"` if evidence from Linux CI should also count on Windows
+   or macOS workstations. See [evidence portability](../../docs/configuration.md#evidence-portability).
+
+4. Commit a policy named `coverage.toml` for this single-revision gate.
+
+   ```toml
+   [quality_gates]
+   minimum_verified_percentage = 100
+   ```
+
+The [JavaScript pilot policy](../downstream-js/release.toml) also checks
+regressions. That rule needs an explicit base and evidence from both revisions.
+See [quality gates](../../docs/quality-gates.md) for a two-revision workflow.
 
 ## GitHub Actions
 
 Install `vt` in each job as in the [JavaScript CI example](../downstream-js/)
 and keep both jobs on the same runner image when `match = "strict"`.
+Use a trusted revision. Keep plans and artifacts outside the checkout.
+Give only the export step access to the signing key.
 
 ```yaml
 jobs:
@@ -49,15 +62,15 @@ jobs:
       - run: |
           vt init
           vt requirements import --apply
-          vt verify --all --dry-run --format json > plan.json
-          vt verify --all --approve "$(jq -r .approval plan.json)"
-          vt evidence export --output evidence.zip
+          vt verify --all --dry-run --format json > "$RUNNER_TEMP/plan.json"
+          vt verify --all --approve "$(jq -er .approval "$RUNNER_TEMP/plan.json")"
+      - run: vt evidence export --output "$RUNNER_TEMP/evidence.zip"
         env:
           VT_EVIDENCE_SIGNING_KEY: ${{ secrets.VT_EVIDENCE_SIGNING_KEY }}
       - uses: actions/upload-artifact@v7
         with:
           name: vt-evidence
-          path: evidence.zip
+          path: ${{ runner.temp }}/evidence.zip
 
   gate:
     needs: verify
@@ -68,11 +81,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: vt-evidence
+          path: ${{ runner.temp }}/bundle
       - run: |
           vt init
           vt requirements import --apply
-          vt evidence import evidence.zip
-          vt gate --policy release.toml
+          vt evidence import "$RUNNER_TEMP/bundle/evidence.zip"
+          vt gate --policy coverage.toml
 ```
 
 The import job never needs the signing key. A bundle from a fork, another
@@ -80,7 +94,8 @@ project or an unlisted key is rejected before anything is written.
 
 ## Developer machines
 
-Download the `vt-evidence` artifact, check out the same commit and run
-`vt evidence import evidence.zip`. `vt history <requirement>` marks each record
+Extract the `vt-evidence` artifact outside the checkout. Check out the same
+commit, run `vt init` and `vt requirements import --apply`, then import with
+`vt evidence import ../evidence.zip`. `vt history <requirement>` marks each record
 as `imported from ci@<bundle>`. Under `strict` the records stay historical on a
 machine with another platform or test executable.

@@ -1,6 +1,6 @@
 # CLI reference
 
-Run commands from the project root. Use `vt --version` to identify the installed build and `vt --help` for its command list. These pages describe the repository version. Older releases may have fewer commands.
+Run commands from the project root. Use `vt --version` to identify the installed build and `vt --help` for its command list. These pages describe the repository version. Older releases may have fewer commands. See the [v0.12.0 documentation audit](../cli-audit-v012.md) for reproduction steps and tested examples.
 
 | Command | Description |
 | --- | --- |

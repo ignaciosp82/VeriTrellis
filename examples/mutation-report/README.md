@@ -28,6 +28,6 @@ Mutation score: 85.71% (minimum 80%), 6 killed, 1 survived, 0 without coverage Â
 
 ## Weaken the tests
 
-Delete the test `subtracts the discount`, commit and verify again with a new preview. The unit tests still pass, but vt records `FAILED` with a score of 50% and lists the subtraction as a mutant without coverage. `vt report --base <passing-commit>` shows the regression.
+Delete the test `subtracts the discount`, commit and verify again with a new preview. The unit tests still pass, but vt records `FAILED` and lists the subtraction as a mutant without coverage. A run with Node.js 24.22.3 and StrykerJS 10.2.0 scored 66.66% (4 killed, 2 survived, 1 without coverage). The exact score can vary with the installed dependencies. `vt report --base <passing-commit>` shows the regression.
 
-`fixtures/` holds the reports of both runs, without the tool configuration and branding. VeriTrellis's own tests read them, so CI does not need Stryker. See [Mutation reports](../../docs/configuration.md#mutation-reports) for every rule.
+`fixtures/` holds historical reports without the tool configuration and branding. The weak fixture scores 50% (3 killed, 3 survived, 1 without coverage). VeriTrellis's own tests read them, so CI does not need Stryker. See [Mutation reports](../../docs/configuration.md#mutation-reports) for every rule.

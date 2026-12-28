@@ -93,8 +93,8 @@ profiles may require a project test runner or Docker.
 
 ## Quick start
 
-Try the CLI from this repository's root. VeriTrellis uses its own OpenSpec
-specifications as verification inputs.
+Try this in a fresh clone, from the Git worktree root. VeriTrellis uses its
+own OpenSpec specifications as verification inputs.
 
 ```sh
 vt init                          # create veritrellis.toml and the local database
@@ -105,8 +105,19 @@ vt requirement IMP-002           # inspect one requirement
 vt status                        # summarize coverage for this revision
 ```
 
-To verify your own project, map a criterion to a test in a YAML file listed
-under `paths.mappings`:
+A new `veritrellis.toml` is untracked. Until you commit or ignore it, `vt status`
+reports an unavailable verification context. The generated configuration
+does not enable the repository's [self-verification](docs/self-verification.md)
+profiles. Keep the local `.veritrellis/` database out of Git.
+
+### Run a verification
+
+For a working example, copy the contents of [downstream-js](examples/downstream-js/)
+into a separate directory outside this repository. Use Node.js 22 or later.
+Initialize Git there, commit the example files and run `vt init` followed by
+`vt requirements import --apply`. The example already maps the discount
+criterion to a test in a YAML file listed under `paths.mappings`. To also
+link the implementation file in your own project, add a `files` entry.
 
 ```yaml
 requirements:
@@ -117,7 +128,9 @@ requirements:
         tests: [negative-discount]
 ```
 
-Add a profile whose `selector` matches the test, commit, then verify:
+The example includes a matching `negative-discount` profile. Commit any
+edits and review the local command before approving. Replace
+`DIGEST_FROM_PREVIEW` with the printed approval digest.
 
 ```sh
 vt verify --all --dry-run                      # review commands and get a digest
@@ -130,7 +143,7 @@ See [test mappings](docs/test-mappings.md) and [profiles](docs/configuration.md#
 
 ## How verification works
 
-1. **Preview.** `vt verify --dry-run` resolves each mapped criterion to a
+1. **Preview.** `vt verify --all --dry-run` resolves each mapped criterion to a
    profile and prints the commands, timeouts and execution environment, with a
    digest.
 2. **Approve.** `--approve <digest>` runs only that exact plan. If the plan
@@ -163,7 +176,7 @@ Criteria that need human judgment are marked `manual: true` and recorded with
 
 ## Use in CI
 
-- `vt verify --changed --base HEAD~1` selects only the checks linked to
+- `vt verify --changed --base HEAD~1 --dry-run` selects only the checks linked to
   changed files. Unlinked files can have unknown impact. With a
   [dependency graph](docs/configuration.md#dependency-graph) it also selects
   checks reached through dependencies and explains each path.
@@ -176,7 +189,7 @@ Criteria that need human judgment are marked `manual: true` and recorded with
 - `vt history --flaky` flags checks that both passed and failed on the same
   commit and execution context, with the evidence behind each flag. Timeouts
   are listed apart and never count as failures.
-- `vt badges` writes SVG, Shields JSON and Markdown from the results.
+- `vt badges --output ../badges` writes SVG, Shields JSON and Markdown from the results.
 
 The [JavaScript CI example](examples/downstream-js/) verifies another
 repository with a pinned release and GitHub Actions.
@@ -205,9 +218,9 @@ See [vt release verify](docs/cli/release-verify.md) and the
 
 ### Share evidence between jobs
 
-`vt evidence export --output run.zip` writes the evidence of a commit as a
+`vt evidence export --output ../run.zip` writes the evidence of a commit as a
 bundle signed with a key from `vt evidence keygen`. Another job or machine runs
-`vt evidence import run.zip`, which accepts only the same `project.id` and
+`vt evidence import ../run.zip`, which accepts only the same `project.id` and
 signers listed under `evidence.trust.keys`, and adds nothing on reimport.
 Imported results count as current only when their execution context matches,
 strictly by default or across platforms with `match = "portable"`. See

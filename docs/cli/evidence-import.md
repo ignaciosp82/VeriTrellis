@@ -19,11 +19,13 @@ vt evidence import [--dry-run] <bundle>
 
 Initialize the workspace, fetch the bundle's commit and apply the requirements import. The committed `veritrellis.toml` must have the same `project.id` as the exporter and list the signer's public key under [`evidence.trust.keys`](../configuration.md#evidence-portability).
 
+Keep downloaded bundles outside the worktree so that untracked files do not affect the current verification context.
+
 ## Examples
 
 ```sh
-vt evidence import --dry-run run.zip
-vt evidence import run.zip
+vt evidence import --dry-run ../run.zip
+vt evidence import ../run.zip
 ```
 
 ## Example output

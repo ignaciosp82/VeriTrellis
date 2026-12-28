@@ -39,6 +39,17 @@ For example, two runs sharing a 300-byte definition save 300 bytes through reuse
 
 The command visits each run and measures record lengths and block headers without decompressing every fact. SQLite may use temporary space proportional to the number of distinct definition references. For just the run counts, use [vt history status](history-status.md), which reads run headers only. Both reports use one consistent snapshot. Missing references, impossible size totals or unsupported block headers can prevent a size report even when run counts are available.
 
+## Example output
+
+Excerpt from an initialized project before any verification runs.
+
+```text
+Logical bytes: 0
+Deduplication saved bytes: 0
+Compression saved bytes: 0
+Stored bytes: 0
+```
+
 ## Exit codes
 
 0 on success and 1 on error. Requires schema 13 or later. This read-only report measures storage. It does not certify payload integrity or repair corrupt data. See [storage and recovery](../data-model.md#fact-storage-and-accounting).
