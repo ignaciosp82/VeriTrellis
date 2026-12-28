@@ -107,3 +107,17 @@ Run `go test ./internal/project -run '^TestHistoryMultiGroup$' -bench '^Benchmar
 ### Repeated 10k writes
 
 Three runs per binary in order 15, 16, 16, 15, 15, 16 gave median write times of 10.025 s and 3.042 s, with median database sizes of 29,556,736 and 6,205,440 bytes. The two-second write target remains unmet at the median. Individual schema 16 timings varied from 1.407 to 3.379 seconds. Use a dedicated machine for threshold enforcement.
+
+### Schema 16 migration and release review
+
+Repeated the Linux scale script with baseline `258382a` and the schema 16 reader. The catalog split affects new writes only. The same fixture sizes, CLI launch method, advisory eviction and five-sample medians apply. All generated outcome checks and history comparisons passed. Schema 16 added 65,536 bytes per database.
+
+| Outcomes | Load (s) | Upgrade (ms) | Peak (KiB) | First read 12 → 16 (ms) | Warm median 12 → 16 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 15k | 0.89 | 43.8 | 18,076 | 52.1 → 60.6 | 26.2 → 28.0 |
+| 1M | 71.69 | 23.3 | 92,928 | 243.9 → 256.1 | 40.9 → 43.3 |
+| 20M | 1,594.32 | 36.1 | 96,252 | 812.3 → 697.6 | 83.0 → 77.3 |
+
+The earlier 20M warm slowdown did not recur. SQLite 3.53.1 query plans on a schema 15 fixture used the criterion-time index for both the view and direct evidence queries, with no extra link lookup in that projection. The old timing alone cannot establish a join penalty. Schema 16 avoids that view for plain evidence reads. All three warm medians stayed within the 10% slowdown budget. The 1M first read missed 250 ms by 6.1 ms, and the 15k first read slowed by 16%. First-read timings are single samples.
+
+**Decision.** Accept schema 16 for release-candidate testing. Keep full validation and transactional publication. Report the remaining cold-read, full-snapshot, memory and write costs alongside the improvements. The calibration goals are not guaranteed latencies. Existing files will not shrink automatically.
