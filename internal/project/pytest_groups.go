@@ -100,7 +100,7 @@ func pytestGroupOutcomes(data []byte, selectors []string, exitCode int) map[stri
 			// also be an error for the others on their own.
 			outcome = "PASSED"
 		}
-		results[selector] = caseResult{Outcome: outcome}
+		results[selector] = caseResult{Outcome: outcome, missing: node.Matched == 0}
 	}
 	return results
 }
