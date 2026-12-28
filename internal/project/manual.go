@@ -121,12 +121,16 @@ func readManualEvidence(ctx context.Context, conn *sql.Conn, criteria []*Criteri
 	if version >= 7 {
 		columns = "evidence_uid, imported_from"
 	}
+	table := "manual_evidence"
+	if version >= 14 {
+		table = "history_manual"
+	}
 	for _, batch := range historyBatches(criteria) {
 		ids := batchIDs(batch)
 		filter, args := revisionFilter(ids, revisions)
 		rows, err := conn.QueryContext(ctx, `
 			SELECT criterion_id, id, revision, context_hash, author, description, result, recorded_at, `+columns+`
-			FROM manual_evidence WHERE criterion_id IN (`+placeholders(len(ids))+`)`+filter+`
+			FROM `+table+` WHERE criterion_id IN (`+placeholders(len(ids))+`)`+filter+`
 			ORDER BY criterion_id, recorded_at DESC, id DESC`, args...)
 		if err != nil {
 			return err

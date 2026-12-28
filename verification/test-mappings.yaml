@@ -1004,6 +1004,14 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestHistoryAtomicVerification"]
       - id: EVD-019-03
         tests: ["veritrellis/internal/project::TestSQLiteHistoryBounds"]
+  - id: EVD-020
+    criteria:
+      - id: EVD-020-01
+        tests: ["veritrellis/internal/project::TestLegacyHistoryFidelity"]
+      - id: EVD-020-02
+        tests: ["veritrellis/internal/project::TestSQLiteHistoryMigration", "veritrellis/internal/project::TestHistoryMigrationKeyset"]
+      - id: EVD-020-03
+        tests: ["veritrellis/cmd/vt::TestHistoryBackfill"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

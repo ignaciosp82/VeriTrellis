@@ -155,3 +155,27 @@ func TestSQLiteHistoryCorruptSharedDefinition(t *testing.T) {
 		t.Fatalf("new run was not rolled back: %v", err)
 	}
 }
+
+func TestHistoryMigrationKeyset(t *testing.T) {
+	p := newSQLiteHistory(t)
+	ctx := t.Context()
+	db, err := openDatabase(p.root, p.database, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	// A bound integer sentinel would become text and skip this first project.
+	// The broken manifest must be detected even when it sorts before "-1".
+	if _, err := db.Exec(dropLinks + ` PRAGMA user_version=13;
+ INSERT INTO history_run(project,run,current_scope,metadata,checksum,manifest,records,bytes)
+ VALUES('!first','id','s',x'7b7d',zeroblob(32),zeroblob(32),0,2)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := initializeDatabase(ctx, p.root, p.database, "project"); err == nil || !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("invalid run skipped: %v", err)
+	}
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 13 {
+		t.Fatalf("failed upgrade: %d %v", version, err)
+	}
+}

@@ -92,7 +92,7 @@ func (s sqliteHistory) readRun(ctx context.Context, key historyKey) (historyMode
 		if err != nil {
 			return err
 		}
-		if version != schemaVersion {
+		if version < 13 {
 			return fmt.Errorf("history unavailable for schema %d", version)
 		}
 		h, err = loadHistoryRun(ctx, conn, key)

@@ -120,5 +120,8 @@ func (c *historyCapture) store(ctx context.Context, conn *sql.Conn, plans []Veri
 		h.Evidence[facts[i].uid] = evidenceLink{ResultID: resultID, CriterionVersion: check.CriterionVersion, MappingVersion: check.MappingVersion, ContextVersion: version}
 	}
 	h.Processes = map[string]historyProcess{processID: launch}
-	return storeHistoryRun(ctx, conn, key, h, c.recorded > 0)
+	if err := storeHistoryRun(ctx, conn, key, h, c.recorded > 0); err != nil {
+		return err
+	}
+	return linkHistory(ctx, conn, key, h, false)
 }

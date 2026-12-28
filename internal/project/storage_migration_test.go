@@ -10,12 +10,15 @@ import (
 	"testing"
 )
 
-const dropHistorySchema = historyDropDDL + " DROP TABLE history_local_project;"
+const dropLinks = "DROP VIEW history_manual; DROP VIEW history_automated; DROP TABLE history_evidence_link; DROP INDEX history_evidence_lookup;"
+const dropNormalized = historyDropDDL + " DROP TABLE history_local_project;"
+const dropHistorySchema = dropLinks + dropNormalized
 
-// Undo the additive migrations in storage.go on a disposable v13 fixture.
+// Undo the additive migrations in storage.go on a disposable v14 fixture.
 // Each key names the layout left after removing the following version.
 var historyLayouts = map[int]string{
-	12: dropHistorySchema,
+	13: dropLinks,
+	12: dropNormalized,
 	11: "DROP TABLE agent_request",
 	10: "ALTER TABLE verification_evidence DROP COLUMN mutation_json",
 	9:  "DROP INDEX verification_evidence_criterion_time; DROP INDEX manual_evidence_criterion_time",
