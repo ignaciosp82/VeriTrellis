@@ -16,7 +16,7 @@ for scale in 20M 1M 15k; do
   python -B scripts/benchmark_history.py "$work/base" "$work/current" --scale "$scale" || exit 1
 done
 go test -c -o "$work/storage.test" ./internal/project
-for schema in 12 15; do
+for schema in 12 16; do
   python -c 'import resource, subprocess, sys
 subprocess.run(sys.argv[1:], check=True)
 print("Peak KiB", resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)' "$work/storage.test" -test.run='^$' -test.bench="^BenchmarkHistoryStore$/^schema${schema}$" -test.benchtime=1x -test.benchmem -test.timeout=3h
@@ -27,7 +27,7 @@ Set `VT_BENCH_HISTORY_MILLION=1` for the larger native run. Use one process per 
 
 ## Migration workload
 
-Baseline `258382a` (schema 12) and candidate `fcfa133` (schema 15). Linux 6.18.64 amd64, AMD EPYC 9V74, four CPU quota, 32 GiB memory limit, overlay filesystem, Go 1.27.5, Python 3.12.14 and SQLite 3.53.1 for fixture generation. Shared cloud hardware. The large workloads overlapped and their timings include resource contention.
+The current script compares schemas 12 and 16. For the original measurements use the script and tests at `e6adaab`. Baseline `258382a` (schema 12) and candidate `fcfa133` (schema 15). Linux 6.18.64 amd64, AMD EPYC 9V74, four CPU quota, 32 GiB memory limit, overlay filesystem, Go 1.27.5, Python 3.12.14 and SQLite 3.53.1 for fixture generation. Shared cloud hardware. The large workloads overlapped and their timings include resource contention.
 
 The [scale script](../scripts/benchmark_history.py) seeds one criterion per requirement, a rotating mix of five outcomes and one manual review per run. It commits each run separately with Python SQLite and a 64 MiB cache. Load time includes index maintenance and commits. This measures fixture ingestion, not the native writer. The candidate runs `vt init` on the same file. Migration leaves legacy evidence unlinked. File sizes include indexes, free pages and the compatibility tables.
 
@@ -44,7 +44,7 @@ go test -count=1 ./cmd/vt -run '^TestHistoryQueryParity$'
 go test -count=1 ./internal/project -run '^TestHistoryStorageWorkload$'
 ```
 
-[The CLI fixture](../cmd/vt/history_parity_test.go) compares linked schema 15, recovered schema 12 and re-upgraded schema 15. It exercises two revisions, a failed retry, successful attempts and manual reviews. Compare history, status, trends and flaky groups byte for byte. Compare passing, failing and indeterminate gates in text and JSON, including error status, excluding only the validated evaluation timestamp. These semantic checks run on a small controlled project. The scale run checks individual outcomes and one requirement, without running a global gate over 20 million records.
+[The CLI fixture](../cmd/vt/history_parity_test.go) compares the current linked layout, recovered schema 12 and the re-upgraded layout. It exercises two revisions, a failed retry, successful attempts and manual reviews. Compare history, status, trends and flaky groups byte for byte. Compare passing, failing and indeterminate gates in text and JSON, including error status, excluding only the validated evaluation timestamp. These semantic checks run on a small controlled project. The scale run checks individual outcomes and one requirement, without running a global gate over 20 million records.
 
 ## Results on 2026-12-28
 
@@ -79,3 +79,45 @@ The 10k sample ran separately after the scale tests. The 1M schema 15 load overl
 - **Correctness.** Counts, generated outcomes, links and snapshot checks passed. Fault injection identified a missing affected-row check for a required link. The regression test now verifies rollback when SQLite ignores that insert. Remote synchronization and unchanged-object transfer are outside the local provider. These benchmarks do not test transport, duplicate bundle imports or power loss.
 
 Track the release decision and repeat measurements in [#242](https://github.com/ignaciosp82/VeriTrellis/issues/242). Preserve atomicity and query parity when tuning the writer.
+
+## Schema 16 follow-up
+
+[#242](https://github.com/ignaciosp82/VeriTrellis/issues/242) changes the layout of new captures. [Storage details](data-model.md#compact-capture-in-schema-16) describe the two paths. Earlier files keep their original history. The data below refers to new writes, without repacking existing runs.
+
+### Native storage
+
+Use the reproduction commands above. For the schema 15 baseline use the test binary built at `e6adaab`. The current benchmark uses the batched production writer for schema 16 and the original single-row writer for schema 12. The larger case uses 500 large single-process transactions. It is a stress test. Ordinary Go verification can split into smaller processes. The previous 1M result overlapped another load. These measurements describe the fixtures on this host and are not an end-to-end CLI speed guarantee.
+
+| 1M automated observations plus 500 reviews | Schema 15 | Schema 16 |
+| --- | ---: | ---: |
+| Write time | 11,449.46 s | 291.16 s |
+| Database size | 2,824,994,816 B | 569,380,864 B |
+| Peak RSS | 43,480 KiB | 87,164 KiB |
+| Last 100 complete runs, first | 18.707 s | 6.693 s |
+| Last 100 complete runs, repeat | 14.295 s | 6.447 s |
+
+A template reference replaces repeated per-definition links. Integer evidence links reduce UID index writes. On this fixture reuse saved 1,398,610,590 of 1,448,352,889 logical bytes and compression saved a further 25,366,857 bytes. Whole-file size fell 79.8% from schema 15. It remains 10.6% above schema 12, which only stored the evidence projection. The 50% reduction target passes against schema 15 and misses against schema 12.
+
+The initial schema 16 experiment with a 32 MiB page cache and separate decoding per run took 379.20 s to write, peaked at 120,520 KiB and took 15.970 s on the repeated read. The final pass requested 16 MiB for large writes. Consecutive reads in one transaction reuse the last decoded template, recheck its digest, copy its collections and validate each run and all links. The 500 ms read goal remains unmet for 200,000 fully reconstructed observations. A summary would answer a different question.
+
+### Multiple processes
+
+Run `go test ./internal/project -run '^TestHistoryMultiGroup$' -bench '^BenchmarkHistoryMultiGroup$' -benchtime=10x -benchmem`. The fixture selects two groups of 32 among 1,000 active criteria and retries ten times per database. Three alternating samples per layout gave median times of 313.87 ms and 198.17 ms per invocation, and median sizes of 4,231,168 and 2,666,496 bytes for schemas 15 and 16. The baseline used the same fixture with the original evidence insert from executeGroup. After splitting catalog and selection bindings, two further ten-retry samples took 205 and 215 ms per invocation and occupied 2,678,784 and 2,666,496 bytes. The smoke test checks the partial snapshot, completed invocation, changed selection and corrupt shared catalog. Smaller groups can still pay for separate commits and repeated manifest checks.
+
+### Repeated 10k writes
+
+Three runs per binary in order 15, 16, 16, 15, 15, 16 gave median write times of 10.025 s and 3.042 s, with median database sizes of 29,556,736 and 6,205,440 bytes. The two-second write target remains unmet at the median. Individual schema 16 timings varied from 1.407 to 3.379 seconds. Use a dedicated machine for threshold enforcement.
+
+### Schema 16 migration and release review
+
+Repeated the Linux scale script with baseline `258382a` and the schema 16 reader. The catalog split affects new writes only. The same fixture sizes, CLI launch method, advisory eviction and five-sample medians apply. All generated outcome checks and history comparisons passed. Schema 16 added 65,536 bytes per database.
+
+| Outcomes | Load (s) | Upgrade (ms) | Peak (KiB) | First read 12 → 16 (ms) | Warm median 12 → 16 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 15k | 0.89 | 43.8 | 18,076 | 52.1 → 60.6 | 26.2 → 28.0 |
+| 1M | 71.69 | 23.3 | 92,928 | 243.9 → 256.1 | 40.9 → 43.3 |
+| 20M | 1,594.32 | 36.1 | 96,252 | 812.3 → 697.6 | 83.0 → 77.3 |
+
+The earlier 20M warm slowdown did not recur. SQLite 3.53.1 query plans on a schema 15 fixture used the criterion-time index for both the view and direct evidence queries, with no extra link lookup in that projection. The old timing alone cannot establish a join penalty. Schema 16 avoids that view for plain evidence reads. All three warm medians stayed within the 10% slowdown budget. The 1M first read missed 250 ms by 6.1 ms, and the 15k first read slowed by 16%. First-read timings are single samples.
+
+**Decision.** Accept schema 16 for release-candidate testing. Keep full validation and transactional publication. Report the remaining cold-read, full-snapshot, memory and write costs alongside the improvements. The calibration goals are not guaranteed latencies. Existing files will not shrink automatically.

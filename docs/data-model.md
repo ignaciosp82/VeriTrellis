@@ -6,7 +6,7 @@ It rejects databases created by newer schema versions. See
 [stability and compatibility](stability.md#database-schema-and-migrations)
 for the migration policy.
 
-The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Schemas 13 through 15 extend schema 12 in place.
+The [history storage decision](architecture.md#history-storage-decision) traces current reads, writes and migrations. Schemas 13 through 16 extend schema 12 in place.
 
 The first migration records the project name and initialization time.
 Version 2 adds requirements and their acceptance criteria. Each record has a
@@ -75,6 +75,21 @@ A new automated observation must link to its normalized facts. If SQLite skips a
 
 The adapter limits a snapshot to 250,000 facts and definitions, 64 MiB of accounted payloads, identifiers and run metadata, 16 MiB per payload or metadata record and 4,096 bytes per record key. These are storage guards, not process memory limits. Exceeding a limit aborts the current transaction. Checksums detect accidental changes to fact payloads and run metadata. They do not authenticate the writer. Shared definitions must match byte for byte. Each extension checks the original selection and scope again, so many small launches can cost more than a grouped run. SQL batching reduces statement overhead inside a group. It leaves the number of transactions and the duration of external commands unchanged.
 
+## Compact capture in schema 16
+
+Back up before the first write. Older readers reject version 16. The upgrade adds tables and a view without repacking prior runs. Existing rows retain their original sizes.
+
+When one command completes the entire selection of at least eight checks, the writer shares a project-local template containing scope membership, versioned definitions, selection, process order and context references. A run stores one fact with its revision, duration, exit code, ordered evidence UIDs and observed outcomes. Its header binds the template digest. Repeated cases share a result within their process. An unreported case keeps its evidence row and does not invent an observation.
+
+- `history_compact_group` identifies the process by the first evidence row, including when that case timed out.
+- `history_compact_link` uses integer evidence IDs for observed cases. The `history_automated` view resolves both encodings back to UIDs.
+- A full provider read verifies the template, fact checksum, reconstructed graph and links against evidence. Missing or changed links fail the read. Sequential reads reuse only the last decoded template within a transaction. The reader validates its digest again and copies each collection before exposing the snapshot. Ordinary CLI history lists the original evidence without decoding the graph.
+- Multiple groups retain transaction-by-transaction publication. Runs with eight or more active criteria share the active requirements and criteria independently of the selected profiles and mappings. Changing the selection reuses the same catalog. Observations remain individually addressable. Templates or catalogs above 16 MiB fall back to smaller records subject to the same snapshot limits.
+
+Evidence inserts bind up to 55 rows (990 SQL variables) and target 1 MiB of text per statement. A larger report travels alone. Returned IDs are matched by random UID regardless of row order. A missing, unexpected or repeated UID aborts publication. Groups of at least 256 checks request a 16 MiB page cache on the writing connection. Durability, foreign keys and transaction boundaries remain unchanged.
+
+Statistics count physical fact and definition records. A compact group contributes one fact even when many checks share it. Use `vt history <id>` to count attempts. Template reuse savings refer to the current encoding. They do not predict the size of the whole database.
+
 ## Fact storage and accounting
 
 Schema 15 permits per-fact compression. Upgrading does not repack existing rows. A run can contain both plain JSON and compressed facts. Back up the database before upgrading because older binaries reject the new schema.
@@ -96,7 +111,7 @@ Version 14 adds a nullable relationship without copying or rewriting the origina
 | New commands | Insert the link in the same transaction as the observed case and compatibility evidence. Multiple checks can share one observation. |
 | Imported, ambiguous or unmatched rows | Keep the original row visible with no inferred link. Never use a matching timestamp or process ID to infer an observation. |
 
-`history_evidence_link` has one entry per linked automated UID and references the corresponding normalized facts. Reopening a current database does not repeat the backfill. Status and history reads use the views from version 14 onward and the previous paths on older versions. An upgrade from version 13 takes the write lock while validating prior runs and building links. Plan time for this step on large databases.
+`history_evidence_link` has one entry per linked automated UID and references the corresponding normalized facts. Reopening a current database does not repeat the backfill. Schemas 14 and 15 use the automated view for history reads. Schema 16 reads the original evidence table directly for queries that need no link columns. An upgrade from version 13 takes the write lock while validating prior runs and building links. Plan time for this step on large databases.
 
 ### Upgrade and recovery
 

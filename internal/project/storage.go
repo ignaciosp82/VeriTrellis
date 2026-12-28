@@ -119,11 +119,15 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 		return err
 	}
 	begin := "BEGIN IMMEDIATE"
+	// query_only survives COMMIT on pooled connections. Set it for both
+	// modes before BEGIN. SQLite still enforces a read-only file handle.
+	queryMode := "PRAGMA query_only = OFF"
 	if !write {
-		if _, err := conn.ExecContext(ctx, "PRAGMA query_only = ON"); err != nil {
-			return err
-		}
+		queryMode = "PRAGMA query_only = ON"
 		begin = "BEGIN"
+	}
+	if _, err := conn.ExecContext(ctx, queryMode); err != nil {
+		return err
 	}
 	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = ON"); err != nil {
 		return err
@@ -144,7 +148,7 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 }
 
 const applicationID = 0x5654524c
-const schemaVersion = 15
+const schemaVersion = 16
 
 // The local-only ID is longer than user-configured project IDs and survives
 // renames. Two independent databases with the same project name stay isolated.
@@ -388,10 +392,9 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 			return err
 		}
 	}
-	if version < 15 {
-		// Compressed fact blocks are unreadable to older binaries. Existing
-		// JSON stays valid without a table rewrite.
-		_, err := conn.ExecContext(ctx, "PRAGMA user_version=15")
+	if version < 16 {
+		// Version 15 added a block codec without changing tables.
+		_, err := conn.ExecContext(ctx, compactLinkDDL)
 		return err
 	}
 	return nil

@@ -81,7 +81,7 @@ func TestHistoryBackfill(t *testing.T) {
 	if scalar("SELECT count(*) FROM history_automated WHERE history_run IS NOT NULL") != "2" {
 		t.Fatal("missing fresh links")
 	}
-	const v13 = `DROP VIEW history_manual; DROP VIEW history_automated; DROP TABLE history_evidence_link; DROP INDEX history_evidence_lookup; PRAGMA user_version=13;`
+	const v13 = `DROP VIEW history_manual; DROP VIEW history_automated; DROP TABLE history_compact_link; DROP TABLE history_compact_group; DROP TABLE history_evidence_link; DROP INDEX history_evidence_lookup; PRAGMA user_version=13;`
 	exec(v13)
 	before := p.ok("status", "--format", "json")
 	history := p.ok("history", "ORD-001")

@@ -1162,6 +1162,8 @@ Run untrusted code without publishing secrets. A protected job must validate the
 | Inspection | `runs`, `show`, `compare` |
 | Maintenance | `backup`, `restore`, `migrate`, `compact`, `prune`, `gc`, `rebuild` |
 
+**Compact capture.** [#242](https://github.com/ignaciosp82/VeriTrellis/issues/242) implements [EVD-024](openspec/specs/evidence/spec.md#requirement-evd-024-store-large-sqlite-groups-compactly). [Schema 16](docs/data-model.md#compact-capture-in-schema-16) batches evidence, shares immutable templates and replaces repeated UID indexes with integer links for complete large groups.
+
 **Measurements.** [#157](https://github.com/ignaciosp82/VeriTrellis/issues/157) adds [EVD-023](openspec/specs/evidence/spec.md#requirement-evd-023-verify-sqlite-history-parity-and-cost). See [history benchmarks](docs/history-benchmark.md) for workload boundaries, decision parity, results and misses.
 
 **Measurement plan.** Use 150 checks × 100 runs, 2,000 × 500 and 20,000 × 1,000. Include repeated and changing definitions, manual reviews, mixed outcomes and partial selections. Compare the previous SQLite model on documented hardware with cold and warm caches. Record disk usage, peak memory, launch costs, latency, request counts and bytes. Measure compression and deduplication separately.
