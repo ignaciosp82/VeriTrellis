@@ -169,6 +169,7 @@ Criteria that need human judgment are marked `manual: true` and recorded with
   checks reached through dependencies and explains each path.
 - `vt diff --base HEAD~1` lists affected checks, regressions and removed
   requirements between revisions.
+- `vt history status` identifies incomplete runs. Use `vt history stats` to see how much space shared definitions and compressed facts save.
 - `vt history --trend --limit 10` shows verified requirements over the total
   for each of the last commits, with regressions, recoveries, gaps and scope
   changes.
@@ -306,6 +307,8 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt evidence import`](docs/cli/evidence-import.md) | Validate and record a trusted evidence bundle. |
 | [`vt evidence keygen`](docs/cli/evidence-keygen.md) | Create a key pair for signing evidence bundles. |
 | [`vt history`](docs/cli/history.md) | Read attempts per requirement, a verification trend across revisions or flaky checks. |
+| [`vt history stats`](docs/cli/history-stats.md) | Compare logical payloads, storage savings and database size. |
+| [`vt history status`](docs/cli/history-status.md) | Inspect partial runs and synchronization support. |
 | [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |
 | [`vt report`](docs/cli/report.md) | Export states, evidence and revision comparisons. |
 | [`vt badges`](docs/cli/badges.md) | Generate SVG, Shields JSON and Markdown from verification results. |

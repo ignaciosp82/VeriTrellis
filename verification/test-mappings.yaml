@@ -1012,6 +1012,24 @@ requirements:
         tests: ["veritrellis/internal/project::TestSQLiteHistoryMigration", "veritrellis/internal/project::TestHistoryMigrationKeyset"]
       - id: EVD-020-03
         tests: ["veritrellis/cmd/vt::TestHistoryBackfill"]
+  - id: EVD-021
+    criteria:
+      - id: EVD-021-01
+        tests: ["veritrellis/internal/project::TestCompressedHistoryAttempts"]
+      - id: EVD-021-02
+        tests: ["veritrellis/internal/project::TestHistoryCompressedFrameCorruption", "veritrellis/internal/project::TestHistoryLegacyBlock", "veritrellis/internal/project::TestHistoryBlockLimits"]
+      - id: EVD-021-03
+        tests: ["veritrellis/internal/project::TestHistoryShortBatchRollback"]
+  - id: EVD-022
+    criteria:
+      - id: EVD-022-01
+        tests: ["veritrellis/cmd/vt::TestHistoryDiagnosticsEmpty"]
+      - id: EVD-022-02
+        tests: ["veritrellis/cmd/vt::TestHistoryDiagnosticsRepeated"]
+      - id: EVD-022-03
+        tests: ["veritrellis/cmd/vt::TestHistoryDiagnosticsPartial"]
+      - id: EVD-022-04
+        tests: ["veritrellis/cmd/vt::TestHistoryDiagnosticsInvalid", "veritrellis/cmd/vt::TestHistoryDiagnosticsProjectIsolation"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

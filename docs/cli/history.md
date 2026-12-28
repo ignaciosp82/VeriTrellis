@@ -104,6 +104,10 @@ Verification history for DIS-001 Reject negative discounts
 
 0 on success and 1 on error.
 
+## Storage diagnostics
+
+Use [vt history status](history-status.md) for run counts and [vt history stats](history-stats.md) for storage. For a requirement named `stats` or `status`, use `vt history -- stats` or `vt history -- status`.
+
 ## Common errors
 
 An empty history means this database has no recorded evidence for the requirement. Check the configured storage path. `--all` without `--flaky`, or `--flaky` with `--trend`, `--limit` or a requirement ID, is rejected.
