@@ -1172,6 +1172,8 @@ Run untrusted code without publishing secrets. A protected job must validate the
 
 [Advisory comparisons](docs/benchmark-comparisons.md) ([#214](https://github.com/ignaciosp82/VeriTrellis/issues/214)) reuse the grouping and migration fixtures. Measure cold requirement reads (#247), grouped memory (#248) and full snapshot validation (#249) separately. A requirement query cannot establish full snapshot performance.
 
+[Requirement reads (#247)](docs/history-benchmark.md#paired-requirement-reads-against-v0120) share a read transaction with the schema and ownership checks. From schema 11, query automated and manual evidence by requirement, retain summary validation and merge by timestamp, kind and ID before computing previous results. Earlier schemas use the detailed reader. The measured 1M cold median remains above target.
+
 Initial targets for calibration are under 500 ms for the latest 100 runs and under 250 ms for one requirement at one million outcomes, under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
 
 ## 14. First Release Scope (MVP)

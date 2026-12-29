@@ -3,6 +3,7 @@ import argparse
 from contextlib import closing
 import json
 import os
+import platform
 from pathlib import Path
 import resource
 import sqlite3
@@ -81,7 +82,30 @@ def validate(path, schema, checks, runs):
                       f"unexpected links for legacy evidence in {table}")
 
 
-def measure(base, head, scale):
+def paired_reads(root, reference, current, expected):
+    """Alternate binaries on the same upgraded fixture, checking every response."""
+    result = {"platform": platform.platform(), "cpus": os.cpu_count(),
+              "python": platform.python_version()}
+    path = root / ".veritrellis/state.db"
+    for mode, repeats in (("cold", 12), ("warm", 20)):
+        samples = {"reference": [], "current": []}
+        builds = [("reference", reference), ("current", current)]
+        for turn in range(repeats):
+            for name, binary in (builds if turn % 2 == 0 else reversed(builds)):
+                if mode == "cold":
+                    with path.open("rb") as f:
+                        os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+                start = CLOCK()
+                output = subprocess.check_output(
+                    [binary, "history", "--format", "json", "BEN-1"], cwd=root)
+                samples[name].append(1000 * (CLOCK() - start))
+                check(json.loads(output) == expected, f"{name} history mismatch")
+        result[mode] = {"samples_ms": samples,
+                        "median_ms": {k: statistics.median(v) for k, v in samples.items()}}
+    return result
+
+
+def measure(base, head, scale, reference=None):
     checks, runs = SCALES[scale]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -114,6 +138,8 @@ def measure(base, head, scale):
                 check(json.loads(output) == baseline, "CLI history mismatch")
             result[str(schema)] = dict(bytes=path.stat().st_size, cold_ms=samples[0],
                                        warm_ms=statistics.median(samples[1:]))
+        if reference is not None:
+            result["paired"] = paired_reads(root, reference, head, baseline)
         result["peak_kib"] = max(resource.getrusage(who).ru_maxrss for who in
                                  (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
         return result
@@ -124,5 +150,7 @@ if __name__ == "__main__":
     parser.add_argument("baseline", type=Path)
     parser.add_argument("current", type=Path)
     parser.add_argument("--scale", choices=SCALES, default="15k")
+    parser.add_argument("--reference", type=Path, help="also compare cold and warm reads against a schema 16 binary")
     args = parser.parse_args()
-    print(json.dumps(measure(args.baseline.resolve(), args.current.resolve(), args.scale)))
+    print(json.dumps(measure(args.baseline.resolve(), args.current.resolve(), args.scale,
+                             args.reference.resolve() if args.reference else None)))
