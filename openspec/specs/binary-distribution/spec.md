@@ -51,3 +51,12 @@ VeriTrellis SHALL package LICENSE and THIRD_PARTY_NOTICES.txt with each native e
 - **WHEN** a release archive is checked
 - **THEN** the project license and target-specific Go and dependency notices must match the expected documents
 - **AND** missing or modified documents fail the check.
+
+### Requirement: DST-005 Restrict publication to verified assets
+
+The release workflow SHALL publish only the exact verified archive set and its manifest.
+
+#### Scenario: DST-005-01 Reject unexpected assets
+
+- **WHEN** a local release directory or the uploaded draft includes an unexpected asset
+- **THEN** publication stops without deleting the unexpected asset

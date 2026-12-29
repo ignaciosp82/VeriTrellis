@@ -341,6 +341,10 @@ requirements:
     criteria:
       - id: CI-001-01
         tests: [ci-check-selection]
+  - id: DST-005
+    criteria:
+      - id: DST-005-01
+        tests: [release-package]
   - id: DST-004
     criteria:
       - id: DST-004-01
@@ -1048,6 +1052,12 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestCompactGroupAudit", "veritrellis/internal/project::TestCompactLinkIntegrity"]
       - id: EVD-024-04
         tests: ["veritrellis/internal/project::TestHistoryMultiGroup"]
+  - id: EVD-025
+    criteria:
+      - id: EVD-025-01
+        tests: ["veritrellis/internal/project::TestHistoryStorageWorkload", "veritrellis/internal/project::TestCompactLinkIntegrity"]
+      - id: EVD-025-02
+        tests: ["veritrellis/internal/project::TestHistoryProjectKeyLimit"]
   - id: SUG-001
     criteria:
       - id: SUG-001-01

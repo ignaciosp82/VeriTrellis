@@ -22,12 +22,24 @@ type capturedEvidence struct {
 	context historyContext
 }
 
-func beginHistoryCapture(ctx context.Context, conn *sql.Conn, cfg configuration, plans []VerificationPlan, started time.Time) (*historyCapture, error) {
-	project := cfg.Project.ID
+// Use the same key bounds for publication and diagnostics as for reads.
+func historyProjectID(ctx context.Context, conn *sql.Conn, project string) (string, error) {
 	if project == "" {
-		if err := conn.QueryRowContext(ctx, "SELECT uid FROM history_local_project WHERE id=1").Scan(&project); err != nil {
-			return nil, err
+		if err := conn.QueryRowContext(ctx, `SELECT CASE WHEN typeof(uid)='text' AND length(CAST(uid AS BLOB)) BETWEEN 1 AND ? THEN uid ELSE '' END
+ FROM history_local_project WHERE id=1`, historyMaxKey).Scan(&project); err != nil {
+			return "", err
 		}
+	}
+	if err := historyKeys(project); err != nil {
+		return "", err
+	}
+	return project, nil
+}
+
+func beginHistoryCapture(ctx context.Context, conn *sql.Conn, cfg configuration, plans []VerificationPlan, started time.Time) (*historyCapture, error) {
+	project, err := historyProjectID(ctx, conn, cfg.Project.ID)
+	if err != nil {
+		return nil, err
 	}
 	capture := &historyCapture{checks: make(map[string]historyCheck, len(plans))}
 	h := &capture.definitions

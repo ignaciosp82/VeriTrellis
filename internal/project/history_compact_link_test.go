@@ -39,9 +39,13 @@ func TestCompactLinkIntegrity(t *testing.T) {
 		Results:   map[string]caseObservation{uid(2): {ProcessID: uid(1), CaseID: "case", Outcome: "PASSED"}},
 		Evidence:  make(map[string]evidenceLink),
 	}
+	cv := h.Criteria.retain(key.Project, criterionVersion{RequirementID: "local:1", CriterionID: "local:1"})
+	pv := h.Profiles.retain(key.Project, historyProfile{Name: "local"})
+	mv := h.Mappings.retain(key.Project, historyMapping{CriterionVersion: cv, ProfileVersion: pv, CaseID: "case"})
+	contextID := h.Contexts.retain(key.Project, historyContext{Approval: "plan"})
 	var links []compactLink
 	for i := 2; i <= last; i++ {
-		h.Evidence[uid(i)] = evidenceLink{ResultID: uid(2)}
+		h.Evidence[uid(i)] = evidenceLink{ResultID: uid(2), CriterionVersion: cv, MappingVersion: mv, ContextVersion: contextID}
 		links = append(links, compactLink{int64(i), 2})
 	}
 	store := func() error {
@@ -75,6 +79,12 @@ func TestCompactLinkIntegrity(t *testing.T) {
 	}
 	if err := validate(); err != nil {
 		t.Fatal(err)
+	}
+	// Titles, file moves and retirement do not retroactively change local identities.
+	exec("UPDATE requirement SET source='moved', title='Renamed', retired=1")
+	exec("UPDATE criterion SET title='Updated', retired=1")
+	if err := validate(); err != nil {
+		t.Fatalf("rejected historical identity after a move: %v", err)
 	}
 	var count int
 	if err := db.QueryRow(`SELECT count(*) FROM history_automated WHERE
