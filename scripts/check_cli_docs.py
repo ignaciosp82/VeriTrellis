@@ -1,5 +1,7 @@
 """Check the published CLI index, argument lists, links and safe examples."""
+from contextlib import closing
 import json
+import sqlite3
 import os
 from pathlib import Path
 import re
@@ -58,7 +60,7 @@ def check_reference(binary):
             raise ValueError(f"{name}: parser flags {actual} differ from help {flags}")
 
     check_skill(commands)
-    check_stability(commands)
+    check_stability(commands, binary)
     check_links(ROOT / "README.md")
     for page in (ROOT / "examples").glob("*/README.md"):
         check_links(page)
@@ -93,7 +95,7 @@ def check_skill(commands):
         check_links(page)
 
 
-def check_stability(commands):
+def check_stability(commands, binary):
     """Keep the stability inventory in step with the surfaces it promises."""
     page = read(DOCS / "stability.md")
     inventory = page.split("## Current inventory")[1]
@@ -114,7 +116,13 @@ def check_stability(commands):
         tools = set(re.findall(pattern, read(ROOT / "internal/localmcp" / source)))
         if not tools or set(re.findall(r"`([a-z_]+)`", listed(label))) != tools:
             raise ValueError(f"stability {label}: expected {sorted(tools)}")
-    schema = re.search(r"^const schemaVersion = (\d+)$", read(ROOT / "internal/project/storage.go"), re.MULTILINE).group(1)
+    # Verify the schema actually created by the CLI regardless of build tags
+    # or the source file that declares the storage version.
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([binary, "init"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+        uri = (Path(tmp) / ".veritrellis/state.db").as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            schema = str(db.execute("PRAGMA user_version").fetchone()[0])
     if listed("Database schema version") != schema + ".":
         raise ValueError(f"stability database schema: expected {schema}")
     bundle = re.search(r'BundleSchema\s+= "([^"]+)"', read(ROOT / "internal/project/evidence_bundle.go")).group(1)
