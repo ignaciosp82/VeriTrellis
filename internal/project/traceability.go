@@ -121,14 +121,25 @@ func InspectRequirement(ctx context.Context, root, id string) (RequirementDetail
 }
 
 func readRequirementHistory(ctx context.Context, root, database, id string, includeRetired bool) (RequirementDetails, error) {
+	var result RequirementDetails
+	err := withHistoryReader(ctx, root, database, func(conn *sql.Conn, version int) error {
+		item, err := readRequirement(ctx, conn, id, version >= 6 && !includeRetired)
+		if err != nil {
+			return err
+		}
+		result = item
+		return readCriterionHistory(ctx, conn, version, result.Criteria)
+	})
+	return result, err
+}
+
+func withHistoryReader(ctx context.Context, root, database string, read func(*sql.Conn, int) error) error {
 	db, err := openReadOnlyDatabase(root, database)
 	if err != nil {
-		return RequirementDetails{}, fmt.Errorf("open project database: %w", err)
+		return fmt.Errorf("open project database: %w", err)
 	}
 	defer db.Close()
-
-	var result RequirementDetails
-	err = databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
+	return databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
 		version, err := databaseVersion(ctx, conn, false)
 		if err != nil {
 			return err
@@ -136,13 +147,8 @@ func readRequirementHistory(ctx context.Context, root, database, id string, incl
 		if version < 2 {
 			return errors.New("import requirements with vt requirements import --apply first")
 		}
-		result, err = readRequirement(ctx, conn, id, version >= 6 && !includeRetired)
-		if err != nil {
-			return err
-		}
-		return readCriterionHistory(ctx, conn, version, result.Criteria)
+		return read(conn, version)
 	})
-	return result, err
 }
 
 func readCriterionHistory(ctx context.Context, conn *sql.Conn, version int, criteria []CriterionDetails) error {
@@ -202,16 +208,26 @@ func batchIDs(batch map[int64][]*CriterionDetails) []any {
 	return ids
 }
 
-func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly bool) (RequirementDetails, error) {
+func requirementHeader(ctx context.Context, conn *sql.Conn, id string, activeOnly, brief bool) (RequirementDetails, error) {
 	var result RequirementDetails
 	filter := activeFilter(activeOnly)
+	columns := "body, source, line"
+	if brief {
+		columns = "'', '', 0"
+	}
 	err := conn.QueryRowContext(ctx, `
-		SELECT id, coalesce(external_id, 'local:' || id), title, body, source, line
+		SELECT id, coalesce(external_id, 'local:' || id), title, `+columns+`
 		FROM requirement WHERE (external_id = ? OR (external_id IS NULL AND 'local:' || id = ?))`+filter, id, id).
 		Scan(&result.rowID, &result.ID, &result.Title, &result.Body, &result.Source, &result.Line)
 	if errors.Is(err, sql.ErrNoRows) {
 		return RequirementDetails{}, fmt.Errorf("unknown requirement %q", id)
 	}
+	return result, err
+}
+
+func readRequirement(ctx context.Context, conn *sql.Conn, id string, activeOnly bool) (RequirementDetails, error) {
+	filter := activeFilter(activeOnly)
+	result, err := requirementHeader(ctx, conn, id, activeOnly, false)
 	if err != nil {
 		return RequirementDetails{}, err
 	}
@@ -274,14 +290,9 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDeta
 				rows.Close()
 				return err
 			}
-			var err error
-			if evidence.Scan, err = decodeScan(scan); err != nil {
+			if err := evidence.decodeSummaries(scan, mutation); err != nil {
 				rows.Close()
-				return fmt.Errorf("evidence %d has an unreadable scan summary: %w", evidence.ID, err)
-			}
-			if evidence.Mutation, err = decodeMutation(mutation); err != nil {
-				rows.Close()
-				return fmt.Errorf("evidence %d has an unreadable mutation summary: %w", evidence.ID, err)
+				return err
 			}
 			for _, target := range batch[criterion] {
 				target.Evidence = append(target.Evidence, evidence)
@@ -290,6 +301,17 @@ func readEvidence(ctx context.Context, conn *sql.Conn, criteria []*CriterionDeta
 		if err := rows.Err(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (e *HistoricalEvidence) decodeSummaries(scan, mutation string) error {
+	var err error
+	if e.Scan, err = decodeScan(scan); err != nil {
+		return fmt.Errorf("evidence %d has an unreadable scan summary: %w", e.ID, err)
+	}
+	if e.Mutation, err = decodeMutation(mutation); err != nil {
+		return fmt.Errorf("evidence %d has an unreadable mutation summary: %w", e.ID, err)
 	}
 	return nil
 }

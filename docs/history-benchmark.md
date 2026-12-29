@@ -121,3 +121,41 @@ Repeated the Linux scale script with baseline `258382a` and the schema 16 reader
 The earlier 20M warm slowdown did not recur. SQLite 3.53.1 query plans on a schema 15 fixture used the criterion-time index for both the view and direct evidence queries, with no extra link lookup in that projection. The old timing alone cannot establish a join penalty. Schema 16 avoids that view for plain evidence reads. All three warm medians stayed within the 10% slowdown budget. The 1M first read missed 250 ms by 6.1 ms, and the 15k first read slowed by 16%. First-read timings are single samples.
 
 **Decision.** Accept schema 16 for release-candidate testing. Keep full validation and transactional publication. Report the remaining cold-read, full-snapshot, memory and write costs alongside the improvements. The calibration goals are not guaranteed latencies. Existing files will not shrink automatically.
+
+## Paired requirement reads against v0.12.0
+
+[#247](https://github.com/ignaciosp82/VeriTrellis/issues/247) · [Raw timings and runner metadata](history-reads-247.json)
+
+For schema 11 and later, `vt history <id>` reads a small requirement header and two streams of evidence. The SQLite plans on the 15k and 1M fixtures used the requirement/criterion and criterion/time indexes. Full traceability details still use the original reader. The new path avoids collecting bodies, execution contexts and manual descriptions. It retains summary decoding and numeric and identity checks. No extra index, write work or database migration is required.
+
+Median wall time in milliseconds for the whole CLI call, including JSON output. Each row pools three series of 12 cold and 20 warm pairs per binary. A negative change means a shorter time.
+
+| Outcomes | Cold v0.12.0 | Cold #247 | Change | Warm v0.12.0 | Warm #247 | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 15k | 64.55 | 56.78 | −12.0% | 23.21 | 23.66 | +2.0% |
+| 1M | 310.88 | 276.05 | −11.2% | 62.40 | 57.23 | −8.3% |
+| 20M | 976.06 | 1003.93 | +2.9% | 97.97 | 79.79 | −18.6% |
+
+**The 250 ms cold target at 1M remains open.** Candidate cold medians there were 224, 340 and 276 ms. The 20M cold direction changed between series. In a separate Linux trace at 20M the baseline issued 2,093 pread64 calls and the candidate 2,094. Narrower columns reduce materialization but still require scattered table pages. Avoid attributing the entire timing difference to the code on a shared runner. All pooled warm slowdowns stayed below 10%.
+
+### Reproduce a paired series
+
+Use the reproduction environment above. Build the schema 12 seeder from 258382a, the reference from v0.12.0 and the candidate from this checkout with Go 1.27.5, CGO disabled and `-buildvcs=false`. The measurements used Linux amd64, four CPUs of quota, 32 GiB memory, overlay storage and Python SQLite 3.53.1.
+
+```bash
+set -eu
+export CGO_ENABLED=0
+work=$(mktemp -d)
+for ref in 258382a v0.12.0; do
+  mkdir "$work/$ref"
+  git archive "$ref" | tar -x -C "$work/$ref"
+  (cd "$work/$ref" && go build -buildvcs=false -o "$work/$ref/vt" ./cmd/vt)
+done
+go build -buildvcs=false -o "$work/current" ./cmd/vt
+for scale in 15k 1M 20M; do
+  python -B scripts/benchmark_history.py "$work/258382a/vt" "$work/current" \
+    --reference "$work/v0.12.0/vt" --scale "$scale" > "$work/$scale.json"
+done
+```
+
+The optional reference must read schema 16. The script compares parsed JSON with the legacy response on every call. It alternates which binary starts each pair and requests file eviction before each cold call. For the published series we prepared and validated all three databases first, then reused each upgraded file for three calls to `paired_reads` without concurrent ingestion. The first series ran in ascending scale order and the next two in descending order. These fixtures contain migrated evidence. See `TestHistoryQueryParity` for compact and legacy semantics, and `TestRequirementHistoryProjection` for malformed records and schema boundaries.
