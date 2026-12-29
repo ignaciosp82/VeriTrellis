@@ -29,8 +29,17 @@ func (h historyModel) validateProcesses(selected map[string]map[historyCheck]boo
 		Run   string
 		Check historyCheck
 	}
-	owner := make(map[assignment]string)
-	observations := make(map[[2]string]string)
+	checks := 0
+	for _, p := range h.Processes {
+		checks += len(p.Checks)
+	}
+	limit := 0
+	for _, selection := range selected {
+		limit += len(selection)
+	}
+	checks = min(checks, limit)
+	owner := make(map[assignment]string, checks)
+	observations := make(map[[2]string]string, checks)
 	for id, p := range h.Processes {
 		if id == "" || p.Duration < 0 || len(p.Checks) == 0 {
 			return fmt.Errorf("invalid process %q", id)
@@ -57,7 +66,7 @@ func (h historyModel) validateProcesses(selected map[string]map[historyCheck]boo
 		}
 		observations[key] = id
 	}
-	linked := make(map[assignment]bool)
+	linked := make(map[assignment]bool, min(checks, len(h.Evidence)))
 	for uid, link := range h.Evidence {
 		result, ok := h.Results[link.ResultID]
 		run := h.Processes[result.ProcessID].RunID

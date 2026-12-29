@@ -498,7 +498,9 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 	for rows.Next() {
 		var kind, id string
 		var shared bool
-		var payload, checksum []byte
+		// All codecs consume bytes before the next row. Retained templates
+		// own decoded Go values, never the driver's buffer.
+		var payload, checksum sql.RawBytes
 		if err := rows.Scan(&shared, &kind, &id, &payload, &checksum); err != nil {
 			return historyModel{}, err
 		}
@@ -549,6 +551,7 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 		if err := validateCompactLinks(ctx, conn, key, h); err != nil {
 			return historyModel{}, err
 		}
+		packed.remember(cache, key.Project)
 		return h, nil
 	}
 	if err := validateSnapshot(key, h); err != nil {

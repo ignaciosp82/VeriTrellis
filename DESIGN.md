@@ -1176,6 +1176,8 @@ Run untrusted code without publishing secrets. A protected job must validate the
 
 The [physical layout experiment for #247](docs/history-layouts.md) compares schema 16 with a covering index and two clustered keys. The [native short-key prototype](docs/native-history.md) improves cold requirement reads but regresses grouped writes and snapshot validation. Production stays on schema 16. The experimental build owns a distinct application ID. Signed imports in both layouts require one affected row per new record to prevent [partial imports (#253)](https://github.com/ignaciosp82/VeriTrellis/issues/253).
 
+For [sequential snapshot reads](docs/history-benchmark.md#sequential-snapshot-validation-249), a transaction retains at most one validated compact template and its selection index. A matching project and freshly verified digest allow reuse only after a complete snapshot has passed link validation. Every visitor owns its mutable collections. Changes to run validation must cover both the full and cached paths.
+
 Initial targets for calibration are under 500 ms for the latest 100 runs and under 250 ms for one requirement at one million outcomes, under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
 
 ## 14. First Release Scope (MVP)
