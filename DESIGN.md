@@ -1174,6 +1174,8 @@ Run untrusted code without publishing secrets. A protected job must validate the
 
 [Requirement reads (#247)](docs/history-benchmark.md#paired-requirement-reads-against-v0120) share a read transaction with the schema and ownership checks. From schema 11, query automated and manual evidence by requirement, retain summary validation and merge by timestamp, kind and ID before computing previous results. Earlier schemas use the detailed reader. The measured 1M cold median remains above target.
 
+The [physical layout experiment for #247](docs/history-layouts.md) compares schema 16 with a covering index and two clustered keys. The short (criterion, ID) key warrants native testing. Its explicit ID requirement and the loss of the time index preclude a direct replacement. Production still uses schema 16.
+
 Initial targets for calibration are under 500 ms for the latest 100 runs and under 250 ms for one requirement at one million outcomes, under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
 
 ## 14. First Release Scope (MVP)

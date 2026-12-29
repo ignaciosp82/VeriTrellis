@@ -171,3 +171,12 @@ CI SHALL publish advisory comparisons for grouping and SQLite history with runne
 
 - **WHEN** a benchmark fails its functional checks
 - **THEN** the job fails without publishing a successful report
+
+### Requirement: CI-014 Compare SQLite storage layouts
+
+The opt-in history experiment SHALL compare identical logical data on temporary databases and record time, memory and storage costs.
+
+#### Scenario: CI-014-01 Reject invalid layout comparisons
+
+- **WHEN** a candidate violates database integrity or changes history
+- **THEN** the comparison fails before reporting performance results
