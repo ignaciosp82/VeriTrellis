@@ -219,3 +219,9 @@ selector = "grouping-equivalence"
 command = ["python", "-B", "scripts/benchmark_grouping.py", "--quick", "--packages", "2", "--tests", "4"]
 evidence_type = "test"
 timeout_seconds = 300
+
+[profiles.benchmark-comparison]
+selector = "benchmark-comparison"
+command = ["python", "-B", "scripts/test_compare_benchmarks.py"]
+evidence_type = "test"
+timeout_seconds = 60

@@ -846,6 +846,12 @@ requirements:
         tests: ["ci-check-selection"]
       - id: CI-011-02
         tests: ["ci-check-selection"]
+  - id: CI-013
+    criteria:
+      - id: CI-013-01
+        tests: ["benchmark-comparison"]
+      - id: CI-013-02
+        tests: ["benchmark-comparison"]
   - id: CI-012
     criteria:
       - id: CI-012-01

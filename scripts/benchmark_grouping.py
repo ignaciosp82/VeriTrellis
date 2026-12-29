@@ -124,7 +124,7 @@ class Project:
         summary = re.search(r"Ran (\d+) distinct check commands? for (\d+) checks?", text)
         if not summary:
             raise RuntimeError("the run did not finish:\n" + text[-4000:])
-        return {"commands": int(summary[1]), "checks": int(summary[2]), "seconds": round(elapsed, 1),
+        return {"commands": int(summary[1]), "checks": int(summary[2]), "seconds": round(elapsed, 6),
                 "peak_mib": round(peak[0] / 2**20) if sampler else None}
 
     def results(self):
@@ -283,7 +283,13 @@ def exercise(project, checks, criteria, standalone, grouped, expected_commands):
     return {"standalone": before, "grouped": after, "isolated": isolated, "changed": changed, "comparison": states}
 
 
-def measure(project, layouts, repeat):
+def check_sample(project, result, expected, commands):
+    require(result["checks"] == len(expected) and result["commands"] == commands,
+            "measured workload changed")
+    require(project.results() == expected, "measured outcomes changed")
+
+
+def measure(project, layouts, repeat, expected=None, commands=None):
     """Time each layout with an empty and with a filled Go build cache."""
     rows = []
     with tempfile.TemporaryDirectory(prefix="vt-bench-cache-", ignore_cleanup_errors=True) as directory:
@@ -298,6 +304,8 @@ def measure(project, layouts, repeat):
                     project.env["GOCACHE"] = str(target)
                     project.use(configuration, f"Measure {name}")
                     result = dict(project.run("--all"), layout=name, cache=cache)
+                    if expected is not None:
+                        check_sample(project, result, expected, commands if name == "grouped" else len(expected))
                     print(json.dumps(result), flush=True)
                     rows.append(result)
                     if cache == "cold":
@@ -308,6 +316,7 @@ def measure(project, layouts, repeat):
             runs = [row for row in rows if (row["cache"], row["layout"]) == (cache, name)]
             memory = [row["peak_mib"] for row in runs if row["peak_mib"] is not None]
             summary.append({"cache": cache, "layout": name, "checks": runs[0]["checks"], "commands": runs[0]["commands"],
+                            "samples_s": [row["seconds"] for row in runs],
                             "seconds": statistics.median(row["seconds"] for row in runs),
                             "range": [min(row["seconds"] for row in runs), max(row["seconds"] for row in runs)],
                             "peak_mib": max(memory) if memory else None, "runs": len(runs)})
@@ -382,7 +391,9 @@ def main():
             report["configuration_lines"] = {"standalone": len(standalone.splitlines()), "grouped": len(grouped.splitlines())}
             report["equivalence"] = exercise(project, checks, criteria, standalone, grouped, commands)
             if not args.quick:
-                report["measurements"] = measure(project, {"standalone": standalone, "grouped": grouped}, args.repeat)
+                expected = {(criteria[s][1], s): [outcome] for _, s, outcome, _ in checks}
+                report["measurements"] = measure(project, {"standalone": standalone, "grouped": grouped},
+                                                 args.repeat, expected, commands)
     text = json.dumps(report, indent=2)
     if args.output:
         args.output.write_text(text + "\n", encoding="utf-8")

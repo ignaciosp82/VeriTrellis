@@ -1,0 +1,50 @@
+name: Advisory benchmarks
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: History outcomes per migration
+        type: choice
+        options: ['15k', '1M', '20M']
+        default: '15k'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      CGO_ENABLED: '0'
+      SEED: 258382a151c22f78caea906f799ff8288dc2adb7
+      BASE: 55f59c42bcdb1d8c3da1d8778e2d7efcce14cf43
+      SCALE: ${{ inputs.scale }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest
+      - name: Build identical toolchain inputs
+        run: |
+          for ref in "$SEED" "$BASE" "$GITHUB_SHA"; do
+            dir=$(mktemp -d)
+            git archive "$ref" | tar -x -C "$dir"
+            (cd "$dir" && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/$ref" ./cmd/vt)
+          done
+      - name: Compare verified workloads
+        run: |
+          python -B scripts/test_compare_benchmarks.py
+          python -B scripts/compare_benchmarks.py "$RUNNER_TEMP/$SEED" "$RUNNER_TEMP/$BASE" "$RUNNER_TEMP/$GITHUB_SHA" "$RUNNER_TEMP/report.json" --scale "$SCALE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmarks-${{ github.sha }}
+          path: ${{ runner.temp }}/report.json
+          if-no-files-found: error

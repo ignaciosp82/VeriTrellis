@@ -6,48 +6,17 @@ Planned work lives in [GitHub milestones](https://github.com/ignaciosp82/VeriTre
 
 Issues without a milestone are [unscheduled](https://github.com/ignaciosp82/VeriTrellis/issues?q=is%3Aissue%20is%3Aopen%20no%3Amilestone). Released versions are listed in [DESIGN.md, Section 16](DESIGN.md#16-delivery-history) and on the [releases page](https://github.com/ignaciosp82/VeriTrellis/releases).
 
-### [v0.12.0](https://github.com/ignaciosp82/VeriTrellis/milestone/8) — Local SQLite history
+### [v0.13.0](https://github.com/ignaciosp82/VeriTrellis/milestone/11) — Trust, privacy and performance
 
-Keep history offline and preserve every attempt. See the [storage design](DESIGN.md#1318-persistent-verification-history) and [package and transaction review](openspec/changes/archive/2026-12-26-plan-history-delivery/design.md).
-
-1. Start with #209 and #158. Protect grouped attribution (#206) before #148, check importer compatibility (#220) before #149 and record a baseline (#213) before storage changes. Run coverage, race and dependency checks (#202, #207, #208) in parallel.
-2. Define identities and versioned facts (#146–#151) before the provider contract (#152). Document ownership (#211) while implementing SQLite (#153). Prove rollback (#205) before merging the migration (#154).
-3. Measure compression and batching (#155–#157). Release after checking project isolation, data minimization, legacy provenance, retry counts, matching and query parity, recovery and documentation (#212).
-
-| Issue | Planned work | Priority |
-| --- | --- | --- |
-| [#146](https://github.com/ignaciosp82/VeriTrellis/issues/146) | Define the historical storage domain model | High |
-| [#147](https://github.com/ignaciosp82/VeriTrellis/issues/147) | Assign stable identities to verification runs and retries | High |
-| [#148](https://github.com/ignaciosp82/VeriTrellis/issues/148) | Separate process executions, case results and criterion evidence | High |
-| [#149](https://github.com/ignaciosp82/VeriTrellis/issues/149) | Version requirements, criteria and historical scope | High |
-| [#150](https://github.com/ignaciosp82/VeriTrellis/issues/150) | Version profiles, mappings and execution contexts | High |
-| [#151](https://github.com/ignaciosp82/VeriTrellis/issues/151) | Deduplicate immutable history objects by project and content | High |
-| [#152](https://github.com/ignaciosp82/VeriTrellis/issues/152) | Define the history provider interface and capability contract | High |
-| [#153](https://github.com/ignaciosp82/VeriTrellis/issues/153) | Implement the normalized SQLite history provider | High |
-| [#154](https://github.com/ignaciosp82/VeriTrellis/issues/154) | Migrate existing SQLite evidence without losing provenance | High |
-| [#155](https://github.com/ignaciosp82/VeriTrellis/issues/155) | Compress history blocks and batch writes without losing attempts | Medium |
-| [#156](https://github.com/ignaciosp82/VeriTrellis/issues/156) | Report history storage statistics and diagnostics | Medium |
-| [#157](https://github.com/ignaciosp82/VeriTrellis/issues/157) | Benchmark historical storage and verify functional parity | High |
-| [#245](https://github.com/ignaciosp82/VeriTrellis/issues/245) | Check compact evidence attribution and release assets | High |
-| [#242](https://github.com/ignaciosp82/VeriTrellis/issues/242) | Review SQLite write and disk overhead before release | High |
-| [#158](https://github.com/ignaciosp82/VeriTrellis/issues/158) | Define the distributed history threat model and security guarantees | High |
-| [#202](https://github.com/ignaciosp82/VeriTrellis/issues/202) | Report cross-package coverage and detect regressions in CI | Medium |
-| [#205](https://github.com/ignaciosp82/VeriTrellis/issues/205) | Test SQLite migration rollback and evidence integrity | High |
-| [#206](https://github.com/ignaciosp82/VeriTrellis/issues/206) | Test execution safety and evidence attribution across grouped runs | High |
-| [#207](https://github.com/ignaciosp82/VeriTrellis/issues/207) | Run Go race detection in a dedicated CI job | High |
-| [#208](https://github.com/ignaciosp82/VeriTrellis/issues/208) | Review static analysis and dependency checks in CI | Medium |
-| [#209](https://github.com/ignaciosp82/VeriTrellis/issues/209) | Map internal package dependencies and define history boundaries | High |
-| [#211](https://github.com/ignaciosp82/VeriTrellis/issues/211) | Document architecture decisions and persistence ownership | Medium |
-| [#212](https://github.com/ignaciosp82/VeriTrellis/issues/212) | Audit CLI examples, documentation and OpenSpec consistency | Medium |
-| [#213](https://github.com/ignaciosp82/VeriTrellis/issues/213) | Establish reproducible runtime and resource baselines | Medium |
-| [#220](https://github.com/ignaciosp82/VeriTrellis/issues/220) | Check importer compatibility with OpenSpec CLI 2.4.2 | Medium |
-
-### [v0.13.0](https://github.com/ignaciosp82/VeriTrellis/milestone/11) — Trust and privacy
+Start with [advisory comparisons](docs/benchmark-comparisons.md) against [v0.12.0](docs/releases/v0.12.0.md). Use #214 to measure #247–#249 before changing storage or validation.
 
 Apply the threat model from #158 to local fixtures before enabling any remote provider. Define roles and credentials before signing. Test isolation, revocation, redaction, audit records and MCP permissions together. Review extraction under #210 only where #148 and #152 show a concrete need. Publish performance comparisons against #157.
 
 | Issue | Planned work | Priority |
 | --- | --- | --- |
+| [#247](https://github.com/ignaciosp82/VeriTrellis/issues/247) | Reduce SQLite cold read latency | High |
+| [#248](https://github.com/ignaciosp82/VeriTrellis/issues/248) | Reduce grouped verification peak memory | High |
+| [#249](https://github.com/ignaciosp82/VeriTrellis/issues/249) | Speed up full history validation | High |
 | [#159](https://github.com/ignaciosp82/VeriTrellis/issues/159) | Model history roles and enforce provider security capabilities | High |
 | [#160](https://github.com/ignaciosp82/VeriTrellis/issues/160) | Resolve history credentials securely and redact secrets | High |
 | [#161](https://github.com/ignaciosp82/VeriTrellis/issues/161) | Bind signed history manifests to run identity and provenance | High |
