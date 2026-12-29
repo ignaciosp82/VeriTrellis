@@ -175,6 +175,7 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 	}
 	if timer == nil && schema == schemaVersion {
 		checkCompactCorruption(b, db, keys[0])
+		checkSequentialCorruption(b, db, keys[0], keys[1])
 	}
 	must(db.Close())
 	info, err := os.Stat(filepath.Join(root, "history.db"))

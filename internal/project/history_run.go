@@ -23,9 +23,13 @@ func startHistoryRun(project, scope string, selection []historyCheck, attempt in
 	}}
 }
 
+func (r historyRun) validTiming() bool {
+	return r.Attempt >= 1 && !r.Started.IsZero() && !r.Ended.IsZero() && !r.Ended.Before(r.Started)
+}
+
 // index validates terminal facts and returns the tuples eligible for evidence.
 func (r historyRun) index(id string, members map[string]bool, mappings versions[historyMapping]) (map[historyCheck]bool, error) {
-	if id == "" || members == nil || r.Attempt < 1 || r.Started.IsZero() || r.Ended.IsZero() || r.Ended.Before(r.Started) {
+	if id == "" || members == nil || !r.validTiming() {
 		return nil, fmt.Errorf("invalid history run %q", id)
 	}
 	selected := make(map[historyCheck]bool, len(r.Selection))

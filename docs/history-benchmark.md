@@ -161,3 +161,59 @@ done
 ```
 
 The optional reference must read schema 16. The script compares parsed JSON with the legacy response on every call. It alternates which binary starts each pair and requests file eviction before each cold call. For the published series we prepared and validated all three databases first, then reused each upgraded file for three calls to `paired_reads` without concurrent ingestion. The first series ran in ascending scale order and the next two in descending order. These fixtures contain migrated evidence. See `TestHistoryQueryParity` for compact and legacy semantics, and `TestRequirementHistoryProjection` for malformed records and schema boundaries.
+
+## Sequential snapshot validation (#249)
+
+Use the schema 16 million-outcome export in [the native fixture instructions](native-history.md#reproduction).
+Keep the same closed file for both binaries. Copy only the replay harness into
+a clean v0.12.0 tree. Run from the repository root with `work` pointing to
+the fixture directory.
+
+```bash
+set -eu
+export CGO_ENABLED=0 VT_BENCH_REPLAY="$work/16/.veritrellis/state.db"
+base=$(mktemp -d)
+git archive v0.12.0 | tar -x -C "$base"
+cp internal/project/history_replay_test.go "$base/internal/project/"
+(cd "$base" && go test -buildvcs=false -c -o "$work/baseline" ./internal/project)
+go test -buildvcs=false -c -o "$work/head" ./internal/project
+for bin in baseline head head baseline baseline head; do
+  echo "$bin"
+  python3 -c 'import resource,subprocess,sys
+subprocess.run(sys.argv[1:], check=True)
+print("Peak KiB", resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)' \
+    "$work/$bin" -test.run='^$' -test.bench=SnapshotReplay -test.benchtime=1x -test.benchmem
+done
+```
+
+Each process discovers the latest 100 sequentially inserted group keys outside
+the timer. Each pass opens a new connection, visits 200,000 outcomes in a
+single read transaction and closes the connection. First means first in that
+process. OS pages were not evicted. Allocation totals cover both passes.
+Peak RSS covers the whole process. This fixture has a stable template across
+the last 100 runs. Alternating templates and isolated reads cannot expect the
+same benefit.
+
+The baseline CPU profile attributed 25% cumulatively to model validation and
+19% to compact link validation. The reader now reuses the validated selection
+for one template and avoids an extra copy of transient SQL blobs. It still
+hashes the bytes and checks each run, observation and database link. Link
+validation accounted for about 35% of candidate CPU samples. Profiles were
+collected separately from the timing runs.
+
+Linux 6.18.64 amd64, AMD EPYC 9V74, four CPUs, 32 GiB memory limit,
+overlay filesystem, Go 1.27.5, CGO disabled. Three pairs in execution order.
+
+| Binary | First ms | Repeat ms | Allocated bytes | Allocations | Peak KiB |
+|---|---:|---:|---:|---:|---:|
+| v0.12.0 | 7136 | 8381 | 3748877712 | 20991848 | 51104 |
+| Candidate | 3481 | 4066 | 1634313240 | 7897583 | 47552 |
+| Candidate | 3995 | 3938 | 1633932088 | 7897491 | 47264 |
+| v0.12.0 | 7225 | 6917 | 3748913752 | 20991869 | 51244 |
+| v0.12.0 | 6588 | 6666 | 3748909240 | 20991905 | 51572 |
+| Candidate | 3860 | 3413 | 1634260264 | 7897589 | 47672 |
+
+Median first and repeated times fell from 7136 and 6917 ms to 3860 and
+3938 ms respectively. Both still miss 500 ms. Allocated bytes fell by
+56%, while median peak RSS fell by only 7%. These measurements say nothing
+about peak memory during grouped writes.

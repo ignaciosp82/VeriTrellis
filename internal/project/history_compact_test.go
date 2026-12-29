@@ -2,6 +2,7 @@ package project
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -53,6 +54,10 @@ func checkCompactCorruption(t testing.TB, db *sql.DB, key historyKey) {
 			if err == nil || !reflect.DeepEqual(h, historyModel{}) {
 				t.Fatalf("accepted partial history after %s: %v", statement, err)
 			}
+			var cold templateCache
+			if _, err := readSnapshot(ctx, conn, key, &cold); err == nil || cold.selected != nil {
+				t.Fatalf("invalid snapshot seeded cache after %s", statement)
+			}
 			return rollback
 		})
 		if !errors.Is(err, rollback) {
@@ -91,6 +96,62 @@ func TestHistoryConnectionReuse(t *testing.T) {
 			return nil
 		})
 		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func checkSequentialCorruption(t testing.TB, db *sql.DB, first, second historyKey) {
+	t.Helper()
+	ctx := t.Context()
+	rollback := errors.New("undo invalid timing")
+	for _, damage := range []func(*historyRun){
+		func(r *historyRun) { r.Attempt = 0 },
+		func(r *historyRun) { r.Ended = r.Started.Add(-1) },
+	} {
+		err := databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
+			var memo templateCache
+			if _, err := readSnapshot(ctx, conn, first, &memo); err != nil {
+				return err
+			}
+			header, err := readHistoryHeader(ctx, conn, second)
+			if err != nil {
+				return err
+			}
+			previous, err := readHistoryHeader(ctx, conn, first)
+			if err != nil {
+				return err
+			}
+			if memo.selected == nil || !reflect.DeepEqual(header.manifest, previous.manifest) {
+				t.Fatal("expected shared template")
+			}
+			if _, err := readSnapshot(ctx, conn, second, &memo); err != nil {
+				return err
+			}
+			damage(&header.run)
+			raw, err := json.Marshal(header.run)
+			if err != nil {
+				return err
+			}
+			sum := historyChecksum(second, "header", string(header.manifest), raw)
+			if _, err := conn.ExecContext(ctx, "UPDATE history_run SET metadata=?,checksum=?,bytes=bytes-length(metadata)+? WHERE project=? AND run=?", raw, sum, len(raw), second.Project, second.Run); err != nil {
+				return err
+			}
+			if _, err := readHistoryHeader(ctx, conn, second); err != nil {
+				return err
+			}
+			visited := 0
+			err = visitHistoryRuns(ctx, conn, []historyKey{first, second}, func(_ int, h historyModel) error {
+				visited++
+				clear(h.Criteria)
+				return nil
+			})
+			if err == nil || visited != 1 {
+				t.Fatalf("invalid timing: visited=%d err=%v", visited, err)
+			}
+			return rollback
+		})
+		if !errors.Is(err, rollback) {
 			t.Fatal(err)
 		}
 	}

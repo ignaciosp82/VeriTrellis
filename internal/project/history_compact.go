@@ -129,6 +129,7 @@ func writeCompact(ctx context.Context, conn *sql.Conn, key historyKey, h history
 type templateCache struct {
 	project, id string
 	value       groupTemplate
+	selected    map[historyCheck]bool
 }
 
 func (t groupTemplate) clone() groupTemplate {
@@ -145,10 +146,12 @@ func (t groupTemplate) clone() groupTemplate {
 }
 
 type compactRead struct {
-	template groupTemplate
-	attempts groupAttempts
-	process  string
-	loaded   bool
+	template   groupTemplate
+	attempts   groupAttempts
+	process    string
+	loaded     bool
+	templateID string
+	selected   map[historyCheck]bool
 }
 
 func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, project string, cache *templateCache) {
@@ -158,17 +161,13 @@ func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, pr
 			return errCompact
 		}
 		c.loaded = true
+		c.templateID = id
 		if cache != nil && cache.project == project && cache.id == id {
 			c.template = cache.value.clone()
+			c.selected = cache.selected
 			return nil
 		}
-		if err := json.Unmarshal(b, &c.template); err != nil {
-			return err
-		}
-		if cache != nil {
-			*cache = templateCache{project, id, c.template.clone()}
-		}
-		return nil
+		return json.Unmarshal(b, &c.template)
 	}}
 	codecs[compactFact] = historyCodec{read: func(id string, b []byte) error {
 		if id == "" || c.process != "" {
@@ -177,6 +176,20 @@ func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, pr
 		c.process = id
 		return json.Unmarshal(b, &c.attempts)
 	}}
+}
+
+// Only remember a template after the complete snapshot and links passed.
+// Selection and all definitions are covered by the project-scoped digest
+// checked on every read. No run-specific facts enter this cache.
+func (c *compactRead) remember(cache *templateCache, project string) {
+	if cache == nil || c.selected != nil {
+		return
+	}
+	selected := make(map[historyCheck]bool, len(c.template.Selection))
+	for _, check := range c.template.Selection {
+		selected[check] = true
+	}
+	*cache = templateCache{project: project, id: c.templateID, value: c.template.clone(), selected: selected}
 }
 
 func (c *compactRead) restore(key historyKey, h *historyModel) error {
@@ -220,7 +233,16 @@ func (c *compactRead) restore(key historyKey, h *historyModel) error {
 	if snapshotRecords(*h) > historyMaxRecords {
 		return errHistoryLimit
 	}
-	return validateSnapshot(key, *h)
+	if c.selected == nil {
+		return validateSnapshot(key, *h)
+	}
+	// A compact snapshot contains exactly the template and one attempt.
+	// Scope membership, definitions and selection are immutable. Recheck
+	// everything supplied by this header, process and its observations.
+	if a.Revision == "" || !run.validTiming() {
+		return errCompact
+	}
+	return h.validateProcesses(map[string]map[historyCheck]bool{key.Run: c.selected})
 }
 
 // Incremental captures cannot seal their observations up front. Share the
