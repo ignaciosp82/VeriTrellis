@@ -225,3 +225,9 @@ selector = "benchmark-comparison"
 command = ["python", "-B", "scripts/test_compare_benchmarks.py"]
 evidence_type = "test"
 timeout_seconds = 60
+
+[profiles.sqlite-layouts]
+selector = "sqlite-layouts"
+command = ["python", "-B", "scripts/test_benchmark_layouts.py"]
+evidence_type = "test"
+timeout_seconds = 90

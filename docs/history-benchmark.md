@@ -2,6 +2,8 @@
 
 [#157](https://github.com/ignaciosp82/VeriTrellis/issues/157) · [Calibration targets](../DESIGN.md) · [Storage limits and recovery](data-model.md#fact-storage-and-accounting)
 
+See the [physical layout comparison](history-layouts.md) for the read, write, memory and storage costs of alternative indexes and primary keys.
+
 ## Reproduction
 
 Run from the repository root on Linux with Go, Git and Python 3.12. Use trusted binaries and a local scratch volume with at least 12 GiB free for the largest sample. Each invocation creates a temporary project. A failure exits nonzero. Discard partial timing output and check free space, schema numbers and the failing assertion before retrying. An interrupted process can leave temporary files behind. Keep these opt-in loads outside routine CI.

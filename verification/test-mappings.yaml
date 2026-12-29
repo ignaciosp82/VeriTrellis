@@ -846,6 +846,10 @@ requirements:
         tests: ["ci-check-selection"]
       - id: CI-011-02
         tests: ["ci-check-selection"]
+  - id: CI-014
+    criteria:
+      - id: CI-014-01
+        tests: ["sqlite-layouts"]
   - id: CI-013
     criteria:
       - id: CI-013-01

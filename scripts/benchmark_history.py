@@ -25,9 +25,9 @@ def version(db, expected):
     check(db.execute("PRAGMA user_version").fetchone() == (expected,), "wrong schema")
 
 
-def seed(path, checks, runs):
+def seed(path, checks, runs, schema=12):
     with closing(sqlite3.connect(path)) as db:
-        version(db, 12)
+        version(db, schema)
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA cache_size=-65536")
         db.executemany("""INSERT INTO requirement
@@ -51,9 +51,9 @@ def seed(path, checks, runs):
                     strftime('%Y-%m-%dT%H:%M:%fZ',1600000000+?2,'unixepoch'),
                     printf('%032x',?1+id) FROM criterion""", (run * checks, run))
                 db.execute("""INSERT INTO manual_evidence
-                    (criterion_id,revision,context_hash,author,description,result,evidence_uid)
+                    (criterion_id,revision,context_hash,author,description,result,evidence_uid,recorded_at)
                     VALUES (1,printf('%040x',?1/2),'ctx','Reviewer','Review','PASSED',
-                    printf('%032x',?1+1))""", (run,))
+                    printf('%032x',?1+1),strftime('%Y-%m-%dT%H:%M:%fZ',1600000000+?1,'unixepoch'))""", (run,))
         return CLOCK() - start
 
 
