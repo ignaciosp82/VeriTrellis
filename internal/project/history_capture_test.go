@@ -2,7 +2,10 @@ package project
 
 import (
 	"database/sql"
+	"errors"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestHistoryMissingCase(t *testing.T) {
@@ -63,5 +66,45 @@ func TestHistoryUnobservedTimeout(t *testing.T) {
 	got, err := p.readRun(ctx, historyKey{h.ProjectID, "run"})
 	if err != nil || len(got.Results) != 0 || len(got.Evidence) != 0 || len(got.Processes) != 1 {
 		t.Fatalf("unreported cases: %+v %v", got, err)
+	}
+}
+
+func TestHistoryProjectKeyLimit(t *testing.T) {
+	p := newSQLiteHistory(t)
+	ctx := t.Context()
+	db, err := openDatabase(p.root, p.database, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	err = databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
+		for _, n := range []int{historyMaxKey, historyMaxKey + 1} {
+			id := strings.Repeat("x", n)
+			if _, err := conn.ExecContext(ctx, "UPDATE history_local_project SET uid=?", id); err != nil {
+				return err
+			}
+			for _, configured := range []string{"", id} {
+				got, err := historyProjectID(ctx, conn, configured)
+				if n == historyMaxKey {
+					if err != nil || got != id {
+						t.Fatalf("valid boundary rejected: %v", err)
+					}
+					continue
+				}
+				if got != "" || !errors.Is(err, errHistoryLimit) {
+					t.Fatalf("invalid key: %v", err)
+				}
+				var cfg configuration
+				cfg.Project.ID = configured
+				capture, err := beginHistoryCapture(ctx, conn, cfg, make([]VerificationPlan, compactMin), time.Now())
+				if capture != nil || !errors.Is(err, errHistoryLimit) {
+					t.Fatalf("accepted oversized key: %v", err)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

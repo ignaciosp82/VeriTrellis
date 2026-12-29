@@ -1,6 +1,7 @@
 """Build and check VeriTrellis release archives using the Python standard library."""
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -10,6 +11,7 @@ import queue
 import re
 import subprocess
 import tarfile
+import sys
 import tempfile
 import threading
 import zipfile
@@ -94,11 +96,14 @@ def package_binary(version, commit, output, target):
         archive = output / package_name(version, target)
         if os_name == "windows":
             with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as bundle:
-                bundle.write(binary, name)
+                # Fixed entry metadata makes a retry of the same build reproducible.
+                bundle.writestr(zipfile.ZipInfo(name), binary.read_bytes(), zipfile.ZIP_DEFLATED)
                 for filename, data in documents.items():
-                    bundle.writestr(filename, data)
+                    bundle.writestr(zipfile.ZipInfo(filename), data, zipfile.ZIP_DEFLATED)
         else:
-            with tarfile.open(archive, "x:gz") as bundle:
+            with (archive.open("xb") as raw,
+                  gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed,
+                  tarfile.open(fileobj=compressed, mode="w") as bundle):
                 info = tarfile.TarInfo(name)
                 info.mode = 0o755
                 info.size = binary.stat().st_size
@@ -118,6 +123,65 @@ def manifest_bytes(directory, names):
             checksum = hashlib.file_digest(source, "sha256").hexdigest()
         lines.append(f"{checksum}  {name}\n")
     return "".join(lines).encode("ascii")
+
+
+def check_inventory(directory, names, creating=False):
+    expected = set(names) | {MANIFEST}
+    paths = list(directory.iterdir())
+    actual = {p.name for p in paths}
+    missing = expected - actual
+    if creating:
+        missing.discard(MANIFEST)
+    if missing or actual - expected or any(p.is_symlink() or not p.is_file() for p in paths):
+        raise ValueError(f"invalid release inventory: missing {sorted(missing)}, unexpected {sorted(actual - expected)}")
+
+
+def missing_assets(directory, names, version, release):
+    """Only allow retries when every existing asset matches the verified local bytes."""
+    if release["draft"] is not True or release["tag_name"] != version:
+        raise ValueError("expected an unpublished draft for this tag")
+    missing = set(names) | {MANIFEST}
+    for asset in release["assets"]:
+        name = asset["name"]
+        if name not in missing or asset["state"] != "uploaded":
+            raise ValueError(f"unexpected, duplicate or incomplete asset: {name}")
+        with (directory / name).open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+        if asset.get("digest") != "sha256:" + digest:
+            raise ValueError(f"draft digest mismatch: {name}")
+        missing.remove(name)
+    return sorted(missing)
+
+
+def check_asset_guards(directory, names, version):
+    check_inventory(directory, names)
+    extra = directory / "unexpected.txt"
+    extra.write_text("extra", encoding="utf-8")
+    try:
+        check_inventory(directory, names)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted unexpected local file")
+    extra.unlink()
+    assets = [{"name": name, "state": "uploaded",
+               "digest": "sha256:" + hashlib.sha256((directory / name).read_bytes()).hexdigest()}
+              for name in [*names, MANIFEST]]
+    draft = {"tag_name": version, "draft": True, "assets": assets}
+    if missing_assets(directory, names, version, draft):
+        raise AssertionError("complete draft rejected")
+    if missing_assets(directory, names, version, dict(draft, assets=assets[:-1])) != [MANIFEST]:
+        raise AssertionError("incomplete draft accepted")
+    for bad in (dict(draft, draft=False), dict(draft, tag_name="other"),
+                dict(draft, assets=assets + [assets[0]]),
+                dict(draft, assets=[dict(assets[0], name=extra.name)]),
+                dict(draft, assets=[dict(assets[0], state="starter")]),
+                dict(draft, assets=[dict(assets[0], digest="sha256:wrong")])):
+        try:
+            missing_assets(directory, names, version, bad)
+        except ValueError:
+            continue
+        raise AssertionError("accepted invalid draft")
 
 
 def check_manifest(directory, names):
@@ -270,10 +334,12 @@ def self_test():
         output = Path(temporary)
         archive = package_binary(version, commit, output, "/".join(go_target()))
         smoke_test(archive, version, commit)
-        check_invalid_documents(output)
+        with tempfile.TemporaryDirectory() as invalid:
+            check_invalid_documents(Path(invalid))
         names = [archive.name]
         (output / MANIFEST).write_bytes(manifest_bytes(output, names))
         check_manifest(output, names)
+        check_asset_guards(output, names, version)
         with archive.open("ab") as modified:
             modified.write(b"changed")
         try:
@@ -295,8 +361,10 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("package", "smoke", "manifest", "verify"):
+    for name in ("package", "smoke", "manifest", "verify", "draft"):
         command = commands.add_parser(name)
+        if name == "draft":
+            command.add_argument("--allow-missing", action="store_true")
         command.add_argument("version", type=version_number)
         command.add_argument("directory", type=Path)
         if name in ("package", "smoke"):
@@ -319,13 +387,17 @@ def main():
         return
 
     names = {package_name(args.version, target) for target in TARGETS}
-    archives = {path.name for path in args.directory.iterdir() if path.name.endswith((".zip", ".tar.gz"))}
-    if archives != names:
-        parser.error(f"release archive set differs: missing {sorted(names - archives)}, unexpected {sorted(archives - names)}")
+    check_inventory(args.directory, names, creating=args.command == "manifest")
     if args.command == "manifest":
         (args.directory / MANIFEST).write_bytes(manifest_bytes(args.directory, names))
     else:
         check_manifest(args.directory, names)
+        if args.command == "draft":
+            missing = missing_assets(args.directory, names, args.version, json.load(sys.stdin))
+            if missing and not args.allow_missing:
+                parser.error(f"missing draft assets: {missing}")
+            for name in missing:
+                print(args.directory / name)
 
 
 if __name__ == "__main__":

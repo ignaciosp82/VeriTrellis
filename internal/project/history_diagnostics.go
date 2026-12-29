@@ -55,13 +55,8 @@ func ReadHistoryDiagnostics(ctx context.Context, root string, stats bool) (Histo
 			return fmt.Errorf("history unavailable for schema %d", v)
 		}
 		d.SchemaVersion = v
-		project := cfg.Project.ID
-		if project == "" {
-			if err := conn.QueryRowContext(ctx, "SELECT CASE WHEN length(CAST(uid AS BLOB))<=? THEN uid END FROM history_local_project WHERE id=1", historyMaxKey).Scan(&project); err != nil {
-				return err
-			}
-		}
-		if err := historyKeys(project); err != nil {
+		project, err := historyProjectID(ctx, conn, cfg.Project.ID)
+		if err != nil {
 			return err
 		}
 		if err := d.scanRuns(ctx, conn, project); err != nil {

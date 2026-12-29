@@ -59,7 +59,7 @@ func validateCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, h
 	if err := conn.QueryRowContext(ctx, `SELECT g.id,
  CASE WHEN typeof(p.evidence_uid)='text' AND length(CAST(p.evidence_uid AS BLOB)) BETWEEN 1 AND ? THEN p.evidence_uid END
  FROM history_compact_group g JOIN verification_evidence p ON p.id=g.id
- WHERE g.project=? AND g.run=? AND p.revision=?`, historyMaxKey, key.Project, key.Run, revision).Scan(&process, &uid); err != nil {
+ WHERE g.project=? AND g.run=? AND p.revision=? AND p.imported_from=''`, historyMaxKey, key.Project, key.Run, revision).Scan(&process, &uid); err != nil {
 		return err
 	}
 	if len(h.Processes) != 1 || h.Processes[uid].RunID != key.Run {
@@ -68,19 +68,39 @@ func validateCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, h
 	// The two primary keys and unique evidence UIDs guarantee at most one
 	// row per UID. Left joins make missing originals fail Scan, even if a
 	// damaged database also contains extra links.
-	var maxSelector int
+	// Compare logical IDs, never mutable titles, source paths or active
+	// membership. Bound every projected value by the verified snapshot.
+	var maxSelector, maxRequirement, maxCriterion, maxProfile, maxHash int
 	for _, observed := range h.Results {
 		maxSelector = max(maxSelector, len(observed.CaseID))
 	}
+	for _, c := range h.Criteria {
+		maxRequirement = max(maxRequirement, len(c.RequirementID))
+		maxCriterion = max(maxCriterion, len(c.CriterionID))
+	}
+	for _, p := range h.Profiles {
+		maxProfile = max(maxProfile, len(p.Name))
+	}
+	for _, c := range h.Contexts {
+		maxHash = max(maxHash, len(c.Approval), len(c.Portable), len(c.Strict))
+	}
 	rows, err := conn.QueryContext(ctx, `SELECT
- CASE WHEN typeof(e.evidence_uid)='text' AND length(CAST(e.evidence_uid AS BLOB)) BETWEEN 1 AND ? THEN e.evidence_uid END,
- CASE WHEN typeof(r.evidence_uid)='text' AND length(CAST(r.evidence_uid AS BLOB)) BETWEEN 1 AND ? THEN r.evidence_uid END,
- CASE WHEN length(CAST(e.selector AS BLOB))<=? THEN e.selector END,
- CASE WHEN e.revision=? AND length(CAST(e.result AS BLOB))<=7 THEN e.result END
+ CASE WHEN typeof(e.evidence_uid)='text' AND length(CAST(e.evidence_uid AS BLOB)) BETWEEN 1 AND ?1 THEN e.evidence_uid END,
+ CASE WHEN typeof(r.evidence_uid)='text' AND length(CAST(r.evidence_uid AS BLOB)) BETWEEN 1 AND ?1 THEN r.evidence_uid END,
+ CASE WHEN length(CAST(e.selector AS BLOB))<=?2 THEN e.selector END,
+ CASE WHEN e.revision=?3 AND e.imported_from='' AND length(CAST(e.result AS BLOB))<=7 THEN e.result END,
+ CASE WHEN length(CAST(q.external_id AS BLOB))<=?4 OR q.external_id IS NULL THEN coalesce(q.external_id,'local:'||q.id) END,
+ CASE WHEN length(CAST(t.external_id AS BLOB))<=?5 OR t.external_id IS NULL THEN coalesce(t.external_id,'local:'||t.id) END,
+ CASE WHEN length(CAST(e.profile AS BLOB))<=?6 THEN e.profile END,
+ CASE WHEN length(CAST(e.plan_hash AS BLOB))<=?7 THEN e.plan_hash END,
+ CASE WHEN length(CAST(e.context_portable AS BLOB))<=?7 THEN e.context_portable END,
+ CASE WHEN length(CAST(e.context_strict AS BLOB))<=?7 THEN e.context_strict END
  FROM history_compact_link c
  LEFT JOIN verification_evidence e ON e.id=c.id
  LEFT JOIN verification_evidence r ON r.id=c.result
- WHERE c.process=? LIMIT ?`, historyMaxKey, historyMaxKey, maxSelector, revision, process, len(h.Evidence)+1)
+ LEFT JOIN criterion t ON t.id=e.criterion_id
+ LEFT JOIN requirement q ON q.id=t.requirement_id
+ WHERE c.process=?8 LIMIT ?9`, historyMaxKey, maxSelector, revision, maxRequirement, maxCriterion, maxProfile, maxHash, process, len(h.Evidence)+1)
 	if err != nil {
 		return err
 	}
@@ -88,11 +108,21 @@ func validateCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, h
 	count := 0
 	for rows.Next() {
 		var evidence, result, selector, outcome string
-		if err := rows.Scan(&evidence, &result, &selector, &outcome); err != nil {
+		var requirement, criterion, profile string
+		var hashes historyContext
+		if err := rows.Scan(&evidence, &result, &selector, &outcome, &requirement, &criterion, &profile,
+			&hashes.Approval, &hashes.Portable, &hashes.Strict); err != nil {
 			return err
 		}
+		link := h.Evidence[evidence]
 		observed := h.Results[result]
-		if h.Evidence[evidence].ResultID != result || observed.ProcessID != uid || observed.CaseID != selector || observed.Outcome != outcome {
+		if link.ResultID != result || observed.ProcessID != uid || observed.CaseID != selector || observed.Outcome != outcome {
+			return errCompactLinks
+		}
+		c := h.Criteria[link.CriterionVersion]
+		p := h.Profiles[h.Mappings[link.MappingVersion].ProfileVersion]
+		if link.Imported || c.RequirementID != requirement || c.CriterionID != criterion ||
+			p.Name != profile || h.Contexts[link.ContextVersion] != hashes {
 			return errCompactLinks
 		}
 		count++

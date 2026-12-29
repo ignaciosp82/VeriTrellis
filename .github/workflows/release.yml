@@ -77,6 +77,7 @@ jobs:
           python scripts/release.py verify "$RELEASE_VERSION" dist
       - name: Publish all verified assets
         run: |
+          set -euo pipefail
           prerelease=false
           if [[ "$RELEASE_VERSION" == *-rc.* ]]; then
             prerelease=true
@@ -87,7 +88,18 @@ jobs:
               exit 1
             fi
           else
-            gh release create "$RELEASE_VERSION" --verify-tag --draft --generate-notes --title "$RELEASE_VERSION"
+            notes=()
+            file="docs/releases/${RELEASE_VERSION%%-rc.*}.md"
+            if [[ -f "$file" ]]; then
+              notes=(--notes-file "$file")
+            fi
+            gh release create "$RELEASE_VERSION" --verify-tag --draft --generate-notes --title "$RELEASE_VERSION" "${notes[@]}"
           fi
-          gh release upload "$RELEASE_VERSION" --clobber dist/*
+          url=$(gh release view "$RELEASE_VERSION" --json apiUrl --jq .apiUrl)
+          gh api "$url" | python scripts/release.py draft "$RELEASE_VERSION" dist --allow-missing > "$RUNNER_TEMP/missing-assets"
+          mapfile -t missing < "$RUNNER_TEMP/missing-assets"
+          if (( ${#missing[@]} )); then
+            gh release upload "$RELEASE_VERSION" "${missing[@]}"
+          fi
+          gh api "$url" | python scripts/release.py draft "$RELEASE_VERSION" dist
           gh release edit "$RELEASE_VERSION" --draft=false --prerelease="$prerelease"

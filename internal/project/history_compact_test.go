@@ -18,6 +18,13 @@ func checkCompactCorruption(t testing.TB, db *sql.DB, key historyKey) {
 		"UPDATE history_definition SET payload=zeroblob(length(payload)) WHERE kind='template-v1'",
 		"DELETE FROM history_compact_link",
 		"UPDATE verification_evidence SET selector='swapped'",
+		"UPDATE verification_evidence SET criterion_id=2 WHERE criterion_id=1",
+		"UPDATE requirement SET external_id='BAD' WHERE id=1",
+		"UPDATE verification_evidence SET profile='other'",
+		"UPDATE verification_evidence SET plan_hash='wrong'",
+		"UPDATE verification_evidence SET context_portable='wrong'",
+		"UPDATE verification_evidence SET context_strict='wrong'",
+		"UPDATE verification_evidence SET imported_from='unexpected' WHERE id=2",
 		"UPDATE history_run SET records=3",
 	} {
 		err := databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
