@@ -457,14 +457,22 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			if _, err := conn.ExecContext(ctx, `
+			var id any // NULL requests SQLite's ordinary INTEGER PRIMARY KEY allocation.
+			if shortHistoryKey {
+				next, err := reserveEvidenceIDs(ctx, conn, 1)
+				if err != nil {
+					return err
+				}
+				id = next
+			}
+			if err := historyWriteOne(conn.ExecContext(ctx, `
 				INSERT INTO verification_evidence
-				  (criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, recorded_at,
+				  (id, criterion_id, revision, selector, profile, plan_hash, environment_hash, command_json, result, exit_code, duration_ms, recorded_at,
 				   evidence_type, evidence_origin, evidence_uid, context_portable, context_strict, imported_from, failure_kind, scan_json, mutation_json)
-				VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				criterion, record.Revision, record.Selector, record.Profile, record.Result, record.ExitCode, record.DurationMS, record.RecordedAt,
+				VALUES (?, ?, ?, ?, ?, '', '', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				id, criterion, record.Revision, record.Selector, record.Profile, record.Result, record.ExitCode, record.DurationMS, record.RecordedAt,
 				record.EvidenceType, record.EvidenceOrigin, record.UID, record.ContextPortable, record.ContextStrict, origin, record.FailureKind,
-				encodeScan(record.Scan), encodeMutation(record.Mutation)); err != nil {
+				encodeScan(record.Scan), encodeMutation(record.Mutation))); err != nil {
 				return err
 			}
 			result.Automated++
@@ -490,10 +498,10 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			if _, err := conn.ExecContext(ctx, `
+			if err := historyWriteOne(conn.ExecContext(ctx, `
 				INSERT INTO manual_evidence (criterion_id, revision, context_hash, author, description, result, recorded_at, evidence_uid, imported_from)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				criterion, record.Revision, record.ContextHash, record.Author, record.Description, record.Result, record.RecordedAt, record.UID, origin); err != nil {
+				criterion, record.Revision, record.ContextHash, record.Author, record.Description, record.Result, record.RecordedAt, record.UID, origin)); err != nil {
 				return err
 			}
 			result.Manual++

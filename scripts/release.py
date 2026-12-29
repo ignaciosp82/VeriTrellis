@@ -9,7 +9,9 @@ import os
 from pathlib import Path
 import queue
 import re
+import sqlite3
 import subprocess
+from contextlib import closing
 import tarfile
 import sys
 import tempfile
@@ -54,7 +56,7 @@ def release_documents(target):
     go = json.loads(subprocess.check_output(["go", "env", "-json", "GOROOT", "GOVERSION"], env=env))
     template = "{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}\t{{.Dir}}{{end}}{{end}}"
     modules = subprocess.check_output(
-        ["go", "list", "-mod=readonly", "-deps", "-f", template, "./cmd/vt"], env=env, encoding="utf-8"
+        ["go", "list", "-tags=", "-mod=readonly", "-deps", "-f", template, "./cmd/vt"], env=env, encoding="utf-8"
     )
     components = {go["GOVERSION"]: Path(go["GOROOT"])}
     for line in modules.splitlines():
@@ -86,7 +88,7 @@ def package_binary(version, commit, output, target):
     with tempfile.TemporaryDirectory() as temporary:
         binary = Path(temporary) / name
         subprocess.run(
-            ["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false",
+            ["go", "build", "-tags=", "-mod=readonly", "-trimpath", "-buildvcs=false",
              "-ldflags", f"-X main.releaseVersion={version} -X main.releaseCommit={commit}",
              "-o", str(binary), "./cmd/vt"],
             env=dict(os.environ, CGO_ENABLED="0", GOOS=os_name, GOARCH=architecture),
@@ -286,6 +288,11 @@ def smoke_test(archive, version, commit):
         if vt("--version").strip() != f"vt {version} ({commit})":
             raise ValueError("packaged version or commit is incorrect")
         vt("init")
+        database = (root / ".veritrellis/state.db").as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(database, uri=True)) as db:
+            if (db.execute("PRAGMA application_id").fetchone() != (0x5654524C,) or
+                    db.execute("PRAGMA user_version").fetchone() != (16,)):
+                raise ValueError("packaged CLI initialized an unexpected storage layout")
         if "REQ-001" not in vt("scan"):
             raise ValueError("packaged CLI did not discover the sample requirement")
         vt("requirements", "import", "--apply")

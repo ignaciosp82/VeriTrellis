@@ -147,9 +147,6 @@ func databaseTransaction(ctx context.Context, db *sql.DB, write bool, work func(
 	return err
 }
 
-const applicationID = 0x5654524c
-const schemaVersion = 16
-
 // The local-only ID is longer than user-configured project IDs and survives
 // renames. Two independent databases with the same project name stay isolated.
 const localHistoryDDL = `
@@ -179,7 +176,7 @@ func databaseVersion(ctx context.Context, conn *sql.Conn, allowEmpty bool) (int,
 			return 0, errors.New("database does not belong to VeriTrellis")
 		}
 	}
-	if version > schemaVersion || version < 0 {
+	if version > schemaVersion || version < 0 || (shortHistoryKey && owner == applicationID && version != schemaVersion) {
 		return 0, fmt.Errorf("unsupported schema version %d", version)
 	}
 	return version, nil
@@ -243,7 +240,7 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 	if version < 3 {
 		if _, err := conn.ExecContext(ctx, `
 			CREATE TABLE verification_evidence (
-				id INTEGER PRIMARY KEY,
+				id `+automatedID+`,
 				criterion_id INTEGER NOT NULL REFERENCES criterion(id),
 				revision TEXT NOT NULL,
 				selector TEXT NOT NULL,
@@ -255,7 +252,7 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 				exit_code INTEGER,
 				duration_ms INTEGER NOT NULL,
 				recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-			);
+			`+automatedKey+`;
 			PRAGMA user_version = 3`); err != nil {
 			return err
 		}
@@ -394,8 +391,13 @@ func migrate(ctx context.Context, conn *sql.Conn, name string) error {
 	}
 	if version < 16 {
 		// Version 15 added a block codec without changing tables.
-		_, err := conn.ExecContext(ctx, compactLinkDDL)
-		return err
+		if _, err := conn.ExecContext(ctx, compactLinkDDL); err != nil {
+			return err
+		}
+		if shortHistoryKey {
+			_, err := conn.ExecContext(ctx, "DROP INDEX verification_evidence_criterion_time; PRAGMA user_version=17")
+			return err
+		}
 	}
 	return nil
 }
