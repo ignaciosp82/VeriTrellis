@@ -157,3 +157,17 @@ CI SHALL verify on Linux, macOS and Windows that grouped runs give each check th
 - **GIVEN** approvals of the standalone, grouped and isolated plans
 - **WHEN** one is used for another plan or after a new commit
 - **THEN** the run is blocked before launch, a single check never joins a group, and a changed run verifies only the checks of the changed package
+
+### Requirement: CI-013 Compare benchmark runs
+
+CI SHALL publish advisory comparisons for grouping and SQLite history with runner metadata and observed variation.
+
+#### Scenario: CI-013-01 Classify measurements
+
+- **WHEN** measurements are stable, slower beyond noise, missing or incompatible
+- **THEN** report stable, regression or inconclusive results without blocking delivery on timing
+
+#### Scenario: CI-013-02 Preserve functional failures
+
+- **WHEN** a benchmark fails its functional checks
+- **THEN** the job fails without publishing a successful report

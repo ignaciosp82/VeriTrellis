@@ -1170,6 +1170,8 @@ Run untrusted code without publishing secrets. A protected job must validate the
 
 **Measurement plan.** Use 150 checks × 100 runs, 2,000 × 500 and 20,000 × 1,000. Include repeated and changing definitions, manual reviews, mixed outcomes and partial selections. Compare the previous SQLite model on documented hardware with cold and warm caches. Record disk usage, peak memory, launch costs, latency, request counts and bytes. Measure compression and deduplication separately.
 
+[Advisory comparisons](docs/benchmark-comparisons.md) ([#214](https://github.com/ignaciosp82/VeriTrellis/issues/214)) reuse the grouping and migration fixtures. Measure cold requirement reads (#247), grouped memory (#248) and full snapshot validation (#249) separately. A requirement query cannot establish full snapshot performance.
+
 Initial targets for calibration are under 500 ms for the latest 100 runs and under 250 ms for one requirement at one million outcomes, under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
 
 ## 14. First Release Scope (MVP)
@@ -1291,6 +1293,7 @@ The original plan delivered the MVP in six phases: foundations, requirements eng
 | [v0.10.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.10.0) | Mutation reports as evidence and their badge, `vt suggest` for criteria without tests, and agent requests through MCP that a person approves: verification runs, test mappings and manual reviews. |
 | [v0.11.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.11.0) | Reusable verification profiles, selector discovery and migration, grouped execution with per-check evidence, and stricter requirement imports. |
 | [v0.11.1](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.11.1) | Import nested OpenSpec Requirements sections without including sibling notes. See the [upgrade instructions](docs/cli/requirements-import.md#nested-openspec-sections). |
+| [v0.12.0](https://github.com/ignaciosp82/VeriTrellis/releases/tag/v0.12.0) | Local SQLite history, compact evidence, grouped publication and history diagnostics. [Back up before upgrading](docs/releases/v0.12.0.md). |
 
 ## 17. Out of Scope
 

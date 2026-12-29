@@ -270,6 +270,7 @@ fd30fa0   0/1       <span class="bad">1</span>       0        0            <span
         <article class="card">
           <h3>Evidencia ligada a una revisión</h3>
           <p>Cada resultado guarda su commit y la huella de ejecución. La evidencia antigua queda en el historial, pero nunca verifica una revisión más nueva.</p>
+          <p>Consulta el número de ejecuciones locales con <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-status.md"><code>vt history status</code></a> y el uso de espacio con <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-stats.md"><code>vt history stats</code></a>.</p>
           <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/data-model.md">Modelo de datos</a>
         </article>
         <article class="card">
@@ -285,6 +286,7 @@ fd30fa0   0/1       <span class="bad">1</span>       0        0            <span
         <div>
           <p class="eyebrow">Inicio rápido</p>
           <h2>Verifica tu primer escenario.</h2>
+          <p><strong>¿Vienes de una versión anterior a v0.12.0?</strong> Detén los procesos que escriben en SQLite y haz una copia de seguridad de la base de datos antes de ejecutar <code>vt init</code> o de realizar cualquier otra escritura. Las versiones anteriores no pueden abrir la base de datos actualizada. <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/releases/v0.12.0.md">Guía de actualización y restauración</a> (en inglés)</p>
           <p>Descarga el archivo para tu plataforma desde
             <a href="https://github.com/ignaciosp82/VeriTrellis/releases">GitHub Releases</a> y compruébalo con
             <code>SHA256SUMS.txt</code>, o compílalo desde el código fuente con Go. Después ejecuta estos comandos en la raíz de un repositorio con especificaciones.</p>
