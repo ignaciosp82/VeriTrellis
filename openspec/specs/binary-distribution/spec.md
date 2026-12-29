@@ -60,3 +60,12 @@ The release workflow SHALL publish only the exact verified archive set and its m
 
 - **WHEN** a local release directory or the uploaded draft includes an unexpected asset
 - **THEN** publication stops without deleting the unexpected asset
+
+### Requirement: DST-006 Exclude experimental layouts
+
+Release packages SHALL initialize production databases regardless of ambient build tags.
+
+#### Scenario: DST-006-01 Verify the packaged schema
+
+- **WHEN** an experimental storage tag is present in Go build flags
+- **THEN** packaging overrides it and checks the production database identity and version

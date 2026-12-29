@@ -231,3 +231,9 @@ selector = "sqlite-layouts"
 command = ["python", "-B", "scripts/test_benchmark_layouts.py"]
 evidence_type = "test"
 timeout_seconds = 90
+
+[profiles.native-history]
+selector = "native-history"
+command = ["python", "-B", "scripts/check_native_history.py"]
+evidence_type = "test"
+timeout_seconds = 420

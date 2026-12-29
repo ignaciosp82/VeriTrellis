@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -209,6 +210,26 @@ timeout_seconds = 10
 		}
 		if strings.Contains(okIn(target, "history", "REQ-001"), "imported from") {
 			t.Fatal("dry run recorded evidence")
+		}
+		db, err := sql.Open("sqlite", filepath.Join(target, ".veritrellis", "state.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		for _, table := range []string{"verification_evidence", "manual_evidence"} {
+			if _, err := db.Exec("CREATE TRIGGER skip_import BEFORE INSERT ON " + table + " BEGIN SELECT RAISE(IGNORE); END"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := vtIn(target, "evidence", "import", bundle); err == nil || !strings.Contains(err.Error(), "incomplete history write") {
+				t.Fatalf("skipped %s: %v", table, err)
+			}
+			var n int
+			if err := db.QueryRow("SELECT (SELECT count(*) FROM verification_evidence)+(SELECT count(*) FROM manual_evidence)").Scan(&n); err != nil || n != 0 {
+				t.Fatalf("partial import: %d rows, %v", n, err)
+			}
+			if _, err := db.Exec("DROP TRIGGER skip_import"); err != nil {
+				t.Fatal(err)
+			}
 		}
 		output := okIn(target, "evidence", "import", bundle)
 		if !strings.Contains(output, "Imported automated evidence: 1") || !strings.Contains(output, "Imported manual reviews: 1") || !strings.Contains(output, "Signer: ci") {

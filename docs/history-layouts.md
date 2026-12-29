@@ -53,7 +53,7 @@ Raw results and query plans for [15k](measurements/layout-15k.json), [1M](measur
 
 ## Decision
 
-Advance the short key to a native writer prototype. Keep production on schema 16 for now. At 1M its cold median fell 77.6% and the database shrank 7.6% with 0.8% more ingestion time. The baseline also fell below the 250 ms target in this run. At 20M the short key cut cold latency 87.4%, warm latency 20.0% and storage 11.3%, with 17.3% more ingestion time. At 15k it used slightly more space. Both longer alternatives added over 50% storage at 1M and were excluded from the 20M comparison.
+The [native writer follow-up](native-history.md) found slower grouped writes and full validation with the short key. Keep production on schema 16 for now. At 1M its cold median fell 77.6% and the database shrank 7.6% with 0.8% more ingestion time. The baseline also fell below the 250 ms target in this run. At 20M the short key cut cold latency 87.4%, warm latency 20.0% and storage 11.3%, with 17.3% more ingestion time. At 15k it used slightly more space. Both longer alternatives added over 50% storage at 1M and were excluded from the 20M comparison.
 
 The short key lost the ordered index. For a separate warm query selecting IDs for criterion 1 by descending timestamp and ID, Python SQLite used a temporary B-tree. Median time over 25 calls at 20M rose from 0.215 to 0.287 ms. Large per-criterion histories and status queries need dedicated tests. Never infer recording order from IDs.
 

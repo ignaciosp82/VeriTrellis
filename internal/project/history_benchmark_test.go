@@ -10,6 +10,14 @@ import (
 	"time"
 )
 
+func benchmarkSchemas() []int {
+	// Removing additive tables can recover schema 12 only from a rowid layout.
+	if shortHistoryKey {
+		return []int{schemaVersion}
+	}
+	return []int{12, schemaVersion}
+}
+
 // Use -benchtime=1x to report one fresh database per sample. Only the writes
 // are on Go's benchmark timer. The normalized read uses known run IDs, newest
 // first, so it includes full decoding and validation but no run discovery.
@@ -18,7 +26,7 @@ func BenchmarkHistoryStore(b *testing.B) {
 	if os.Getenv("VT_BENCH_HISTORY_MILLION") == "1" {
 		runs, checks = 500, 2000
 	}
-	for _, schema := range []int{12, schemaVersion} {
+	for _, schema := range benchmarkSchemas() {
 		b.Run(fmt.Sprintf("schema%d", schema), func(b *testing.B) {
 			b.StopTimer()
 			totals := make(map[string]float64)
@@ -33,7 +41,7 @@ func BenchmarkHistoryStore(b *testing.B) {
 }
 
 func TestHistoryStorageWorkload(t *testing.T) {
-	for _, schema := range []int{12, schemaVersion} {
+	for _, schema := range benchmarkSchemas() {
 		t.Run(fmt.Sprintf("schema%d", schema), func(t *testing.T) {
 			benchmarkHistorySample(t, schema, 8, 8, nil)
 		})
@@ -49,6 +57,12 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 		}
 	}
 	ctx, root := b.Context(), b.TempDir()
+	// The opt-in locality benchmark uses one requirement per criterion and
+	// retains the closed file for subsequent CLI reads. Never replace a file.
+	export := ""
+	if timer != nil && schema == schemaVersion {
+		export = os.Getenv("VT_BENCH_HISTORY_EXPORT")
+	}
 	must := func(err error) {
 		b.Helper()
 		if err != nil {
@@ -80,11 +94,18 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 		}
 		for i := range plans {
 			id := fmt.Sprintf("REQ-%03d", i)
+			reqID, req := 1, "REQ"
+			if export != "" && i > 0 {
+				reqID, req = i+1, fmt.Sprintf("R-%d", i)
+				if _, err := conn.ExecContext(ctx, `INSERT INTO requirement(id,source,source_key,external_id,title,body,line) VALUES(?,'spec',?,?,'Repeated','body',1)`, reqID, req, req); err != nil {
+					return err
+				}
+			}
 			if _, err := conn.ExecContext(ctx, `INSERT INTO criterion(id,requirement_id,source_key,external_id,title,body,line)
- VALUES(?,1,?,?,'Check','body',2)`, i+1, id, id); err != nil {
+ VALUES(?,?,?,?, 'Check','body',2)`, i+1, reqID, id, id); err != nil {
 				return err
 			}
-			plans[i] = VerificationPlan{criterionID: int64(i + 1), Requirement: "REQ", Criterion: id, Profile: "local",
+			plans[i] = VerificationPlan{criterionID: int64(i + 1), Requirement: req, Criterion: id, Profile: "local",
 				Command: []string{"test"}, EvidenceType: "test", Revision: "abcdef", Selector: "test::" + id, Approval: fingerprint(id), EnvironmentHash: fingerprint("local")}
 			facts[i].context = historyContext{plans[i].Approval, fingerprint("portable" + id), fingerprint("strict" + id)}
 		}
@@ -222,5 +243,9 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 	must(reader.QueryRow("SELECT count(*),sum(result='FAILED') FROM verification_evidence").Scan(&total, &failed))
 	if total != runs*checks || failed != runs {
 		b.Fatalf("unexpected totals: %d outcomes and %d failures", total, failed)
+	}
+	if export != "" {
+		must(reader.Close())
+		must(os.Link(filepath.Join(root, "history.db"), export))
 	}
 }

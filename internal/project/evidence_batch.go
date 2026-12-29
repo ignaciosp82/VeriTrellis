@@ -7,17 +7,31 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 )
 
 const (
 	evidenceColumns   = 18
-	evidenceBatchRows = 999 / evidenceColumns
+	evidenceBatchRows = 999 / (evidenceColumns + automatedIDWidth)
 	evidenceInsert    = `INSERT INTO verification_evidence
-		(criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,exit_code,duration_ms,evidence_type,evidence_origin,
+		(` + automatedIDColumn + `criterion_id,revision,selector,profile,plan_hash,environment_hash,command_json,result,exit_code,duration_ms,evidence_type,evidence_origin,
 		 evidence_uid,context_portable,context_strict,failure_kind,scan_json,mutation_json) VALUES `
-	evidenceTuple = "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+	evidenceTuple = "(" + automatedIDValue + "?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
 )
+
+// reserveEvidenceIDs requires the caller's BEGIN IMMEDIATE transaction.
+// The caller inserts the whole range before any subsequent reservation.
+func reserveEvidenceIDs(ctx context.Context, conn *sql.Conn, count int) (int64, error) {
+	var last int64
+	if err := conn.QueryRowContext(ctx, "SELECT coalesce(max(id),0) FROM verification_evidence").Scan(&last); err != nil {
+		return 0, err
+	}
+	if count <= 0 || last < 0 || last > math.MaxInt64-int64(count) {
+		return 0, errors.New("automated evidence ID range exhausted")
+	}
+	return last + 1, nil
+}
 
 // insertGroupEvidence runs inside the same transaction as the history snapshot.
 // A single large report can exceed the batch byte target and travels alone.
@@ -32,8 +46,16 @@ func insertGroupEvidence(ctx context.Context, conn *sql.Conn, plans []Verificati
 			return err
 		}
 	}
+	var first int64
+	if shortHistoryKey && len(plans) > 0 {
+		var err error
+		first, err = reserveEvidenceIDs(ctx, conn, len(plans))
+		if err != nil {
+			return err
+		}
+	}
 	capacity := min(len(plans), evidenceBatchRows)
-	args := make([]any, 0, capacity*evidenceColumns)
+	args := make([]any, 0, capacity*(evidenceColumns+automatedIDWidth))
 	pending := make(map[string]int, capacity)
 	size := 0
 	flush := func() error {
@@ -89,6 +111,9 @@ func insertGroupEvidence(ctx context.Context, conn *sql.Conn, plans []Verificati
 		}
 		facts[i].uid = uid
 		pending[uid] = i
+		if shortHistoryKey {
+			args = append(args, first+int64(i))
+		}
 		args = append(args, values[:]...)
 		size += bytes
 	}
