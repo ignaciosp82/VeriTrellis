@@ -42,9 +42,18 @@ def normalized(output, runs):
 
 def compare(pairs, runs):
     expected = []
-    for binary, root in pairs:
+    layouts = ((0x5654524C, 16, 0), (0x56545031, 17, 1))
+    for (binary, root), identity in zip(pairs, layouts, strict=True):
         path = root / ".veritrellis/state.db"
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            actual = db.execute("""SELECT application_id, user_version, wr
+                                   FROM pragma_application_id, pragma_user_version, pragma_table_list
+                                   WHERE schema='main' AND name='verification_evidence'""").fetchone()
+            if actual != identity:
+                raise ValueError(f"expected layout {identity}, found {actual}")
+            total = runs * {100: 100, 500: 2000}[runs]
+            if db.execute("SELECT count(*) FROM history_compact_link").fetchone() != (total,):
+                raise ValueError("unexpected compact evidence count")
             if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)] or db.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("invalid native database")
         expected.append(read(binary, root, False)[0])
