@@ -306,3 +306,43 @@ func checkTemplateIsolation(t testing.TB, root string, keys []historyKey) {
 	}
 	reject(keys, 0)
 }
+
+// Reverse the SQL scan after preparing a batch in process order. The
+// identity fallback must accept shared observations and still reject damage.
+func checkReversedLinks(t testing.TB, db *sql.DB, key historyKey) {
+	t.Helper()
+	ctx := t.Context()
+	rollback := errors.New("undo reordered link fault")
+	err := databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
+		var cache templateCache
+		want, err := readSnapshot(ctx, conn, key, &cache)
+		if err != nil {
+			return err
+		}
+		if len(cache.links) != len(want.Evidence) || len(cache.links) == 0 {
+			t.Fatal("missing link batch")
+		}
+		if _, err := conn.ExecContext(ctx, "PRAGMA reverse_unordered_selects=ON"); err != nil {
+			return err
+		}
+		defer func() {
+			if _, err := conn.ExecContext(ctx, "PRAGMA reverse_unordered_selects=OFF"); err != nil {
+				t.Error(err)
+			}
+		}()
+		got, err := readSnapshot(ctx, conn, key, &cache)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("reversed replay mismatch: %v", err)
+		}
+		if err := historyWriteOne(conn.ExecContext(ctx, "UPDATE verification_evidence SET selector='bad' WHERE id=(SELECT min(id) FROM history_compact_link)")); err != nil {
+			return err
+		}
+		if _, err := readSnapshot(ctx, conn, key, &cache); err == nil {
+			t.Fatal("accepted reordered corrupt link")
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatal(err)
+	}
+}

@@ -182,6 +182,11 @@ func TestDiscoverPreviewOnly(t *testing.T) {
 	files := func() map[string]string {
 		result := map[string]string{}
 		err := filepath.WalkDir(p.root, func(path string, entry os.DirEntry, err error) error {
+			// Git can remove its background maintenance lock between
+			// directory enumeration and ReadFile after the fixture commit.
+			if path == filepath.Join(p.root, ".git", "objects", "maintenance.lock") {
+				return nil
+			}
 			if err != nil || entry.IsDir() {
 				return err
 			}
@@ -204,7 +209,7 @@ func TestDiscoverPreviewOnly(t *testing.T) {
 		t.Errorf("files: %d before, %d after", len(before), len(after))
 	}
 	for path, content := range before {
-		if after[path] != content {
+		if value, exists := after[path]; !exists || value != content {
 			t.Errorf("preview changed %s", path)
 		}
 	}

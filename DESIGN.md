@@ -1182,7 +1182,11 @@ The [snapshot SQL profile](docs/history-benchmark.md#snapshot-sql-and-column-tra
 
 For [sequential snapshot reads](docs/history-benchmark.md#sequential-snapshot-validation-249), a transaction retains at most one validated compact template and an index mapping each check to the first position for its selector. The reader owns the read transaction and verifies the digest before caching. Once the full snapshot passes link validation, the same project and manifest can reuse that definition without transferring its payload. The SQL join still checks the reference, TEXT keys and stored size. Writes never skip the payload. A later transaction starts empty. Every visitor owns its mutable collections. The first validation proves that every selector has evidence for all its assignments or none. Context IDs fix that presence in the template. The reader checks outcome values and agreement on every attempt. Changes to run validation must cover both the full and cached paths.
 
-Initial targets for calibration are under 500 ms for the latest 100 runs and under 250 ms for one requirement at one million outcomes, under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
+At one million outcomes the [history budgets](docs/history-benchmark.md#history-budgets) are under 250 ms for one requirement, under 500 ms for a summary of 100 recent run headers and under three seconds for full reconstruction of 100 runs with 200,000 outcomes. Under two seconds is the stretch goal for full reads. Measure both first and repeated reads. The header benchmark does not establish evidence integrity or expose a new command.
+
+A verified compact template supplies a batch of expected link fields for the current transaction. The validator checks each row against its attempt UID and falls back to identity lookups when row order differs. It never keeps another run's results.
+
+Other targets include under two seconds for 10,000 local writes, a 50% storage reduction on highly repetitive fixtures and under 10% slowdown for existing commands. Publish misses as well as successes. Hard requirements are zero lost attempts, no duplicated imports, no retransmitted evidence objects on unchanged sync and equivalent decisions for the same trusted inputs.
 
 ## 14. First Release Scope (MVP)
 

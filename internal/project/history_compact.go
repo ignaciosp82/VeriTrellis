@@ -135,6 +135,7 @@ type templateCache struct {
 	project, id string
 	value       groupTemplate
 	positions   []int
+	links       []linkShape
 }
 
 func (t groupTemplate) clone() groupTemplate {
@@ -158,6 +159,7 @@ type compactRead struct {
 	loaded     bool
 	templateID string
 	positions  []int
+	links      []linkShape
 }
 
 func (c *compactRead) use(cache *templateCache) {
@@ -165,6 +167,7 @@ func (c *compactRead) use(cache *templateCache) {
 	c.templateID = cache.id
 	c.template = cache.value.clone()
 	c.positions = cache.positions
+	c.links = cache.links
 }
 
 func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, project string, cache *templateCache) {
@@ -210,7 +213,21 @@ func (c *compactRead) remember(cache *templateCache, project string) {
 		}
 		positions[i] = pos
 	}
-	*cache = templateCache{isolated: cache.isolated, size: c.size, project: project, id: c.templateID, value: c.template.clone(), positions: positions}
+	// Prepare one batch of immutable attribution fields. Missing cases
+	// have no SQL link. Result positions index the full attempt arrays.
+	links := make([]linkShape, 0, len(positions))
+	for i, check := range c.template.Checks {
+		contextID := c.template.ContextIDs[i]
+		if contextID == "" {
+			continue
+		}
+		criterion := c.template.Criteria[check.CriterionVersion]
+		mapping := c.template.Mappings[check.MappingVersion]
+		links = append(links, linkShape{index: i, result: positions[i], selector: check.CaseID,
+			requirement: criterion.RequirementID, criterion: criterion.CriterionID,
+			profile: c.template.Profiles[mapping.ProfileVersion].Name, hashes: c.template.Contexts[contextID]})
+	}
+	*cache = templateCache{links: links, isolated: cache.isolated, size: c.size, project: project, id: c.templateID, value: c.template.clone(), positions: positions}
 }
 
 func (c *compactRead) restore(key historyKey, h *historyModel) error {

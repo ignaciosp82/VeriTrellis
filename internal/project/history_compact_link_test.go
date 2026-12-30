@@ -60,7 +60,7 @@ func TestCompactLinkIntegrity(t *testing.T) {
 	defer reader.Close()
 	validate := func() error {
 		return databaseTransaction(ctx, reader, false, func(conn *sql.Conn) error {
-			return validateCompactLinks(ctx, conn, key, h)
+			return validateCompactLinks(ctx, conn, key, h, nil)
 		})
 	}
 	for _, trigger := range []string{"history_compact_group", fmt.Sprintf("history_compact_link WHEN NEW.id=%d", last)} {

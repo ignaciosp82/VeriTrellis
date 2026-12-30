@@ -193,6 +193,7 @@ func historySample(b testing.TB, schema, runs, checks int, totals map[string]flo
 		checkSequentialCorruption(b, db, keys[0], keys[1])
 		if shared {
 			checkPositionReplay(b, db, keys[0])
+			checkReversedLinks(b, db, keys[0])
 		}
 	}
 	must(db.Close())
