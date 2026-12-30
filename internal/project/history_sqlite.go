@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -87,18 +88,9 @@ func (s sqliteHistory) readRun(ctx context.Context, key historyKey) (historyMode
 	}
 	defer db.Close()
 	var h historyModel
-	err = databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
-		version, err := databaseVersion(ctx, conn, false)
-		if err != nil {
-			return err
-		}
-		if version < 13 {
-			return fmt.Errorf("history unavailable for schema %d", version)
-		}
-		return visitHistoryRuns(ctx, conn, []historyKey{key}, func(_ int, snapshot historyModel) error {
-			h = snapshot
-			return nil
-		})
+	err = visitHistoryRuns(ctx, db, []historyKey{key}, func(_ int, snapshot historyModel) error {
+		h = snapshot
+		return nil
 	})
 	if err != nil {
 		return historyModel{}, err
@@ -440,14 +432,27 @@ func sameHistoryRows(a, b historyCodec) error {
 	return nil
 }
 
-// visitHistoryRuns walks an ordered selection in a single transaction.
-// Each callback owns its validated snapshot. Keep only the most recent
-// immutable template across calls, never results or the caller's maps.
-func visitHistoryRuns(ctx context.Context, conn *sql.Conn, keys []historyKey, visit func(int, historyModel) error) error {
-	var memo *templateCache
-	if len(keys) > 1 {
-		memo = new(templateCache)
-	}
+// Own the SQLite snapshot. No connection or cache escapes to the visitor.
+// A write transaction can change a definition between reads, so it must
+// never opt into skipping the payload.
+func visitHistoryRuns(ctx context.Context, db *sql.DB, keys []historyKey, visit func(int, historyModel) error) error {
+	return databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
+		version, err := databaseVersion(ctx, conn, false)
+		if err != nil {
+			return err
+		}
+		if version < 13 {
+			return fmt.Errorf("history unavailable for schema %d", version)
+		}
+		var memo *templateCache
+		if len(keys) > 1 {
+			memo = &templateCache{isolated: true}
+		}
+		return visitSnapshots(ctx, conn, keys, memo, visit)
+	})
+}
+
+func visitSnapshots(ctx context.Context, conn *sql.Conn, keys []historyKey, memo *templateCache, visit func(int, historyModel) error) error {
 	for i, key := range keys {
 		h, err := readSnapshot(ctx, conn, key, memo)
 		if err != nil {
@@ -471,12 +476,13 @@ const snapshotRecordsSQL = `
  SELECT 0,CASE WHEN length(CAST(kind AS BLOB))<=32 THEN kind END,
  CASE WHEN length(CAST(id AS BLOB))<=?1 THEN id END,
  CASE WHEN octet_length(payload)<=?2 THEN payload END,
- CASE WHEN length(CAST(checksum AS BLOB))=32 THEN checksum END
+ CASE WHEN length(CAST(checksum AS BLOB))=32 THEN checksum END,0
  FROM history_fact WHERE project=?3 AND run=?4
  UNION ALL
- SELECT 1,CASE WHEN length(CAST(d.kind AS BLOB))<=32 THEN d.kind END,
- CASE WHEN length(CAST(d.id AS BLOB))<=?1 THEN d.id END,
- CASE WHEN octet_length(d.payload)<=?2 THEN d.payload END,NULL
+ SELECT 1,CASE WHEN typeof(d.kind)='text' AND length(CAST(d.kind AS BLOB))<=32 THEN d.kind END,
+ CASE WHEN typeof(d.id)='text' AND length(CAST(d.id AS BLOB))<=?1 THEN d.id END,
+ CASE WHEN d.kind='` + compactDefinition + `' AND d.id=?6 THEN NULL
+      WHEN octet_length(d.payload)<=?2 THEN d.payload END,NULL,octet_length(d.payload)
  FROM history_run_definition r JOIN history_definition d USING(project,kind,id)
  WHERE r.project=?3 AND r.run=?4 LIMIT ?5`
 
@@ -496,7 +502,11 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 	if header.records == 2 {
 		packed.codecs(codecs, header.manifest, key.Project, cache)
 	}
-	rows, err := conn.QueryContext(ctx, snapshotRecordsSQL, historyMaxKey, historyMaxPayload, key.Project, key.Run, header.records+1)
+	var reuseID string
+	if header.records == 2 && cache != nil && cache.isolated && cache.project == key.Project && cache.id == hex.EncodeToString(header.manifest) {
+		reuseID = cache.id
+	}
+	rows, err := conn.QueryContext(ctx, snapshotRecordsSQL, historyMaxKey, historyMaxPayload, key.Project, key.Run, header.records+1, reuseID)
 	if err != nil {
 		return historyModel{}, err
 	}
@@ -507,11 +517,20 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 		// All codecs consume bytes before the next row. Retained templates
 		// own decoded Go values, never the driver's buffer.
 		var payload, checksum sql.RawBytes
-		if err := rows.Scan(&shared, &kind, &id, &payload, &checksum); err != nil {
+		var stored int
+		if err := rows.Scan(&shared, &kind, &id, &payload, &checksum, &stored); err != nil {
 			return historyModel{}, err
 		}
 		header.records--
 		header.bytes -= len(id)
+		if shared && reuseID != "" && kind == compactDefinition && id == reuseID {
+			if payload != nil || packed.loaded || stored != cache.size || stored <= 0 || header.records < 0 || stored > header.bytes {
+				return historyModel{}, errCompact
+			}
+			header.bytes -= stored
+			packed.use(cache)
+			continue
+		}
 		if header.records < 0 || header.bytes < 0 || len(payload) == 0 {
 			return historyModel{}, errHistoryLimit
 		}

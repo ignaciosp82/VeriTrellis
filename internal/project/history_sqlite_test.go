@@ -209,7 +209,7 @@ func TestSnapshotPayloadProjection(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		rows, err := db.QueryContext(ctx, snapshotRecordsSQL, historyMaxKey, 4, key.Project, key.Run, historyMaxRecords)
+		rows, err := db.QueryContext(ctx, snapshotRecordsSQL, historyMaxKey, 4, key.Project, key.Run, historyMaxRecords, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +218,8 @@ func TestSnapshotPayloadProjection(t *testing.T) {
 			var shared bool
 			var kind, id string
 			var payload, checksum []byte
-			if err := rows.Scan(&shared, &kind, &id, &payload, &checksum); err != nil {
+			var stored int
+			if err := rows.Scan(&shared, &kind, &id, &payload, &checksum, &stored); err != nil {
 				t.Fatal(err)
 			}
 			seen[shared] = true

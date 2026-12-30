@@ -100,7 +100,7 @@ Use the reproduction commands above. For the schema 15 baseline use the test bin
 
 A template reference replaces repeated per-definition links. Integer evidence links reduce UID index writes. On this fixture reuse saved 1,398,610,590 of 1,448,352,889 logical bytes and compression saved a further 25,366,857 bytes. Whole-file size fell 79.8% from schema 15. It remains 10.6% above schema 12, which only stored the evidence projection. The 50% reduction target passes against schema 15 and misses against schema 12.
 
-The initial schema 16 experiment with a 32 MiB page cache and separate decoding per run took 379.20 s to write, peaked at 120,520 KiB and took 15.970 s on the repeated read. The final pass requested 16 MiB for large writes. Consecutive reads in one transaction reuse the last decoded template, recheck its digest, copy its collections and validate each run and all links. The 500 ms read goal remains unmet for 200,000 fully reconstructed observations. A summary would answer a different question.
+The initial schema 16 experiment with a 32 MiB page cache and separate decoding per run took 379.20 s to write, peaked at 120,520 KiB and took 15.970 s on the repeated read. The final pass requested 16 MiB for large writes. At that revision consecutive reads reused the decoded template but transferred its bytes each time. See the later section on isolated replay. The 500 ms read goal remains unmet for 200,000 fully reconstructed observations. A summary would answer a different question.
 
 ### Multiple processes
 
@@ -174,7 +174,7 @@ set -eu
 export CGO_ENABLED=0 VT_BENCH_REPLAY="$work/16/.veritrellis/state.db"
 base=$(mktemp -d)
 git archive v0.12.0 | tar -x -C "$base"
-cp internal/project/history_replay_test.go "$base/internal/project/"
+git show 52b35c1:internal/project/history_replay_test.go > "$base/internal/project/history_replay_test.go"
 (cd "$base" && go test -buildvcs=false -c -o "$work/baseline" ./internal/project)
 go test -buildvcs=false -c -o "$work/head" ./internal/project
 for bin in baseline head head baseline baseline head; do
@@ -374,3 +374,52 @@ distinct template ID, referenced 100 times (314,407,200 bytes per pass).
 The 100 history_fact payloads totaled 3,734,675 bytes. Thus 98.8% of
 projected payload bytes repeat one template. This is logical transfer
 volume, not physical disk traffic. Any reuse must still detect changed bytes.
+
+### Isolated replay (#249)
+
+Use the same schema 16 million-outcome export on Linux 6.18.64 amd64,
+AMD EPYC 9V74, four CPUs, 32 GiB memory limit, overlay filesystem and
+Go 1.27.5. Build each revision with its own harness. The sequential visitor
+now opens its own read transaction and checks the database version. Both
+timers include opening and closing the connection and transaction. Each
+process visits the latest 100 groups twice. No OS cache eviction.
+
+```bash
+set -eu
+export CGO_ENABLED=0 VT_BENCH_REPLAY="$work/16/.veritrellis/state.db"
+d=$(mktemp -d)
+mkdir "$d/base"
+git archive 52b35c1 | tar -x -C "$d/base"
+(cd "$d/base" && go test -buildvcs=false -c -o "$d/old" ./internal/project)
+go test -buildvcs=false -c -o "$d/new" ./internal/project
+for bin in old new new old old new new old; do
+  echo "$bin"
+  "$d/$bin" -test.run='^$' -test.bench=SnapshotReplay -test.benchtime=1x -test.benchmem
+done
+"$d/new" -test.run='^$' -test.bench=SnapshotReplay -test.benchtime=1x -test.memprofile="$d/mem"
+go tool pprof -top -alloc_space "$d/new" "$d/mem"
+```
+
+| Round | Old first/repeat ms | New first/repeat ms | Old bytes allocated | New bytes allocated |
+|---|---:|---:|---:|---:|
+| 1 | 3240/3398 | 2846/2906 | 1334326640 | 710788744 |
+| 2 | 3574/3284 | 3845/3669 | 1334064248 | 710967304 |
+| 3 | 3731/3269 | 3120/2797 | 1334101488 | 710499416 |
+| 4 | 3207/3053 | 2837/2260 | 1334349800 | 710587128 |
+
+Median first/repeat times fell from 3407/3276.5 to 2983/2851.5 ms.
+The second pair regressed. Neither pass meets 500 ms. Allocated bytes
+across both passes fell 47% but allocation counts remained near 4.19 million.
+The separate allocation profile attributed 1.6% of bytes to driver BLOB
+copies. The previous profile attributed 47% to them.
+
+On this stable fixture one pass now transfers one 3,144,072-byte template
+plus 3,734,675 bytes of facts instead of 100 copies of that template.
+This excludes metadata and link columns. Disk reads and peak RSS are
+different measures. Alternating templates cannot benefit from the single
+entry cache. The optimization applies to full sequential visits. Ordinary
+requirement history already has its own projection.
+
+A two-connection WAL regression fixture commits a same-length corruption
+during a visit. The current reader sees its original snapshot and the next
+transaction detects the change. Production journal settings are unchanged.

@@ -48,14 +48,12 @@ func BenchmarkSnapshotReplay(b *testing.B) {
 			start := time.Now()
 			db := open()
 			visited := 0
-			must(databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
-				return visitHistoryRuns(ctx, conn, keys, func(i int, h historyModel) error {
-					if i != visited || len(h.Evidence) != 2000 || len(h.Results) != 2000 || h.Runs[keys[i].Run].Partial {
-						b.Fatal("incomplete replay")
-					}
-					visited++
-					return nil
-				})
+			must(visitHistoryRuns(ctx, db, keys, func(i int, h historyModel) error {
+				if i != visited || len(h.Evidence) != 2000 || len(h.Results) != 2000 || h.Runs[keys[i].Run].Partial {
+					b.Fatal("incomplete replay")
+				}
+				visited++
+				return nil
 			}))
 			must(db.Close())
 			if visited != 100 {
