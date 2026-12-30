@@ -1070,6 +1070,10 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestCompactGroupAudit", "veritrellis/internal/project::TestCompactLinkIntegrity"]
       - id: EVD-024-04
         tests: ["veritrellis/internal/project::TestHistoryMultiGroup"]
+  - id: EVD-033
+    criteria:
+      - id: EVD-033-01
+        tests: ["veritrellis/internal/project::TestHistoryStorageWorkload", "veritrellis/internal/project::TestCompactSharedResult", "veritrellis/internal/project::TestCompactLinkIntegrity"]
   - id: EVD-032
     criteria:
       - id: EVD-032-01

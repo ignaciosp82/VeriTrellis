@@ -66,3 +66,55 @@ func BenchmarkSnapshotReplay(b *testing.B) {
 		b.ReportMetric(float64(elapsed)/float64(time.Millisecond)/float64(b.N), metric)
 	}
 }
+
+// BenchmarkRunHeaders measures metadata only on the same sequential fixture.
+// Include discovery. Header checksums do not verify outcomes or evidence.
+func BenchmarkRunHeaders(b *testing.B) {
+	path := os.Getenv("VT_BENCH_REPLAY")
+	if path == "" {
+		b.Skip("set VT_BENCH_REPLAY to a native benchmark database")
+	}
+	ctx := b.Context()
+	for range b.N {
+		db, err := openReadOnlyDatabase(filepath.Dir(path), filepath.Base(path))
+		if err != nil {
+			b.Fatal(err)
+		}
+		err = databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
+			rows, err := conn.QueryContext(ctx, "SELECT project,run FROM history_compact_group ORDER BY id DESC LIMIT 100")
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			count := 0
+			for rows.Next() {
+				var key historyKey
+				if err := rows.Scan(&key.Project, &key.Run); err != nil {
+					return err
+				}
+				h, err := readHistoryHeader(ctx, conn, key)
+				if err != nil {
+					return err
+				}
+				if h.run.Partial || !h.run.validTiming() || h.scope != key.Run || h.run.Scope != key.Run {
+					b.Fatal("unexpected run header")
+				}
+				count++
+			}
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			if count != 100 {
+				b.Fatal("expected 100 run headers")
+			}
+			return nil
+		})
+		closeErr := db.Close()
+		if err != nil {
+			b.Fatal(err)
+		}
+		if closeErr != nil {
+			b.Fatal(closeErr)
+		}
+	}
+}

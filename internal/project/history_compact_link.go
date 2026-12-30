@@ -52,12 +52,18 @@ func storeCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, proc
 
 var errCompactLinks = errors.New("inconsistent compact history links")
 
-func validateCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, h historyModel) error {
+type linkShape struct {
+	index, result                             int
+	selector, requirement, criterion, profile string
+	hashes                                    historyContext
+}
+
+func validateCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, h historyModel, packed *compactRead) error {
 	revision := h.Scopes[h.CurrentScope].Revision
 	var process int64
 	var uid string
 	if err := conn.QueryRowContext(ctx, `SELECT g.id,
- CASE WHEN typeof(p.evidence_uid)='text' AND length(CAST(p.evidence_uid AS BLOB)) BETWEEN 1 AND ? THEN p.evidence_uid END
+ CASE WHEN typeof(p.evidence_uid)='text' AND octet_length(p.evidence_uid) BETWEEN 1 AND ? THEN p.evidence_uid END
  FROM history_compact_group g JOIN verification_evidence p ON p.id=g.id
  WHERE g.project=? AND g.run=? AND p.revision=? AND p.imported_from=''`, historyMaxKey, key.Project, key.Run, revision).Scan(&process, &uid); err != nil {
 		return err
@@ -85,19 +91,19 @@ func validateCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, h
 		maxHash = max(maxHash, len(c.Approval), len(c.Portable), len(c.Strict))
 	}
 	rows, err := conn.QueryContext(ctx, `SELECT
- CASE WHEN typeof(e.evidence_uid)='text' AND length(CAST(e.evidence_uid AS BLOB)) BETWEEN 1 AND ?1 THEN e.evidence_uid END,
+ CASE WHEN typeof(e.evidence_uid)='text' AND octet_length(e.evidence_uid) BETWEEN 1 AND ?1 THEN e.evidence_uid END,
  CASE WHEN c.result=c.id THEN '' ELSE (
    SELECT r.evidence_uid FROM verification_evidence r WHERE r.id=c.result
-   AND typeof(r.evidence_uid)='text' AND length(CAST(r.evidence_uid AS BLOB)) BETWEEN 1 AND ?1
+   AND typeof(r.evidence_uid)='text' AND octet_length(r.evidence_uid) BETWEEN 1 AND ?1
  ) END,
- CASE WHEN length(CAST(e.selector AS BLOB))<=?2 THEN e.selector END,
- CASE WHEN e.revision=?3 AND e.imported_from='' AND length(CAST(e.result AS BLOB))<=7 THEN e.result END,
- CASE WHEN length(CAST(q.external_id AS BLOB))<=?4 OR q.external_id IS NULL THEN coalesce(q.external_id,'local:'||q.id) END,
- CASE WHEN length(CAST(t.external_id AS BLOB))<=?5 OR t.external_id IS NULL THEN coalesce(t.external_id,'local:'||t.id) END,
- CASE WHEN length(CAST(e.profile AS BLOB))<=?6 THEN e.profile END,
- CASE WHEN length(CAST(e.plan_hash AS BLOB))<=?7 THEN e.plan_hash END,
- CASE WHEN length(CAST(e.context_portable AS BLOB))<=?7 THEN e.context_portable END,
- CASE WHEN length(CAST(e.context_strict AS BLOB))<=?7 THEN e.context_strict END
+ CASE WHEN octet_length(e.selector)<=?2 THEN e.selector END,
+ CASE WHEN e.revision=?3 AND e.imported_from='' AND octet_length(e.result)<=7 THEN e.result END,
+ CASE WHEN octet_length(q.external_id)<=?4 OR q.external_id IS NULL THEN coalesce(q.external_id,'local:'||q.id) END,
+ CASE WHEN octet_length(t.external_id)<=?5 OR t.external_id IS NULL THEN coalesce(t.external_id,'local:'||t.id) END,
+ CASE WHEN octet_length(e.profile)<=?6 THEN e.profile END,
+ CASE WHEN octet_length(e.plan_hash)<=?7 THEN e.plan_hash END,
+ CASE WHEN octet_length(e.context_portable)<=?7 THEN e.context_portable END,
+ CASE WHEN octet_length(e.context_strict)<=?7 THEN e.context_strict END
  FROM history_compact_link c
  LEFT JOIN verification_evidence e ON e.id=c.id
  LEFT JOIN criterion t ON t.id=e.criterion_id
@@ -120,6 +126,22 @@ func validateCompactLinks(ctx context.Context, conn *sql.Conn, key historyKey, h
 		// result UIDs yield SQL NULL and fail the string scan above.
 		if result == "" {
 			result = evidence
+		}
+		// SQLite need not deliver rows in process order. Use the batch
+		// only when the current UID proves the position, otherwise
+		// validate by identity below. Never retain attempt values.
+		if packed != nil && count < len(packed.links) {
+			want := &packed.links[count]
+			a := &packed.attempts
+			if evidence == a.UIDs[want.index] {
+				if result != a.UIDs[want.result] || outcome != a.Outcomes[want.index] ||
+					selector != want.selector || requirement != want.requirement ||
+					criterion != want.criterion || profile != want.profile || hashes != want.hashes {
+					return errCompactLinks
+				}
+				count++
+				continue
+			}
 		}
 		link := h.Evidence[evidence]
 		observed := h.Results[result]

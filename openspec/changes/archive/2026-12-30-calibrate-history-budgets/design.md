@@ -1,0 +1,2 @@
+## Decisions
+On a million-outcome fixture target less than 250 ms for one requirement and less than 500 ms for an interactive summary of 100 runs. Full validation of 100 snapshots (200,000 outcomes) targets less than 3 s, ideally less than 2 s. Require both passes below 3 s in all four candidate processes before closing #249. Publish misses and compare alternating builds. A summary is not a full read.

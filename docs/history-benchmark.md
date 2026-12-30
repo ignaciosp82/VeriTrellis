@@ -4,6 +4,10 @@
 
 See the [physical layout comparison](history-layouts.md) for the read, write, memory and storage costs of alternative indexes and primary keys.
 
+## History budgets
+
+At one million outcomes, target under 250 ms for one requirement and under 500 ms for an interactive summary of the latest 100 run headers. Full reconstruction and validation of 100 snapshots with 200,000 outcomes targets under 3 seconds, ideally under 2 seconds. For #249 both first and repeat must clear 3 seconds in all four candidate processes. Earlier sections retain the original 500 ms full-read calibration and its misses. See [the final comparison](#batch-link-validation) for results.
+
 ## Reproduction
 
 Run from the repository root on Linux with Go, Git and Python 3.12. Use trusted binaries and a local scratch volume with at least 12 GiB free for the largest sample. Each invocation creates a temporary project. A failure exits nonzero. Discard partial timing output and check free space, schema numbers and the failing assertion before retrying. An interrupted process can leave temporary files behind. Keep these opt-in loads outside routine CI.
@@ -423,3 +427,60 @@ requirement history already has its own projection.
 A two-connection WAL regression fixture commits a same-length corruption
 during a visit. The current reader sees its original snapshot and the next
 transaction detects the change. Production journal settings are unchanged.
+
+### Batch link validation
+
+Use the isolated replay procedure above with 9271c15 as the old revision.
+Both binaries use the same million-outcome schema 16 file, four CPU quota,
+32 GiB memory limit, AMD EPYC 9V74, Linux amd64, Go 1.27.5, CGO disabled.
+Use four alternating pairs in order AB, BA, AB, BA. No OS page eviction.
+Key discovery is outside the full-read timer. Every visit verifies all
+200,000 outcomes and their links before exposing complete models.
+
+| Pair | Old first/repeat ms | New first/repeat ms |
+|---|---:|---:|
+| 1 | 2415/2524 | 2285/2834 |
+| 2 | 2292/2011 | 2128/2248 |
+| 3 | 2852/2739 | 2142/2491 |
+| 4 | 2376/3131 | 2428/2558 |
+| Median | 2395.5/2631.5 | 2213.5/2524.5 |
+
+All eight candidate passes met three seconds. None met two seconds.
+Two repeated reads regressed. Allocated bytes were about 711 MB per pair
+of passes in either binary. This calibrates a fixture, not a latency guarantee.
+
+SQLite already reads links by process. The candidate prepares one batch of
+expected attribution fields per verified template and uses SQLite byte
+length checks without BLOB casts. A matching UID allows comparison by
+position. Reordered rows use identity lookups. The batch reserves about
+250 KiB for 2,000 checks on amd64. In separate one-iteration CPU profiles
+the Go link checks fell from 17.8% to 5.4% of samples. SQLite link stepping
+remained substantial (23.4% and 22.7%). The timings include both changes.
+
+For the other workloads use the same export and candidate test binary.
+Run four separate processes per measurement without evicting OS pages.
+
+```bash
+for i in 1 2 3 4; do
+  "$d/new" -test.run='^$' -test.bench=RunHeaders -test.benchtime=1x
+done
+CGO_ENABLED=0 go build -o "$d/vt" ./cmd/vt
+PYTHONPATH=scripts python3 -B - "$d/vt" "$work/16" <<'PY'
+from pathlib import Path
+import sys
+import benchmark_native_history as bench
+for _ in range(4):
+    output, ms = bench.read(sys.argv[1], Path(sys.argv[2]), False)
+    bench.normalized(output, 500)
+    print(ms)
+PY
+```
+
+The header microbenchmark took 19.82, 15.96, 15.84 and 21.87 ms.
+It discovers the latest 100 sequentially inserted compact groups, verifies
+header checksums and checks scope, completion and timing. It excludes
+payload validation, outcomes, rendering and CLI startup. No summary command
+was added. The single-requirement CLI query took 244.94, 40.16, 31.40 and
+34.16 ms including startup and JSON output for 500 automatic and 500 manual
+records. The first run was near the limit. These runs do not settle #247,
+which studies cold reads.

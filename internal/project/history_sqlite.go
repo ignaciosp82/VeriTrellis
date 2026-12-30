@@ -573,7 +573,7 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 		if err := packed.restore(key, &h); err != nil {
 			return historyModel{}, err
 		}
-		if err := validateCompactLinks(ctx, conn, key, h); err != nil {
+		if err := validateCompactLinks(ctx, conn, key, h, &packed); err != nil {
 			return historyModel{}, err
 		}
 		packed.remember(cache, key.Project)
