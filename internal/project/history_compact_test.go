@@ -142,7 +142,7 @@ func checkSequentialCorruption(t testing.TB, db *sql.DB, first, second historyKe
 				return err
 			}
 			visited := 0
-			err = visitHistoryRuns(ctx, conn, []historyKey{first, second}, func(_ int, h historyModel) error {
+			err = visitSnapshots(ctx, conn, []historyKey{first, second}, &templateCache{}, func(_ int, h historyModel) error {
 				visited++
 				clear(h.Criteria)
 				return nil
@@ -235,4 +235,74 @@ func checkPositionReplay(t testing.TB, db *sql.DB, key historyKey) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Use a disposable WAL fixture so a second connection can commit a same-size
+// change while the visitor still owns the original SQLite snapshot.
+func checkTemplateIsolation(t testing.TB, root string, keys []historyKey) {
+	t.Helper()
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	writer, err := openDatabase(root, "history.db", false)
+	must(err)
+	defer writer.Close()
+	var mode string
+	must(writer.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&mode))
+	if mode != "wal" {
+		t.Fatalf("journal mode %s", mode)
+	}
+	reader, err := openReadOnlyDatabase(root, "history.db")
+	must(err)
+	defer reader.Close()
+	reader.SetMaxOpenConns(1)
+	exec := func(query string, args ...any) {
+		t.Helper()
+		must(historyWriteOne(writer.ExecContext(ctx, query, args...)))
+	}
+	var id string
+	must(writer.QueryRowContext(ctx, "SELECT id FROM history_run_definition WHERE project=? AND run=? AND kind=?", keys[0].Project, keys[0].Run, compactDefinition).Scan(&id))
+	var visited int
+	reject := func(sequence []historyKey, expected int) {
+		t.Helper()
+		visited = 0
+		err := visitHistoryRuns(ctx, reader, sequence, func(_ int, _ historyModel) error { visited++; return nil })
+		if err == nil || visited != expected {
+			t.Fatalf("damaged template: visited %d, want %d, err=%v", visited, expected, err)
+		}
+	}
+	// SQLite treats BLOB and TEXT keys as distinct even with identical
+	// bytes. A scan into a Go string would erase that distinction.
+	exec(`INSERT INTO history_definition SELECT project,kind,CAST(id AS BLOB),zeroblob(length(payload))
+ FROM history_definition WHERE project=? AND kind=? AND id=?`, keys[0].Project, compactDefinition, id)
+	exec("UPDATE history_run_definition SET id=CAST(id AS BLOB) WHERE project=? AND run=? AND id=?", keys[1].Project, keys[1].Run, id)
+	reject(keys, 1)
+	// A byte-identical BLOB key must not seed reuse for the TEXT key.
+	exec(`UPDATE history_definition SET payload=(SELECT payload FROM history_definition
+ WHERE project=?1 AND kind=?2 AND id=?3) WHERE project=?1 AND kind=?2 AND id=CAST(?3 AS BLOB)`, keys[0].Project, compactDefinition, id)
+	reject([]historyKey{keys[1], keys[0]}, 0)
+	exec("UPDATE history_run_definition SET id=CAST(id AS TEXT) WHERE project=? AND run=? AND typeof(id)='blob'", keys[1].Project, keys[1].Run)
+	exec("UPDATE history_run SET bytes=bytes+1 WHERE project=? AND run=?", keys[1].Project, keys[1].Run)
+	reject(keys, 1)
+	exec("UPDATE history_run SET bytes=bytes-1 WHERE project=? AND run=?", keys[1].Project, keys[1].Run)
+	visited = 0
+	must(visitHistoryRuns(ctx, reader, keys, func(i int, h historyModel) error {
+		if len(h.Criteria) == 0 {
+			t.Fatal("visitor mutation leaked")
+		}
+		visited++
+		if i == 0 {
+			clear(h.Criteria)
+			exec("UPDATE history_definition SET payload=zeroblob(length(payload)) WHERE project=? AND kind=? AND id=?", keys[0].Project, compactDefinition, id)
+		}
+		return nil
+	}))
+	if visited != 2 {
+		t.Fatalf("visited %d snapshots", visited)
+	}
+	reject(keys, 0)
 }

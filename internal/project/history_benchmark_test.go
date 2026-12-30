@@ -209,25 +209,23 @@ func historySample(b testing.TB, schema, runs, checks int, totals map[string]flo
 	if schema == schemaVersion {
 		for _, label := range []string{"first-ms", "repeat-ms"} {
 			start := time.Now()
-			must(databaseTransaction(ctx, reader, false, func(conn *sql.Conn) error {
-				latest := slices.Clone(keys[max(0, runs-100):])
-				slices.Reverse(latest)
-				return visitHistoryRuns(ctx, conn, latest, func(i int, h historyModel) error {
-					run := runs - 1 - i
-					if len(h.Results) != expectedResults || len(h.Evidence) != checks || h.Runs[keys[run].Run].Partial {
-						return fmt.Errorf("incomplete run %d", run)
+			latest := slices.Clone(keys[max(0, runs-100):])
+			slices.Reverse(latest)
+			must(visitHistoryRuns(ctx, reader, latest, func(i int, h historyModel) error {
+				run := runs - 1 - i
+				if len(h.Results) != expectedResults || len(h.Evidence) != checks || h.Runs[keys[run].Run].Partial {
+					return fmt.Errorf("incomplete run %d", run)
+				}
+				for _, r := range h.Results {
+					expected := "PASSED"
+					if r.CaseID == plans[run].Selector {
+						expected = "FAILED"
 					}
-					for _, r := range h.Results {
-						expected := "PASSED"
-						if r.CaseID == plans[run].Selector {
-							expected = "FAILED"
-						}
-						if r.Outcome != expected {
-							return fmt.Errorf("wrong outcome in run %d", run)
-						}
+					if r.Outcome != expected {
+						return fmt.Errorf("wrong outcome in run %d", run)
 					}
-					return nil
-				})
+				}
+				return nil
 			}))
 			report(float64(time.Since(start))/float64(time.Millisecond), label)
 		}
@@ -265,6 +263,10 @@ func historySample(b testing.TB, schema, runs, checks int, totals map[string]flo
 	must(reader.QueryRow("SELECT count(*),sum(result='FAILED') FROM verification_evidence").Scan(&total, &failed))
 	if total != runs*checks || failed != runs {
 		b.Fatalf("unexpected totals: %d outcomes and %d failures", total, failed)
+	}
+	if timer == nil && schema == schemaVersion {
+		must(reader.Close())
+		checkTemplateIsolation(b, root, keys[:2])
 	}
 	if export != "" {
 		must(reader.Close())

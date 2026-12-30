@@ -127,9 +127,11 @@ func writeCompact(ctx context.Context, conn *sql.Conn, key historyKey, h history
 }
 
 // A sequential reader retains just the last decoded template, never a run.
-// Verify stored bytes on every access. All map values are immutable strings
+// Verify bytes before reuse within an isolated read. Values are strings
 // or structs containing strings. The caller owns its maps and slices.
 type templateCache struct {
+	isolated    bool
+	size        int
 	project, id string
 	value       groupTemplate
 	positions   []int
@@ -149,12 +151,20 @@ func (t groupTemplate) clone() groupTemplate {
 }
 
 type compactRead struct {
+	size       int
 	template   groupTemplate
 	attempts   groupAttempts
 	process    string
 	loaded     bool
 	templateID string
 	positions  []int
+}
+
+func (c *compactRead) use(cache *templateCache) {
+	c.loaded = true
+	c.templateID = cache.id
+	c.template = cache.value.clone()
+	c.positions = cache.positions
 }
 
 func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, project string, cache *templateCache) {
@@ -165,9 +175,9 @@ func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, pr
 		}
 		c.loaded = true
 		c.templateID = id
+		c.size = len(b)
 		if cache != nil && cache.project == project && cache.id == id {
-			c.template = cache.value.clone()
-			c.positions = cache.positions
+			c.use(cache)
 			return nil
 		}
 		return json.Unmarshal(b, &c.template)
@@ -200,7 +210,7 @@ func (c *compactRead) remember(cache *templateCache, project string) {
 		}
 		positions[i] = pos
 	}
-	*cache = templateCache{project: project, id: c.templateID, value: c.template.clone(), positions: positions}
+	*cache = templateCache{isolated: cache.isolated, size: c.size, project: project, id: c.templateID, value: c.template.clone(), positions: positions}
 }
 
 func (c *compactRead) restore(key historyKey, h *historyModel) error {
