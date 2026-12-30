@@ -306,3 +306,71 @@ Median allocated bytes fell 14%. Median first and repeat times fell from
 4201/3641 ms to 3330/3501 ms. The repeated times overlap and one pair
 regressed. Neither pass meets 500 ms. These are storage measurements,
 not an estimate of CLI speedup.
+
+### Snapshot SQL and column transfer (#249)
+
+Use the same schema 16 million-outcome file and runner as positional replay.
+Build the benchmark at aa6d908 (base), with just the outer payload size
+expression changed to `octet_length(payload)` (simple), and with the byte
+checks in each branch of the compound query (direct, retained). No change to
+how often digests are computed. Each unprofiled process makes two passes.
+The test cases preceding the runs used separate disposable databases.
+
+| Round | Order | Base first/repeat ms | Simple first/repeat ms | Direct first/repeat ms |
+|---|---|---:|---:|---:|
+| 1 | base, simple, direct | 3712/5202 | 4392/3943 | 3659/3682 |
+| 2 | direct, simple, base | 4597/4184 | 4841/3907 | 4693/4922 |
+| 3 | simple, base, direct | 3632/3948 | 3757/3780 | 3422/3118 |
+| Median | | 3712/4184 | 4392/3907 | 3659/3682 |
+
+Direct reduced median repeated time by 12% while the first pass changed
+little. Round two regressed. All variants allocated about 1.33 GB across
+both passes and missed 500 ms. The SQL change targets intermediate SQLite
+work. The driver still transfers the complete verified payload on every read.
+
+For CPU attribution run the following separately on both compiled test
+binaries, using the current script for both. Set `VT_BENCH_REPLAY` as in the
+sequential replay instructions. Use distinct scratch paths per binary.
+
+```bash
+work=$(mktemp -d)
+CGO_ENABLED=0 go test -buildvcs=false -c -o "$work/store" ./internal/project
+"$work/store" -test.run='^$' -test.bench=SnapshotReplay -test.benchtime=3x \
+  -test.benchmem -test.cpuprofile="$work/cpu" -test.memprofile="$work/mem"
+python3 -B scripts/profile_snapshot.py "$work/store" "$work/cpu"
+go tool pprof -top -alloc_space "$work/store" "$work/mem"
+python3 -B scripts/test_profile_snapshot.py
+```
+
+The script partitions Go 1.27.5 pprof traces by stack, charging a sample
+once. Percentages include benchmark calibration, runtime and background
+work. SQLite step includes engine execution and internal copying. Column
+transfer covers Rows.Scan and driver conversion, including copies. These
+are sampled CPU shares across a process, not elapsed times per operation.
+Outside snapshot includes concurrent garbage collection. Stack names depend
+on the Go and modernc.org/sqlite versions. Recheck them when upgrading.
+
+| CPU sample group | Base | Direct |
+|---|---:|---:|
+| Record SQLite step | 19.0% | 8.6% |
+| Link SQLite step | 15.4% | 16.9% |
+| Record column transfer | 3.0% | 3.5% |
+| Link column transfer | 4.6% | 5.1% |
+| Other SQL overhead | 4.3% | 4.7% |
+| Header | 1.0% | 1.2% |
+| Record decoding and other | 12.7% | 15.5% |
+| Model reconstruction | 3.4% | 4.6% |
+| Link validation in Go | 11.8% | 13.8% |
+| Outside snapshot | 24.9% | 26.1% |
+
+Total sampled CPU was 38.40 s for base and 39.28 s for direct. Record
+stepping fell from 7.30 s to 3.39 s, but other costs varied enough to
+offset that gain in the profiled pair. The profiled repeat was slower
+(4101 vs 3697 ms). Do not assume a consistent end-to-end speedup.
+Driver BLOB copies still accounted for 47% of sampled allocation bytes
+in direct. For the latest 100 group keys, summing stored payload lengths
+after joining history_run_definition to history_definition found one
+distinct template ID, referenced 100 times (314,407,200 bytes per pass).
+The 100 history_fact payloads totaled 3,734,675 bytes. Thus 98.8% of
+projected payload bytes repeat one template. This is logical transfer
+volume, not physical disk traffic. Any reuse must still detect changed bytes.

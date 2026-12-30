@@ -179,3 +179,55 @@ func TestHistoryMigrationKeyset(t *testing.T) {
 		t.Fatalf("failed upgrade: %d %v", version, err)
 	}
 }
+
+// Inspect the actual projection before checksums or JSON decoding can mask a
+// size check failure. A small bound exercises both tables without large blobs.
+func TestSnapshotPayloadProjection(t *testing.T) {
+	ctx := t.Context()
+	p := newSQLiteHistory(t)
+	key := historyKey{"project", "run"}
+	if err := p.publishRun(ctx, key, mixedHistory(t)); err != nil {
+		t.Fatal(err)
+	}
+	db, err := openDatabase(p.root, p.database, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, tc := range []struct {
+		value any
+		want  string
+	}{
+		{[]byte("abcd"), "abcd"},
+		{[]byte("abcde"), ""},
+		{"éé", "éé"},
+		{"ééx", ""},
+		{"a\x00bcd", ""},
+	} {
+		for _, table := range []string{"history_fact", "history_definition"} {
+			if _, err := db.ExecContext(ctx, "UPDATE "+table+" SET payload=?", tc.value); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows, err := db.QueryContext(ctx, snapshotRecordsSQL, historyMaxKey, 4, key.Project, key.Run, historyMaxRecords)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[bool]bool{}
+		for rows.Next() {
+			var shared bool
+			var kind, id string
+			var payload, checksum []byte
+			if err := rows.Scan(&shared, &kind, &id, &payload, &checksum); err != nil {
+				t.Fatal(err)
+			}
+			seen[shared] = true
+			if string(payload) != tc.want || (tc.want == "" && payload != nil) {
+				t.Fatalf("shared=%v value=%q payload=%q", shared, tc.value, payload)
+			}
+		}
+		if err := rows.Err(); err != nil || len(seen) != 2 {
+			t.Fatalf("expected facts and definitions: %v %v", seen, err)
+		}
+	}
+}

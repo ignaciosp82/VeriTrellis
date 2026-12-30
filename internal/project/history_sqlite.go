@@ -464,6 +464,22 @@ func loadHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey) (histor
 	return readSnapshot(ctx, conn, key, nil)
 }
 
+// Bound each payload in its own SELECT. SQLite can determine the byte
+// length from the stored column without first materializing a BLOB in
+// the compound query. Both branches share limits and a single row cap.
+const snapshotRecordsSQL = `
+ SELECT 0,CASE WHEN length(CAST(kind AS BLOB))<=32 THEN kind END,
+ CASE WHEN length(CAST(id AS BLOB))<=?1 THEN id END,
+ CASE WHEN octet_length(payload)<=?2 THEN payload END,
+ CASE WHEN length(CAST(checksum AS BLOB))=32 THEN checksum END
+ FROM history_fact WHERE project=?3 AND run=?4
+ UNION ALL
+ SELECT 1,CASE WHEN length(CAST(d.kind AS BLOB))<=32 THEN d.kind END,
+ CASE WHEN length(CAST(d.id AS BLOB))<=?1 THEN d.id END,
+ CASE WHEN octet_length(d.payload)<=?2 THEN d.payload END,NULL
+ FROM history_run_definition r JOIN history_definition d USING(project,kind,id)
+ WHERE r.project=?3 AND r.run=?4 LIMIT ?5`
+
 // Share a cache only within a single database transaction.
 func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *templateCache) (historyModel, error) {
 	header, err := readHistoryHeader(ctx, conn, key)
@@ -480,17 +496,7 @@ func readSnapshot(ctx context.Context, conn *sql.Conn, key historyKey, cache *te
 	if header.records == 2 {
 		packed.codecs(codecs, header.manifest, key.Project, cache)
 	}
-	rows, err := conn.QueryContext(ctx, `
- SELECT shared,CASE WHEN length(CAST(kind AS BLOB))<=32 THEN kind END,
- CASE WHEN length(CAST(id AS BLOB))<=? THEN id END,
- CASE WHEN length(CAST(payload AS BLOB))<=? THEN payload END,
- CASE WHEN length(CAST(checksum AS BLOB))=32 THEN checksum END
- FROM (
- SELECT 0 shared,kind,id,payload,checksum FROM history_fact WHERE project=? AND run=?
- UNION ALL
- SELECT 1,d.kind,d.id,d.payload,NULL FROM history_run_definition r
- JOIN history_definition d USING(project,kind,id) WHERE r.project=? AND r.run=?
- ) LIMIT ?`, historyMaxKey, historyMaxPayload, key.Project, key.Run, key.Project, key.Run, header.records+1)
+	rows, err := conn.QueryContext(ctx, snapshotRecordsSQL, historyMaxKey, historyMaxPayload, key.Project, key.Run, header.records+1)
 	if err != nil {
 		return historyModel{}, err
 	}
