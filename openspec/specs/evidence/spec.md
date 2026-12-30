@@ -576,3 +576,12 @@ The storage engine SHALL preserve each evidence link and the existing commit bou
 
 - **WHEN** a grouped verification is persisted and reconstructed
 - **THEN** each recorded case keeps its individual evidence and a mismatched result link is rejected
+
+### Requirement: EVD-030 Validate compact observation positions
+
+Sequential reads SHALL enforce the same observation invariants as independent full validation.
+
+#### Scenario: EVD-030-01 Replay changed attempts
+
+- **WHEN** a later attempt reuses a compact template
+- **THEN** shared cases retain their result ownership and invalid or inconsistent observations are rejected

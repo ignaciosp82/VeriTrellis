@@ -1,0 +1,2 @@
+## Decisions
+Requirement history already projects evidence rows. Diagnostics read headers and storage metadata. Neither requires full models. Avoid a new summary API without a consumer. Use an immutable positional index in the existing one-template transaction cache. Only identical verified templates can reuse the first validated assignment graph. Validate missing observations, shared-case agreement, timing, outcome vocabulary and identity on each attempt. Compare full reads against e133651.
