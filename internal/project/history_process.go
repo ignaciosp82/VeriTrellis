@@ -24,6 +24,14 @@ func (h historyModel) processTime(run string) (time.Duration, error) {
 	return total, nil
 }
 
+func validHistoryOutcome(outcome string) bool {
+	switch outcome {
+	case "PASSED", "FAILED", "SKIPPED", "TIMEOUT", "ERROR":
+		return true
+	}
+	return false
+}
+
 func (h historyModel) validateProcesses(selected map[string]map[historyCheck]bool) error {
 	type assignment struct {
 		Run   string
@@ -55,9 +63,7 @@ func (h historyModel) validateProcesses(selected map[string]map[historyCheck]boo
 	}
 	for id, r := range h.Results {
 		key := [2]string{r.ProcessID, r.CaseID}
-		switch r.Outcome {
-		case "PASSED", "FAILED", "SKIPPED", "TIMEOUT", "ERROR":
-		default:
+		if !validHistoryOutcome(r.Outcome) {
 			return fmt.Errorf("unknown outcome for %q", id)
 		}
 		prior, expected := observations[key]

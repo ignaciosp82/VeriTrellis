@@ -56,7 +56,7 @@ func checkCompactCorruption(t testing.TB, db *sql.DB, key historyKey) {
 				t.Fatalf("accepted partial history after %s: %v", statement, err)
 			}
 			var cold templateCache
-			if _, err := readSnapshot(ctx, conn, key, &cold); err == nil || cold.selected != nil {
+			if _, err := readSnapshot(ctx, conn, key, &cold); err == nil || cold.positions != nil {
 				t.Fatalf("invalid snapshot seeded cache after %s", statement)
 			}
 			return rollback
@@ -123,7 +123,7 @@ func checkSequentialCorruption(t testing.TB, db *sql.DB, first, second historyKe
 			if err != nil {
 				return err
 			}
-			if memo.selected == nil || !reflect.DeepEqual(header.manifest, previous.manifest) {
+			if memo.positions == nil || !reflect.DeepEqual(header.manifest, previous.manifest) {
 				t.Fatal("expected shared template")
 			}
 			if _, err := readSnapshot(ctx, conn, second, &memo); err != nil {
@@ -155,5 +155,84 @@ func checkSequentialCorruption(t testing.TB, db *sql.DB, first, second historyKe
 		if !errors.Is(err, rollback) {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Compare both reconstruction paths before SQL link checks so a bad
+// observation cannot be masked by a later attribution failure.
+func checkPositionReplay(t testing.TB, db *sql.DB, key historyKey) {
+	t.Helper()
+	ctx := t.Context()
+	err := databaseTransaction(ctx, db, false, func(conn *sql.Conn) error {
+		var cache templateCache
+		if _, err := readSnapshot(ctx, conn, key, &cache); err != nil {
+			return err
+		}
+		header, err := readHistoryHeader(ctx, conn, key)
+		if err != nil {
+			return err
+		}
+		replay := func(c compactRead) (historyModel, error) {
+			h := historyModel{ProjectID: key.Project, CurrentScope: key.Run, Runs: map[string]historyRun{key.Run: header.run}}
+			err := c.restore(key, &h)
+			return h, err
+		}
+		// The first case was unobserved. The last two share one selector.
+		template := cache.value.clone()
+		template.ContextIDs[0] = ""
+		attempt := func() groupAttempts {
+			return groupAttempts{Revision: "next", UIDs: []string{"a", "b", "c", "d", "e", "f", "g", "h"},
+				Outcomes: []string{"", "FAILED", "ERROR", "TIMEOUT", "SKIPPED", "PASSED", "FAILED", "FAILED"}}
+		}
+		base := compactRead{loaded: true, process: "a", template: template, attempts: attempt()}
+		if _, err := replay(base); err != nil {
+			return err
+		}
+		base.remember(&cache, key.Project)
+		for _, test := range []struct {
+			name   string
+			change func(*groupAttempts)
+			valid  bool
+		}{
+			{"different attempt", func(a *groupAttempts) { a.Outcomes[6], a.Outcomes[7] = "PASSED", "PASSED" }, true},
+			{"missing context", func(a *groupAttempts) { a.Outcomes[0] = "PASSED" }, false},
+			{"missing outcome", func(a *groupAttempts) { a.Outcomes[1] = "" }, false},
+			{"shared disagreement", func(a *groupAttempts) { a.Outcomes[7] = "PASSED" }, false},
+			{"shared missing", func(a *groupAttempts) { a.Outcomes[6], a.Outcomes[7] = "", "" }, false},
+			{"unknown outcome", func(a *groupAttempts) { a.Outcomes[1] = "UNKNOWN" }, false},
+			{"duplicate identity", func(a *groupAttempts) { a.UIDs[2] = "a" }, false},
+			{"negative duration", func(a *groupAttempts) { a.Duration = -1 }, false},
+			{"empty revision", func(a *groupAttempts) { a.Revision = "" }, false},
+		} {
+			c := base
+			c.attempts = attempt()
+			test.change(&c.attempts)
+			want, cold := replay(c)
+			c.positions = cache.positions
+			got, warm := replay(c)
+			if (cold == nil) != test.valid || (warm == nil) != test.valid || test.valid && !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s: cold=%v warm=%v", test.name, cold, warm)
+			}
+		}
+		// In the reverse direction, matching outcomes must not turn
+		// an unobserved shared selector into evidence without contexts.
+		base.template.ContextIDs[6], base.template.ContextIDs[7] = "", ""
+		base.attempts.Outcomes[6], base.attempts.Outcomes[7] = "", ""
+		if _, err := replay(base); err != nil {
+			return err
+		}
+		base.remember(&cache, key.Project)
+		base.positions = cache.positions
+		if _, err := replay(base); err != nil {
+			return err
+		}
+		base.attempts.Outcomes[6], base.attempts.Outcomes[7] = "PASSED", "PASSED"
+		if _, err := replay(base); err == nil {
+			t.Fatal("accepted shared observations without contexts")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

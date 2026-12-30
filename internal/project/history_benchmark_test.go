@@ -191,6 +191,9 @@ func historySample(b testing.TB, schema, runs, checks int, totals map[string]flo
 	if timer == nil && schema == schemaVersion {
 		checkCompactCorruption(b, db, keys[0])
 		checkSequentialCorruption(b, db, keys[0], keys[1])
+		if shared {
+			checkPositionReplay(b, db, keys[0])
+		}
 	}
 	must(db.Close())
 	if checkGroupMemorySample(timer, root, runs, checks) {

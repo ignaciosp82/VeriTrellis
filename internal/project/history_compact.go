@@ -132,7 +132,7 @@ func writeCompact(ctx context.Context, conn *sql.Conn, key historyKey, h history
 type templateCache struct {
 	project, id string
 	value       groupTemplate
-	selected    map[historyCheck]bool
+	positions   []int
 }
 
 func (t groupTemplate) clone() groupTemplate {
@@ -154,7 +154,7 @@ type compactRead struct {
 	process    string
 	loaded     bool
 	templateID string
-	selected   map[historyCheck]bool
+	positions  []int
 }
 
 func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, project string, cache *templateCache) {
@@ -167,7 +167,7 @@ func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, pr
 		c.templateID = id
 		if cache != nil && cache.project == project && cache.id == id {
 			c.template = cache.value.clone()
-			c.selected = cache.selected
+			c.positions = cache.positions
 			return nil
 		}
 		return json.Unmarshal(b, &c.template)
@@ -185,14 +185,22 @@ func (c *compactRead) codecs(codecs map[string]historyCodec, manifest []byte, pr
 // Selection and all definitions are covered by the project-scoped digest
 // checked on every read. No run-specific facts enter this cache.
 func (c *compactRead) remember(cache *templateCache, project string) {
-	if cache == nil || c.selected != nil {
+	if cache == nil || c.positions != nil {
 		return
 	}
-	selected := make(map[historyCheck]bool, len(c.template.Selection))
-	for _, check := range c.template.Selection {
-		selected[check] = true
+	// A validated single process owns every check exactly once. Repeated
+	// selectors share the first observation, or are all unobserved.
+	first := make(map[string]int, len(c.template.Checks))
+	positions := make([]int, len(c.template.Checks))
+	for i, check := range c.template.Checks {
+		pos, ok := first[check.CaseID]
+		if !ok {
+			pos = i
+			first[check.CaseID] = i
+		}
+		positions[i] = pos
 	}
-	*cache = templateCache{project: project, id: c.templateID, value: c.template.clone(), selected: selected}
+	*cache = templateCache{project: project, id: c.templateID, value: c.template.clone(), positions: positions}
 }
 
 func (c *compactRead) restore(key historyKey, h *historyModel) error {
@@ -210,7 +218,12 @@ func (c *compactRead) restore(key historyKey, h *historyModel) error {
 	h.Results = make(map[string]caseObservation, n)
 	h.Evidence = make(map[string]evidenceLink, n)
 	seen := make(map[string]bool, n)
-	observed := make(map[string]string, n)
+	var observed map[string]string
+	if c.positions == nil {
+		observed = make(map[string]string, n)
+	} else if a.Revision == "" || !run.validTiming() || a.Duration < 0 {
+		return errCompact
+	}
 	for i, check := range t.Checks {
 		uid := a.UIDs[i]
 		if historyKeys(uid) != nil || seen[uid] {
@@ -223,10 +236,23 @@ func (c *compactRead) restore(key historyKey, h *historyModel) error {
 			}
 			continue
 		}
-		result := observed[check.CaseID]
-		if result == "" {
-			result = uid
-			observed[check.CaseID] = uid
+		var result string
+		if c.positions != nil {
+			// A validated template has a nonempty context exactly where
+			// there was an observation. Neither presence nor ownership
+			// can change without changing its digest.
+			if t.ContextIDs[i] == "" || !validHistoryOutcome(a.Outcomes[i]) {
+				return errCompact
+			}
+			result = a.UIDs[c.positions[i]]
+		} else {
+			result = observed[check.CaseID]
+			if result == "" {
+				result = uid
+				observed[check.CaseID] = uid
+			}
+		}
+		if result == uid {
 			h.Results[uid] = caseObservation{ProcessID: c.process, CaseID: check.CaseID, Outcome: a.Outcomes[i]}
 		} else if h.Results[result].Outcome != a.Outcomes[i] {
 			return errCompact
@@ -236,16 +262,10 @@ func (c *compactRead) restore(key historyKey, h *historyModel) error {
 	if snapshotRecords(*h) > historyMaxRecords {
 		return errHistoryLimit
 	}
-	if c.selected == nil {
+	if c.positions == nil {
 		return validateSnapshot(key, *h)
 	}
-	// A compact snapshot contains exactly the template and one attempt.
-	// Scope membership, definitions and selection are immutable. Recheck
-	// everything supplied by this header, process and its observations.
-	if a.Revision == "" || !run.validTiming() {
-		return errCompact
-	}
-	return h.validateProcesses(map[string]map[historyCheck]bool{key.Run: c.selected})
+	return nil
 }
 
 // Incremental captures cannot seal their observations up front. Share the

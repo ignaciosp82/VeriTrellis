@@ -277,3 +277,32 @@ repeat time improved by just 2% amid substantial variation. The schema 17
 repeat median increased slightly. Neither layout meets 500 ms. Retain schema
 16 given the slower full reads and writes on 17. This experiment does not
 remeasure single-requirement latency.
+
+### Positional replay (#249)
+
+Requirement history already projects evidence rows. Storage diagnostics read
+headers and storage metadata. Neither uses the full sequential visitor.
+Introducing another summary interface would not optimize these consumers or
+meet the complete snapshot target. Instead, the reader indexes the first
+result position for each selector after a full successful validation.
+Repeated templates avoid reconstructing ownership, observation and evidence
+validation maps. Every returned model still has independently owned collections.
+Changing templates or reading a single snapshot still takes the full path.
+
+Same schema 16 million-outcome export, host and sequential replay procedure as
+above, comparing e133651 with the positional reader in alternating order.
+Each row covers 100 snapshots twice. Allocation totals include both passes.
+
+| Reader | First ms | Repeat ms | Allocated bytes | Allocations |
+|---|---:|---:|---:|---:|
+| e133651 | 5358 | 3641 | 1548239104 | 4199206 |
+| Positional | 3330 | 3364 | 1334468272 | 4192146 |
+| Positional | 3308 | 3501 | 1334340384 | 4192137 |
+| e133651 | 4201 | 2867 | 1548333504 | 4199145 |
+| e133651 | 4157 | 4007 | 1548318344 | 4199128 |
+| Positional | 3552 | 3826 | 1334175104 | 4192055 |
+
+Median allocated bytes fell 14%. Median first and repeat times fell from
+4201/3641 ms to 3330/3501 ms. The repeated times overlap and one pair
+regressed. Neither pass meets 500 ms. These are storage measurements,
+not an estimate of CLI speedup.
