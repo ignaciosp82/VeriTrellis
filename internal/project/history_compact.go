@@ -72,7 +72,10 @@ func writeCompact(ctx context.Context, conn *sql.Conn, key historyKey, h history
 			links = append(links, compactLink{id: results[i].ID, result: ids[e.ResultID]})
 		}
 	}
-	template, err := json.Marshal(t)
+	template, err := encodeGroupTemplate(t)
+	if errors.Is(err, errHistoryLimit) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

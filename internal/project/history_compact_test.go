@@ -18,6 +18,7 @@ func checkCompactCorruption(t testing.TB, db *sql.DB, key historyKey) {
 		"UPDATE history_fact SET payload=zeroblob(length(payload)) WHERE kind='group-v1'",
 		"UPDATE history_definition SET payload=zeroblob(length(payload)) WHERE kind='template-v1'",
 		"DELETE FROM history_compact_link",
+		"UPDATE history_compact_link SET result=(SELECT max(id) FROM history_compact_link) WHERE id=(SELECT min(id) FROM history_compact_link)",
 		"UPDATE verification_evidence SET selector='swapped'",
 		"UPDATE verification_evidence SET criterion_id=2 WHERE criterion_id=1",
 		"UPDATE requirement SET external_id='BAD' WHERE id=1",

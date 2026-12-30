@@ -62,3 +62,11 @@ The separate CLI comparison checks integrity and foreign keys, validates the out
 **Keep schema 16 in production.** Cold requirement reads improved by 76–78% at one million outcomes. Writes took 28–37% longer and repeated full snapshot validation took 37–56% longer. The file size difference was about 0.1%. Warm read and peak memory differences changed direction between runs.
 
 Python SQLite query plans on the repeat fixtures showed direct integer primary key lookups for the two evidence joins in compact validation on schema 16. Schema 17 used the secondary ID index for both. Listing evidence by time also used a temporary sort on schema 17. These plans suggest where to profile next. They do not measure each operation's contribution. Investigate compact validation under [#249](https://github.com/ignaciosp82/VeriTrellis/issues/249) before revisiting a migration. No recovery or upgrade claim follows from testing fresh databases.
+
+## Reassessment after grouped capture and link changes
+
+The [paired replay and grouped write measurements](history-benchmark.md#grouped-writes-and-link-validation-248-249-247)
+retain schema 16 as the default. At 8,000 cases the short-key build used
+1% less peak RSS but took 15% longer to write. Its repeated full read took
+6,147 ms compared with 3,969 ms on schema 16. The earlier locality result
+alone does not justify a migration.

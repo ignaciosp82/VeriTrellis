@@ -5,6 +5,7 @@ import subprocess
 
 TESTS = (
     "TestNativeRejectProduction", "TestNativeShortKey", "TestHistoryStorageWorkload", "TestEvidenceBatchAttribution",
+    "TestCompactSharedResult", "TestHistoryTemplateEncoding", "TestHistoryOversizedTemplate",
     "TestHistoryAtomicVerification", "TestEvidencePortability", "TestGoGroupMixedEvidence",
     "TestVerificationHistory", "TestVerificationTrend", "TestGateCommand", "TestHistoryShortBatchRollback",
 )

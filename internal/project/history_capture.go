@@ -53,8 +53,9 @@ func beginHistoryCapture(ctx context.Context, conn *sql.Conn, cfg configuration,
 		return nil, err
 	}
 	defer rows.Close()
-	var members []string
-	byRow := map[int64]string{}
+	members := make([]string, 0, len(plans))
+	byRow := make(map[int64]string, len(plans))
+	h.Criteria = make(versions[criterionVersion], len(plans))
 	for rows.Next() {
 		var req, title, body, id, ct, cb string
 		var row int64
@@ -70,7 +71,9 @@ func beginHistoryCapture(ctx context.Context, conn *sql.Conn, cfg configuration,
 		return nil, err
 	}
 	revision := plans[0].Revision
-	var selection []historyCheck
+	selection := make([]historyCheck, 0, len(plans))
+	h.Mappings = make(versions[historyMapping], len(plans))
+	profiles := make(map[string]string)
 	for _, p := range plans {
 		if _, ok := capture.checks[p.Approval]; ok {
 			continue
@@ -80,7 +83,11 @@ func beginHistoryCapture(ctx context.Context, conn *sql.Conn, cfg configuration,
 		if p.Revision != revision || p.Requirement != c.RequirementID || p.Criterion != c.CriterionID {
 			return nil, fmt.Errorf("verification selection outside imported scope")
 		}
-		profile := h.Profiles.retain(project, historyProfile{p.Profile, fingerprint(cfg.Profiles[p.Profile])})
+		profile, exists := profiles[p.Profile]
+		if !exists {
+			profile = h.Profiles.retain(project, historyProfile{p.Profile, fingerprint(cfg.Profiles[p.Profile])})
+			profiles[p.Profile] = profile
+		}
 		mapping := h.Mappings.retain(project, historyMapping{CriterionVersion: cv, ProfileVersion: profile, CaseID: p.Selector})
 		check := historyCheck{cv, mapping, p.Selector}
 		selection = append(selection, check)
@@ -108,9 +115,10 @@ func (c *historyCapture) store(ctx context.Context, conn *sql.Conn, plans []Veri
 		launch.ExitCode = *process.ExitCode
 	}
 	processID := facts[0].uid
-	h.Results = make(map[string]caseObservation)
-	h.Evidence = make(map[string]evidenceLink)
-	observed := make(map[string]string)
+	launch.Checks = make([]historyCheck, 0, len(plans))
+	h.Results = make(map[string]caseObservation, len(plans))
+	h.Evidence = make(map[string]evidenceLink, len(plans))
+	observed := make(map[string]string, len(plans))
 	for i, p := range plans {
 		check, ok := c.checks[p.Approval]
 		if !ok {

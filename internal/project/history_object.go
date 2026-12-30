@@ -39,7 +39,10 @@ func definitionID[T definition](project string, value T) string {
 		kind = "context"
 		fields = []string{v.Approval, v.Portable, v.Strict}
 	}
-	var payload []byte
+	// Typical definitions contain a few hexadecimal IDs. Longer fields
+	// grow through append without changing the canonical framing.
+	var scratch [256]byte
+	payload := scratch[:0]
 	for _, field := range fields {
 		if !utf8.ValidString(field) {
 			return ""
@@ -55,14 +58,16 @@ func objectID(project, kind string, schema uint32, payload []byte) string {
 	if project == "" || kind == "" || schema == 0 || !utf8.ValidString(project) || !utf8.ValidString(kind) {
 		return ""
 	}
-	header := frameText([]byte("vt-history\x00"), project)
+	var scratch [128]byte
+	header := frameText(append(scratch[:0], "vt-history\x00"...), project)
 	header = frameText(header, kind)
 	header = binary.BigEndian.AppendUint32(header, schema)
 	header = binary.BigEndian.AppendUint64(header, uint64(len(payload)))
 	sum := sha256.New()
 	sum.Write(header)
 	sum.Write(payload)
-	return hex.EncodeToString(sum.Sum(nil))
+	var digest [sha256.Size]byte
+	return hex.EncodeToString(sum.Sum(digest[:0]))
 }
 
 type historyArtifacts map[string][]byte
