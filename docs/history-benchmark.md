@@ -217,3 +217,63 @@ Median first and repeated times fell from 7136 and 6917 ms to 3860 and
 3938 ms respectively. Both still miss 500 ms. Allocated bytes fell by
 56%, while median peak RSS fell by only 7%. These measurements say nothing
 about peak memory during grouped writes.
+
+## Grouped writes and link validation (#248, #249, #247)
+
+Run `python3 -B scripts/benchmark_group_memory.py` from the repository root
+with the v0.12.0 tag available. Linux 6.18.64 amd64, AMD EPYC 9V74, four
+CPUs, 32 GiB memory limit, overlay filesystem, Go 1.27.5, CGO disabled.
+The script adds the same write-only benchmark and post-write count checks
+to a temporary v0.12.0 checkout. Each process writes five complete groups
+with a rotating failure and one manual record per group. It verifies
+evidence attribution, failure counts, manual records, groups and links.
+RSS includes setup and the final SQL checks. The benchmark timer and Go
+allocation counters cover the five writes, excluding snapshot reconstruction.
+This measures storage, excluding external test processes.
+
+Medians of three runs in rotated order. The final column lists all three
+process peaks in execution order for that configuration.
+
+| Cases/group | Binary | Peak KiB | Bytes allocated | Allocations | Write ms | Peaks KiB |
+|---:|---|---:|---:|---:|---:|---|
+| 512 | baseline | 32364 | 61591760 | 325763 | 358 | [32364, 31112, 32580] |
+| 512 | candidate | 28356 | 24922864 | 176541 | 190 | [27728, 28448, 28356] |
+| 512 | prototype | 28716 | 25200736 | 178937 | 366 | [28952, 28280, 28716] |
+| 2000 | baseline | 67404 | 233036616 | 1268293 | 1325 | [70236, 67404, 67056] |
+| 2000 | candidate | 60296 | 84837632 | 687130 | 975 | [61104, 60296, 55836] |
+| 2000 | prototype | 57608 | 85639000 | 697250 | 1274 | [57280, 57608, 57948] |
+| 8000 | baseline | 179804 | 915500296 | 5067592 | 5342 | [187776, 177304, 179804] |
+| 8000 | candidate | 138756 | 325654664 | 2745149 | 3752 | [138756, 138736, 141788] |
+| 8000 | prototype | 137196 | 329042920 | 2786400 | 4325 | [137196, 128844, 142636] |
+
+Baseline is v0.12.0. Candidate is schema 16 and prototype uses the same
+source with `vt_history17`. At 8,000 cases the candidate cuts peak RSS by
+23% and cumulative allocation by 64% versus baseline. Pre-sizing trades
+possible spare capacity on highly shared groups for fewer growing maps.
+The default Go encoder streams the template into a size-limited writer.
+The optional nojsonv2 build retains the previous marshaler. Both must produce
+the same manifest bytes. These figures do not predict end-to-end CLI latency.
+
+### Full snapshot replay
+
+Follow the sequential replay procedure above with the native million-outcome
+exports for both schemas. Build each of ca7edba and the candidate twice,
+once normally for schema 16 and once with `-tags=vt_history17` for schema 17.
+Use the same file per layout across binaries. In each round run old 16,
+new 16, new 17, old 17. Reverse the order in round two. An exploratory
+series with overlapping compilation was discarded and all pairs rerun.
+
+| Build | Median first ms | Median repeat ms | Median bytes | Median allocations | First/repeat ms by round |
+|---|---:|---:|---:|---:|---|
+| before16 | 4507 | 4049 | 1634702000 | 7897628 | 4507/5098, 3558/3477, 4712/4049 |
+| final16 | 3876 | 3969 | 1548904448 | 4199275 | 4205/4531, 3661/3448, 3876/3969 |
+| final17 | 6256 | 6147 | 1549629648 | 4199503 | 6256/6057, 7251/6264, 5748/6147 |
+| before17 | 6554 | 6118 | 1635216224 | 7897748 | 6554/6118, 6854/6265, 6218/6015 |
+
+Before is ca7edba and final includes both grouped capture and link changes.
+Schema 16 allocations for the two passes fell 47%. The SQL reader reuses
+scan destinations and avoids a second UID lookup for self-links. The median
+repeat time improved by just 2% amid substantial variation. The schema 17
+repeat median increased slightly. Neither layout meets 500 ms. Retain schema
+16 given the slower full reads and writes on 17. This experiment does not
+remeasure single-requirement latency.

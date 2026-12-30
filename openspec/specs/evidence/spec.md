@@ -567,3 +567,12 @@ The history reader SHALL retain integrity checks and independent results across 
 
 - **WHEN** a sequence includes a damaged snapshot following a valid one
 - **THEN** the damaged snapshot never reaches the visitor and previous results remain independent
+
+### Requirement: EVD-029 Preserve grouped evidence attribution
+
+The storage engine SHALL preserve each evidence link and the existing commit boundary during grouped verification.
+
+#### Scenario: EVD-029-01 Validate grouped records
+
+- **WHEN** a grouped verification is persisted and reconstructed
+- **THEN** each recorded case keeps its individual evidence and a mismatched result link is rejected

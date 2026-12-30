@@ -50,6 +50,14 @@ func TestHistoryStorageWorkload(t *testing.T) {
 
 // Each run rotates the failed check. Workloads require checks >= runs.
 func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[string]float64) {
+	historySample(b, schema, runs, checks, totals, false)
+}
+
+func TestCompactSharedResult(t *testing.T) {
+	historySample(t, schemaVersion, 6, 8, nil, true)
+}
+
+func historySample(b testing.TB, schema, runs, checks int, totals map[string]float64, shared bool) {
 	timer, _ := b.(*testing.B)
 	report := func(value float64, label string) {
 		if totals != nil {
@@ -112,6 +120,13 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 		return nil
 	}))
 
+	expectedResults := checks
+	if shared {
+		// The last two checks share a passing selector, outside the
+		// range of rotating failures. Each still needs its own evidence.
+		plans[checks-1].Selector = plans[checks-2].Selector
+		expectedResults--
+	}
 	var cfg configuration
 	cfg.Project.ID = "benchmark"
 	keys := make([]historyKey, runs)
@@ -178,6 +193,9 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 		checkSequentialCorruption(b, db, keys[0], keys[1])
 	}
 	must(db.Close())
+	if checkGroupMemorySample(timer, root, runs, checks) {
+		return
+	}
 	info, err := os.Stat(filepath.Join(root, "history.db"))
 	must(err)
 	report(float64(info.Size()), "db-bytes")
@@ -193,7 +211,7 @@ func benchmarkHistorySample(b testing.TB, schema, runs, checks int, totals map[s
 				slices.Reverse(latest)
 				return visitHistoryRuns(ctx, conn, latest, func(i int, h historyModel) error {
 					run := runs - 1 - i
-					if len(h.Results) != checks || len(h.Evidence) != checks || h.Runs[keys[run].Run].Partial {
+					if len(h.Results) != expectedResults || len(h.Evidence) != checks || h.Runs[keys[run].Run].Partial {
 						return fmt.Errorf("incomplete run %d", run)
 					}
 					for _, r := range h.Results {
