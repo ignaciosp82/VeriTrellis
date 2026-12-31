@@ -124,3 +124,70 @@ func TestHistoryRemoteGuarantees(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryProjectIsolation(t *testing.T) {
+	ctx := t.Context()
+	p := &sharedHistory{store: memoryHistory{caps: sharedCaps, records: make(map[historyKey][]byte)}, grant: historyGrant{project: "project", roles: allHistoryRoles}}
+	for _, project := range []string{"local:workspace", "\xff", " project", "project\x00"} {
+		p.grant.project = project
+		if _, err := p.readRun(ctx, historyKey{project, "run"}); !errors.Is(err, errHistoryDenied) {
+			t.Errorf("invalid shared project reached storage %q", project)
+		}
+	}
+
+	sqlStore := newSQLiteHistory(t)
+	for _, project := range []string{"project", "other"} {
+		h := mixedProjectHistory(t, project)
+		p.grant.project = project
+		k := historyKey{project, "run"}
+		other := "other"
+		if project == "other" {
+			other = "project"
+		}
+		foreign := historyKey{other, k.Run}
+		if err := p.publishRun(ctx, foreign, h); !errors.Is(err, errHistoryDenied) {
+			t.Fatal("cross-project write", err)
+		}
+		if _, err := p.readRun(ctx, foreign); !errors.Is(err, errHistoryDenied) {
+			t.Fatal("cross-project read", err)
+		}
+		if err := publishHistory(ctx, sqlStore, k, h, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := publishHistory(ctx, p, k, h, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := publishHistory(ctx, p, k, h, 0); err != nil {
+			t.Fatal(err)
+		}
+		got, err := queryHistory(ctx, p, k, 0)
+		if err != nil || got.ProjectID != project {
+			t.Fatal("wrong project", err)
+		}
+	}
+	for _, project := range []string{"project", "other"} {
+		got, err := queryHistory(ctx, sqlStore, historyKey{project, "run"}, 0)
+		if err != nil || got.ProjectID != project || len(got.Evidence) != 3 {
+			t.Fatal("SQLite project isolation", err)
+		}
+	}
+	if len(p.store.records) != 2 || p.store.calls != 4 {
+		t.Fatal("incorrect project deduplication")
+	}
+	var a historyArtifacts
+	data := []byte("identical")
+	x, err := a.retain("project", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, err := a.retain("other", data)
+	if err != nil || x == y || len(a) != 2 {
+		t.Fatal("shared artifact")
+	}
+	if _, err := a.read("other", x); err == nil {
+		t.Fatal("artifact from another namespace")
+	}
+	if _, err := a.read("project", y); err == nil {
+		t.Fatal("artifact from another namespace")
+	}
+}

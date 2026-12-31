@@ -1110,7 +1110,7 @@ Treat imported data, indexes, branches, agent input and PR code as untrusted. A 
 
 #### Shared history and synchronization
 
-An optional `[history]` configuration selects one shared backend and its location. Keep local observations separate from the official view. Default to explicit synchronization. Scope publication by branch, tag and identity. Keep failed and incomplete attempts distinguishable. Use credential references only. The following example illustrates a future private history repository.
+An optional `[history]` configuration selects one shared backend and its location. Keep local observations separate from the [official view](docs/history-threat-model.md#official-history-eligibility). Default to explicit synchronization. Scope publication by branch, tag and identity. Keep failed and incomplete attempts distinguishable. Use credential references only. The following example illustrates a future private history repository.
 
 ```toml
 [history]

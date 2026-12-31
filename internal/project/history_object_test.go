@@ -59,11 +59,11 @@ func TestHistoryObjects(t *testing.T) {
 	if again, err := artifacts.retain("p", original); err != nil || again != key || len(artifacts) != 1 {
 		t.Fatal("artifact replay")
 	}
-	artifacts[key][0] = 6
+	artifacts[artifactKey{"p", key}][0] = 6
 	if _, err := artifacts.read("p", key); err == nil {
 		t.Fatal("corrupt read")
 	}
-	if _, err := artifacts.retain("p", original); err == nil || artifacts[key][0] != 6 {
+	if _, err := artifacts.retain("p", original); err == nil || artifacts[artifactKey{"p", key}][0] != 6 {
 		t.Fatal("corrupt write")
 	}
 }

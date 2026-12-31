@@ -65,7 +65,12 @@ func TestHistoryScopeVersions(t *testing.T) {
 
 func mixedHistory(t *testing.T) historyModel {
 	t.Helper()
-	h := historyModel{ProjectID: "project"}
+	return mixedProjectHistory(t, "project")
+}
+
+func mixedProjectHistory(t *testing.T, project string) historyModel {
+	t.Helper()
+	h := historyModel{ProjectID: project}
 	a, b := historyCriteria(&h)
 	if err := h.recordScope("scope", "rev", []string{a, b}); err != nil {
 		t.Fatal(err)
