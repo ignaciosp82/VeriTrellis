@@ -3,6 +3,7 @@ package project
 import (
 	"fmt"
 	"time"
+	"unicode/utf8"
 )
 
 // processTime sums launch costs. Cases may overlap and multiple criteria may
@@ -49,7 +50,7 @@ func (h historyModel) validateProcesses(selected map[string]map[historyCheck]boo
 	owner := make(map[assignment]string, checks)
 	observations := make(map[[2]string]string, checks)
 	for id, p := range h.Processes {
-		if id == "" || p.Duration < 0 || len(p.Checks) == 0 {
+		if id == "" || !utf8.ValidString(id) || p.Duration < 0 || len(p.Checks) == 0 {
 			return fmt.Errorf("invalid process %q", id)
 		}
 		for _, check := range p.Checks {
@@ -67,7 +68,7 @@ func (h historyModel) validateProcesses(selected map[string]map[historyCheck]boo
 			return fmt.Errorf("unknown outcome for %q", id)
 		}
 		prior, expected := observations[key]
-		if id == "" || !expected || prior != "" || (r.Duration != nil && *r.Duration < 0) {
+		if id == "" || !utf8.ValidString(id) || !expected || prior != "" || (r.Duration != nil && *r.Duration < 0) {
 			return fmt.Errorf("invalid observation %q", id)
 		}
 		observations[key] = id
@@ -78,7 +79,7 @@ func (h historyModel) validateProcesses(selected map[string]map[historyCheck]boo
 		run := h.Processes[result.ProcessID].RunID
 		key := assignment{run, historyCheck{link.CriterionVersion, link.MappingVersion, result.CaseID}}
 		_, contextOK := h.Contexts[link.ContextVersion]
-		if uid == "" || !ok || !contextOK || owner[key] != result.ProcessID || linked[key] {
+		if uid == "" || !utf8.ValidString(uid) || !ok || !contextOK || owner[key] != result.ProcessID || linked[key] {
 			return fmt.Errorf("invalid evidence %q", uid)
 		}
 		linked[key] = true

@@ -119,3 +119,9 @@ Version 14 adds a nullable relationship without copying or rewriting the origina
 2. Run `vt init` in the project to upgrade explicitly. Check `vt status` and `vt history <id>` against known records. In a read-only SQLite session run `PRAGMA integrity_check;` and `PRAGMA foreign_key_check;`. Expect `ok` and no rows respectively.
 3. To inspect unavailable links, run `SELECT count(*) FROM history_automated WHERE history_run IS NULL;`. Older and imported evidence can legitimately contribute to this count.
 4. On error the transaction rolls back. Preserve the failing file, resolve the reported problem and retry initialization. If corruption is reported, recover from a validated backup. After a successful commit use backup restoration for downgrade. Never delete records to force a migration or rerun external checks solely to retry storage.
+
+### Evidence replay and import trust
+
+Preview and import compare the project ID, effective matching mode and trusted key map with the configuration committed at HEAD. Commit intended policy changes first. Other local edits need not match HEAD for this check.
+
+Export validates the record set before writing. Import rejects binary aliases of text identifiers and rolls back the bundle on conflicting content, including execution metadata, review attribution and timestamps. Exact replays add no rows. Older local automated rows with both context hashes empty may receive reconstructed hashes during export. This exception never applies to imported rows. History snapshots reject malformed UTF-8 identifiers and provenance before serialization.

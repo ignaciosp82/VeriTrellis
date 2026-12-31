@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -277,6 +278,9 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 			return ExportResult{}, errors.New("evidence has no stable identifier; run a write command such as vt requirements import --apply to upgrade the database")
 		}
 	}
+	if err := validateRecords(records, revision); err != nil {
+		return ExportResult{}, fmt.Errorf("cannot export evidence: %w", err)
+	}
 	result.Automated, result.Manual = len(records.Automated), len(records.Manual)
 
 	data, err := json.MarshalIndent(records, "", "  ")
@@ -356,6 +360,18 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 	if err != nil {
 		return ImportResult{}, err
 	}
+	head, err := resolveCommit(ctx, root, "HEAD")
+	if err != nil {
+		return ImportResult{}, err
+	}
+	data, err := readGitBlob(ctx, root, head+":./"+ConfigFile, maxBundleFile)
+	if err != nil {
+		return ImportResult{}, errors.New("REJECTED: cannot read committed evidence policy")
+	}
+	committed, err := parseConfiguration(data, filepath.Base(root))
+	if err != nil || committed.Project.ID != cfg.Project.ID || committed.matchMode() != cfg.matchMode() || !maps.Equal(committed.Evidence.Trust.Keys, cfg.Evidence.Trust.Keys) {
+		return ImportResult{}, errors.New("REJECTED: project identity and trust must match the committed evidence policy")
+	}
 	files, err := readBundle(options.Path)
 	if err != nil {
 		return ImportResult{}, err
@@ -431,27 +447,26 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			return err
 		}
 		for _, record := range records.Automated {
-			if err := rejectOppositeUID(ctx, conn, "SELECT EXISTS(SELECT 1 FROM manual_evidence WHERE evidence_uid IN (?1, CAST(?1 AS BLOB)))", record.UID); err != nil {
+			if err := rejectUIDCollision(ctx, conn, "SELECT EXISTS(SELECT 1 FROM manual_evidence WHERE evidence_uid IN (?1, CAST(?1 AS BLOB))) OR EXISTS(SELECT 1 FROM verification_evidence WHERE evidence_uid=CAST(?1 AS BLOB))", record.UID); err != nil {
 				return err
 			}
 			criterion, err := criterionRow(ctx, conn, record.Requirement, record.Criterion)
 			if err != nil {
 				return err
 			}
-			var existing struct {
-				criterion       int64
-				revision        string
-				selector        string
-				profile, result string
-				failureKind     string
-				scan, mutation  string
-			}
-			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, selector, profile, result, failure_kind, scan_json, mutation_json FROM verification_evidence WHERE evidence_uid = ?`, record.UID).
-				Scan(&existing.criterion, &existing.revision, &existing.selector, &existing.profile, &existing.result, &existing.failureKind, &existing.scan, &existing.mutation)
+			// A local pre-context row can acquire reconstructed hashes at
+			// export. Never apply this exception to an imported record.
+			var same bool
+			err = conn.QueryRowContext(ctx, `SELECT criterion_id=? AND revision=? AND selector=? AND profile=?
+ AND result=? AND failure_kind=? AND scan_json=? AND mutation_json=? AND exit_code IS ?
+ AND duration_ms=? AND recorded_at=? AND evidence_type=? AND evidence_origin=?
+ AND ((context_portable=? AND context_strict=?) OR (imported_from='' AND context_portable='' AND context_strict=''))
+ FROM verification_evidence WHERE evidence_uid=?`, criterion, record.Revision, record.Selector, record.Profile,
+				record.Result, record.FailureKind, encodeScan(record.Scan), encodeMutation(record.Mutation), record.ExitCode,
+				record.DurationMS, record.RecordedAt, record.EvidenceType, record.EvidenceOrigin,
+				record.ContextPortable, record.ContextStrict, record.UID).Scan(&same)
 			if err == nil {
-				if existing.criterion != criterion || existing.revision != record.Revision || existing.selector != record.Selector ||
-					existing.profile != record.Profile || existing.result != record.Result || existing.failureKind != record.FailureKind ||
-					existing.scan != encodeScan(record.Scan) || existing.mutation != encodeMutation(record.Mutation) {
+				if !same {
 					return fmt.Errorf("REJECTED: evidence %s conflicts with a different local record", record.UID)
 				}
 				result.Duplicates++
@@ -481,21 +496,19 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			result.Automated++
 		}
 		for _, record := range records.Manual {
-			if err := rejectOppositeUID(ctx, conn, "SELECT EXISTS(SELECT 1 FROM verification_evidence WHERE evidence_uid IN (?1, CAST(?1 AS BLOB)))", record.UID); err != nil {
+			if err := rejectUIDCollision(ctx, conn, "SELECT EXISTS(SELECT 1 FROM verification_evidence WHERE evidence_uid IN (?1, CAST(?1 AS BLOB))) OR EXISTS(SELECT 1 FROM manual_evidence WHERE evidence_uid=CAST(?1 AS BLOB))", record.UID); err != nil {
 				return err
 			}
 			criterion, err := criterionRow(ctx, conn, record.Requirement, record.Criterion)
 			if err != nil {
 				return err
 			}
-			var existing struct {
-				criterion                  int64
-				revision, context, outcome string
-			}
-			err = conn.QueryRowContext(ctx, `SELECT criterion_id, revision, context_hash, result FROM manual_evidence WHERE evidence_uid = ?`, record.UID).
-				Scan(&existing.criterion, &existing.revision, &existing.context, &existing.outcome)
+			var same bool
+			err = conn.QueryRowContext(ctx, `SELECT criterion_id=? AND revision=? AND context_hash=? AND result=?
+ AND author=? AND description=? AND recorded_at=? FROM manual_evidence WHERE evidence_uid=?`,
+				criterion, record.Revision, record.ContextHash, record.Result, record.Author, record.Description, record.RecordedAt, record.UID).Scan(&same)
 			if err == nil {
-				if existing.criterion != criterion || existing.revision != record.Revision || existing.context != record.ContextHash || existing.outcome != record.Result {
+				if !same {
 					return fmt.Errorf("REJECTED: review %s conflicts with a different local record", record.UID)
 				}
 				result.Duplicates++
@@ -523,15 +536,15 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 	return result, nil
 }
 
-// Bundle UIDs share a namespace across evidence kinds. Check the other
+// Bundle UIDs share a namespace across evidence kinds. Reject binary aliases and check the other
 // table inside the same write transaction as the duplicate check and insert.
-func rejectOppositeUID(ctx context.Context, conn *sql.Conn, query, uid string) error {
+func rejectUIDCollision(ctx context.Context, conn *sql.Conn, query, uid string) error {
 	var exists bool
 	if err := conn.QueryRowContext(ctx, query, uid).Scan(&exists); err != nil {
 		return err
 	}
 	if exists {
-		return fmt.Errorf("REJECTED: evidence %s conflicts with a different evidence kind", uid)
+		return fmt.Errorf("REJECTED: evidence %s conflicts with an existing evidence identity", uid)
 	}
 	return nil
 }

@@ -73,3 +73,21 @@ Stage incoming data until validation completes. On failure roll back partial wri
 Record project, actor, operation, target, time and decision for shared operations without secrets. If mandatory auditing fails, block the operation. After suspected compromise, suspend the affected authority, quarantine suspect evidence, verify the independent checkpoint where required, restore from a validated backup and recompute decisions before resuming.
 
 Use #152 for capability negotiation, #159–#163 for authority, credentials, signing and revocation, #164–#165 for privacy and audit, and #166–#177 for provider-specific limits, recovery and conformance. Specify numerical limits and test both sides of each limit before enabling a provider.
+
+## Shared history permissions
+
+The internal provider contract uses independent grants per authenticated principal and project. A provider must resolve identity and current grants itself, check access before looking up records and serialize permission changes with the final commit. Never trust a client-supplied role, agent flag or approval. A revoked grant also blocks replay.
+
+| Role | Permitted operation |
+| --- | --- |
+| Reader | Query authorized snapshots |
+| Publisher | Append automated runs, including empty attempts |
+| Reviewer | Submit manual decisions |
+| Maintainer | Rebuild indexes, compact and back up storage |
+| Admin | Manage access, destructive retention and recovery |
+
+Combine roles explicitly. An invocation carrying both manual reviews and automated selections or facts requires Publisher and Reviewer. A review-only submission can include its run envelope. Maintenance and recovery require separate controls over backup access and restored state. No grant permits editing published evidence, signing, or starting official verification. Those authorities must remain independent of storage.
+
+Agents need Reader to read. Every other operation requires both its role and explicit provider-side write approval for the agent. Unknown roles, missing grants, wrong projects and unknown actions fail closed. Shared operations require authenticated transport, snapshot reads and project isolation. Reads also require provider-enforced read authorization. Changes require provider-enforced write authorization and publishing additionally requires atomic commit. Reject missing guarantees before storage access. Return no facts on denial and leave no partial writes. Resolve policy or capability errors before retrying.
+
+The in-memory conformance tests exercise this contract. Local SQLite relies on operating system permissions. There is no deployed remote provider, identity service, role configuration, remote CLI or MCP endpoint. The maintenance and administrative checks model authorization only. They do not implement these operations.

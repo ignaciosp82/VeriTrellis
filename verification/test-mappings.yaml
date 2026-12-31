@@ -1070,6 +1070,26 @@ requirements:
         tests: ["veritrellis/cmd/vt::TestCompactGroupAudit", "veritrellis/internal/project::TestCompactLinkIntegrity"]
       - id: EVD-024-04
         tests: ["veritrellis/internal/project::TestHistoryMultiGroup"]
+  - id: EVD-037
+    criteria:
+      - id: EVD-037-01
+        tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+  - id: EVD-038
+    criteria:
+      - id: EVD-038-01
+        tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+  - id: EVD-040
+    criteria:
+      - id: EVD-040-01
+        tests: ["veritrellis/internal/project::TestHistoryRoles"]
+      - id: EVD-040-02
+        tests: ["veritrellis/internal/project::TestHistoryProviderAuthorization"]
+      - id: EVD-040-03
+        tests: ["veritrellis/internal/project::TestHistoryRemoteGuarantees"]
+  - id: EVD-039
+    criteria:
+      - id: EVD-039-01
+        tests: ["veritrellis/internal/project::TestHistoryInvalidText"]
   - id: EVD-036
     criteria:
       - id: EVD-036-01

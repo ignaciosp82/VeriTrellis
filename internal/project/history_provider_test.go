@@ -171,3 +171,28 @@ func TestHistoryConcurrentReplay(t *testing.T) {
 		t.Fatal("duplicate records")
 	}
 }
+
+func TestHistoryInvalidText(t *testing.T) {
+	bad := string([]byte{0xff})
+	for _, field := range []string{"revision", "reviewer", "decision", "review ID"} {
+		h := mixedHistory(t)
+		s, r := h.Scopes["scope"], h.Reviews["review"]
+		switch field {
+		case "revision":
+			s.Revision = bad
+		case "reviewer":
+			r.Reviewer = bad
+		case "decision":
+			r.Decision = bad
+		}
+		h.Scopes["scope"], h.Reviews["review"] = s, r
+		if field == "review ID" {
+			delete(h.Reviews, "review")
+			h.Reviews[bad] = r
+		}
+		m := &memoryHistory{caps: snapshotReads | atomicPublication | projectIsolation, records: make(map[historyKey][]byte)}
+		if publishHistory(t.Context(), m, historyKey{"project", "run"}, h, 0) == nil || m.calls != 0 {
+			t.Errorf("invalid %s reached writer", field)
+		}
+	}
+}

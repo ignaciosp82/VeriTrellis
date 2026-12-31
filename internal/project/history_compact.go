@@ -11,6 +11,7 @@ import (
 	"maps"
 	"slices"
 	"time"
+	"unicode/utf8"
 )
 
 // A sealed group has no future assignments. Store its immutable shape once
@@ -248,7 +249,7 @@ func (c *compactRead) restore(key historyKey, h *historyModel) error {
 	var observed map[string]string
 	if c.positions == nil {
 		observed = make(map[string]string, n)
-	} else if a.Revision == "" || !run.validTiming() || a.Duration < 0 {
+	} else if a.Revision == "" || !utf8.ValidString(a.Revision) || !run.validTiming() || a.Duration < 0 {
 		return errCompact
 	}
 	for i, check := range t.Checks {

@@ -3,6 +3,7 @@ package project
 import (
 	"fmt"
 	"time"
+	"unicode/utf8"
 )
 
 // historyModel holds one project's facts. Map keys identify records within
@@ -65,20 +66,20 @@ type historyReview struct {
 }
 
 func (h historyModel) validate() error {
-	if h.ProjectID == "" || h.Scopes[h.CurrentScope].Revision == "" {
+	if h.ProjectID == "" || !utf8.ValidString(h.ProjectID) || h.Scopes[h.CurrentScope].Revision == "" {
 		return fmt.Errorf("missing project or current scope")
 	}
 	if err := h.validateVersions(); err != nil {
 		return err
 	}
 	for id, c := range h.Criteria {
-		if id == "" || c.RequirementID == "" || c.RequirementVersion == "" || c.CriterionID == "" || c.ContentDigest == "" || h.Requirements[c.RequirementVersion].ID != c.RequirementID {
+		if id == "" || !utf8.ValidString(id) || c.RequirementID == "" || c.RequirementVersion == "" || c.CriterionID == "" || c.ContentDigest == "" || h.Requirements[c.RequirementVersion].ID != c.RequirementID {
 			return fmt.Errorf("invalid criterion version %q", id)
 		}
 	}
 	members := make(map[string]map[string]bool)
 	for id, s := range h.Scopes {
-		if id == "" || s.Revision == "" {
+		if id == "" || !utf8.ValidString(id) || s.Revision == "" || !utf8.ValidString(s.Revision) {
 			return fmt.Errorf("invalid scope %q", id)
 		}
 		index, err := h.membership(s)
@@ -99,7 +100,7 @@ func (h historyModel) validate() error {
 		return err
 	}
 	for id, r := range h.Reviews {
-		if id == "" || !members[r.Scope][r.CriterionVersion] || r.Decision == "" || r.Reviewer == "" || h.Mappings[r.MappingVersion].ManualFingerprint == "" || h.Mappings[r.MappingVersion].CriterionVersion != r.CriterionVersion {
+		if id == "" || !utf8.ValidString(id) || !members[r.Scope][r.CriterionVersion] || r.Decision == "" || !utf8.ValidString(r.Decision) || r.Reviewer == "" || !utf8.ValidString(r.Reviewer) || h.Mappings[r.MappingVersion].ManualFingerprint == "" || h.Mappings[r.MappingVersion].CriterionVersion != r.CriterionVersion {
 			return fmt.Errorf("invalid review %q", id)
 		}
 	}

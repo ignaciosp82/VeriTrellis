@@ -3,6 +3,7 @@ package project
 import (
 	"fmt"
 	"slices"
+	"unicode/utf8"
 )
 
 // Each table belongs to a single project and record kind. Values must be
@@ -101,7 +102,7 @@ func (h historyModel) membership(s historyScope) (map[string]bool, error) {
 // recordScope advances the current pointer only on a new import. Replaying a
 // historical import must never reactivate a retired criterion.
 func (h *historyModel) recordScope(id, revision string, members []string) error {
-	if h.ProjectID == "" || id == "" || revision == "" {
+	if h.ProjectID == "" || id == "" || revision == "" || !utf8.ValidString(revision) {
 		return fmt.Errorf("missing import identity")
 	}
 	ids := slices.Clone(members)

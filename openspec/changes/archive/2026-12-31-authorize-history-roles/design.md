@@ -1,0 +1,1 @@
+Provider code resolves grants from authenticated identity and checks current policy under the same lock as publication. Derive required roles from the snapshot. Exercise the boundary in memory until a remote service exists.

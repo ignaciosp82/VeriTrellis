@@ -438,3 +438,5 @@ Mapping and manual evidence proposals share that store and that claim. A mapping
 proposal edits the text of the YAML file at the parsed positions, keeps comments and
 layout, and refuses the edit unless the result parses to exactly the old document
 plus the proposed links.
+
+See [shared history permissions](history-threat-model.md#shared-history-permissions) for the provider role matrix, agent defaults and current limits.

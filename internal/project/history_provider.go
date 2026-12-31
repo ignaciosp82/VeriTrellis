@@ -15,6 +15,7 @@ const (
 	authorizedWrites
 	signedManifests
 	rollbackDetection
+	authorizedReads
 )
 
 type historyKey struct{ Project, Run string }
@@ -43,7 +44,7 @@ func requireHistory(ctx context.Context, p historyReader, required historyCapabi
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	const known = snapshotReads | atomicPublication | projectIsolation | authenticatedTransport | authorizedWrites | signedManifests | rollbackDetection
+	const known = snapshotReads | atomicPublication | projectIsolation | authenticatedTransport | authorizedWrites | signedManifests | rollbackDetection | authorizedReads
 	required |= snapshotReads | projectIsolation
 	if required&^known != 0 || p.capabilities()&required != required {
 		return fmt.Errorf("unsupported history guarantees")
