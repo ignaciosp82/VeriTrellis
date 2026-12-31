@@ -227,6 +227,64 @@ timeout_seconds = 10
 		}
 	})
 
+	t.Run("credential isolation", func(t *testing.T) {
+		root, _, _ := workspace("strict", portabilityProjectID, "pass")
+		const name = "VT_TEST_PROTECTED_KEY"
+		const sentinel = "SENTINEL_TEST_CREDENTIAL"
+		t.Setenv(sentinel, "")
+		check := func(label string, data string) {
+			t.Helper()
+			for _, secret := range []string{private, strings.TrimPrefix(private, "vt-ed25519-key:"), sentinel} {
+				if strings.Contains(data, secret) {
+					t.Errorf("credential exposed in %s", label)
+				}
+			}
+		}
+		for _, tc := range []struct {
+			ref, value string
+			success    bool
+		}{
+			{"", "", false},
+			{private, "", false},
+			{sentinel, "", false},
+			{name, sentinel, false},
+			{name, private, true},
+		} {
+			if tc.ref != "" {
+				t.Setenv(project.DefaultSigningKey, sentinel)
+			}
+			t.Setenv(name, tc.value)
+			path := filepath.Join(t.TempDir(), "export.zip")
+			out, err := vtIn(root, "evidence", "export", "--output", path, "--key-env", tc.ref)
+			check("output", out)
+			if err != nil {
+				check("error", err.Error())
+			}
+			if (err == nil) != tc.success {
+				t.Fatal("unexpected signing result")
+			}
+			if tc.success {
+				for _, entry := range readZip(t, path) {
+					check("entry", entry.name+string(entry.data))
+				}
+			} else if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatal("failed export left a file")
+			}
+			check("history", okIn(root, "history", "--format", "json", "REQ-001"))
+			files, err := filepath.Glob(filepath.Join(root, ".veritrellis", "state.db*"))
+			if err != nil || len(files) == 0 {
+				t.Fatal("missing database")
+			}
+			for _, file := range files {
+				data, err := os.ReadFile(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				check("storage", string(data))
+			}
+		}
+	})
+
 	t.Run("duplicate export", func(t *testing.T) {
 		root, _, _ := workspace("strict", portabilityProjectID, "pass")
 		db, err := sql.Open("sqlite", filepath.Join(root, ".veritrellis", "state.db"))

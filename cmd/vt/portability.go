@@ -25,6 +25,9 @@ func exportEvidence(ctx context.Context, root string, args []string, out io.Writ
 	if flags.NArg() != 0 || options.Output == "" {
 		return errors.New("use vt evidence export --output <file> [--revision <revision>] [--key-env <name>]")
 	}
+	if options.KeyEnv == "" {
+		return errors.New("--key-env requires an environment variable name")
+	}
 	options.Output = fromRoot(root, options.Output)
 	result, err := project.ExportEvidence(ctx, root, options)
 	if err != nil {

@@ -136,12 +136,25 @@ func gitWorktreeEnvironment(ctx context.Context, root string) []string {
 	return gitEnvironment(ctx, root, "safe.directory", "core.autocrlf", "core.eol", "core.excludesfile")
 }
 
+// The settings probe runs before the isolated Git commands. Give it
+// configuration file locations, never the entire parent environment.
+func gitSettingsEnvironment() []string {
+	env := verificationEnvironment()
+	for _, name := range []string{"XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"} {
+		if value, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
+}
+
 func gitEnvironment(ctx context.Context, root string, keys ...string) []string {
 	env := append(verificationEnvironment(),
 		"GIT_OPTIONAL_LOCKS=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
 	cmd := exec.CommandContext(ctx, "git", "config", "--show-scope", "--null", "--get-regexp",
 		"^("+strings.ReplaceAll(strings.Join(keys, "|"), ".", `\.`)+")$")
 	cmd.Dir = root
+	cmd.Env = gitSettingsEnvironment()
 	// Git exits with 1 when nothing is set. Without an answer, no setting is kept.
 	output, _ := cmd.Output()
 	fields := strings.Split(string(output), "\x00")

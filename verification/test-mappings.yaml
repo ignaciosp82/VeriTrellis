@@ -1078,6 +1078,12 @@ requirements:
     criteria:
       - id: EVD-038-01
         tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+  - id: EVD-041
+    criteria:
+      - id: EVD-041-01
+        tests: ["veritrellis/internal/project::TestGitCredentialIsolation"]
+      - id: EVD-041-02
+        tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
   - id: EVD-040
     criteria:
       - id: EVD-040-01

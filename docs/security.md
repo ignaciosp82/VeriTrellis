@@ -58,3 +58,11 @@ digests, the commit and every criterion before one transaction writes the
 records, and it never runs commands. Bundles contain no commands, paths,
 environment variables or logs. Keep private keys in CI secrets; anyone holding
 one can sign evidence that a project trusting it will accept.
+
+## Credential handling
+
+Use a protected signing job and inject the private key into a dedicated environment variable only for export. Pass the variable name to `--key-env`. Never put its value in command arguments, configuration, review text or a tracked file. Generate keys outside the repository. The shell, process list and CI logs may retain arguments before vt starts. If a value was exposed, rotate it and review trust in earlier bundles.
+
+Git settings discovery uses the verification environment plus configuration file selectors (`XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_NOSYSTEM`). It drops ambient Git tracing and command-injected settings. Put required safe-directory settings in trusted Git configuration files. Windows process cleanup also uses the restricted verification environment. Environment filtering cannot isolate a compromised host or stop programs reading files accessible to the same user.
+
+Shared history providers must resolve protected references through their native credential chain in a trusted adapter. Prefer short-lived, project-scoped workload identities. Keep tokens out of argv, tracked files, logs, JSON, evidence and exports. On missing, expired or rejected credentials, stop before publication, return a fixed diagnostic without raw provider errors and renew authorization before retrying. Never fall back to another identity or the source remote. No remote credential chain is shipped yet. Local Ed25519 signing uses an environment variable and requires explicit key rotation.
