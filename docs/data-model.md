@@ -28,7 +28,7 @@ contained. Version 7 gives every automated and manual record a stable
 `evidence_uid`, stores portable and strict execution-context fingerprints for
 automated evidence, and records `imported_from` (trusted signer and bundle
 digest) for evidence received through `vt evidence import`. Upgrading assigns
-identifiers to existing records.
+identifiers to existing records. Signed bundle import and preview check UIDs across both evidence tables inside the same transaction. An opposite-kind collision rejects the entire bundle.
 Version 8 adds `failure_kind` to automated evidence: the JUnit XML element,
 `failure` or `error`, behind a `FAILED` case. It is empty for other results,
 other result formats and evidence recorded before the upgrade.
@@ -83,7 +83,7 @@ When one command completes the entire selection of at least eight checks, the wr
 
 - `history_compact_group` identifies the process by the first evidence row, including when that case timed out.
 - `history_compact_link` uses integer evidence IDs for observed cases. The `history_automated` view resolves both encodings back to UIDs.
-- A full provider read verifies the template, fact checksum, reconstructed graph and links against evidence. Missing or changed links fail the read. Sequential reads own one isolated read transaction. After full validation the reader can reuse the last template by project and digest, checking the reference and byte length on every run. Each visitor gets private collections. Independent reads and writes recheck the stored bytes. Shared definition keys must be SQLite TEXT. Ordinary CLI history lists the original evidence without decoding the graph.
+- A full provider read verifies the template, fact checksum, reconstructed graph and links against evidence. Missing or changed links fail the read. Sequential reads own one isolated read transaction. After full validation the reader can reuse the last template by project and digest, checking the reference and byte length on every run. Each visitor gets private collections. Independent reads and writes recheck the stored bytes. Shared definition and fact kinds and IDs must be SQLite TEXT. A dangling reference invalidates a snapshot even when all other records are intact. Ordinary CLI history lists the original evidence without decoding the graph.
 - Multiple groups retain transaction-by-transaction publication. Runs with eight or more active criteria share the active requirements and criteria independently of the selected profiles and mappings. Changing the selection reuses the same catalog. Observations remain individually addressable. Templates or catalogs above 16 MiB fall back to smaller records subject to the same snapshot limits.
 
 Evidence inserts bind up to 55 rows (990 SQL variables) and target 1 MiB of text per statement. A larger report travels alone. Returned IDs are matched by random UID regardless of row order. A missing, unexpected or repeated UID aborts publication. Groups of at least 256 checks request a 16 MiB page cache on the writing connection. Durability, foreign keys and transaction boundaries remain unchanged.

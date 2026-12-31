@@ -473,8 +473,8 @@ func loadHistoryRun(ctx context.Context, conn *sql.Conn, key historyKey) (histor
 // length from the stored column without first materializing a BLOB in
 // the compound query. Both branches share limits and a single row cap.
 const snapshotRecordsSQL = `
- SELECT 0,CASE WHEN length(CAST(kind AS BLOB))<=32 THEN kind END,
- CASE WHEN length(CAST(id AS BLOB))<=?1 THEN id END,
+ SELECT 0,CASE WHEN typeof(kind)='text' AND length(CAST(kind AS BLOB))<=32 THEN kind END,
+ CASE WHEN typeof(id)='text' AND length(CAST(id AS BLOB))<=?1 THEN id END,
  CASE WHEN octet_length(payload)<=?2 THEN payload END,
  CASE WHEN length(CAST(checksum AS BLOB))=32 THEN checksum END,0
  FROM history_fact WHERE project=?3 AND run=?4
@@ -483,7 +483,7 @@ const snapshotRecordsSQL = `
  CASE WHEN typeof(d.id)='text' AND length(CAST(d.id AS BLOB))<=?1 THEN d.id END,
  CASE WHEN d.kind='` + compactDefinition + `' AND d.id=?6 THEN NULL
       WHEN octet_length(d.payload)<=?2 THEN d.payload END,NULL,octet_length(d.payload)
- FROM history_run_definition r JOIN history_definition d USING(project,kind,id)
+ FROM history_run_definition r LEFT JOIN history_definition d USING(project,kind,id)
  WHERE r.project=?3 AND r.run=?4 LIMIT ?5`
 
 // Share a cache only within a single database transaction.

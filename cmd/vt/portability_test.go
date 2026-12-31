@@ -201,6 +201,32 @@ timeout_seconds = 10
 		return root
 	}
 
+	t.Run("cross-kind UID", func(t *testing.T) {
+		origin, _, bundle := workspace("strict", portabilityProjectID, "pass")
+		for _, tables := range [][2]string{{"manual_evidence", "verification_evidence"}, {"verification_evidence", "manual_evidence"}} {
+			target := clone(origin)
+			okIn(target, "evidence", "import", bundle)
+			db, err := sql.Open("sqlite", filepath.Join(target, ".veritrellis", "state.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			// Leave just the opposite kind, with the incoming UID.
+			if _, err := db.Exec("UPDATE " + tables[0] + " SET evidence_uid=(SELECT evidence_uid FROM " + tables[1] + "); DELETE FROM " + tables[1]); err != nil {
+				t.Fatal(err)
+			}
+			before := okIn(target, "history", "--format", "json", "REQ-001")
+			for _, args := range [][]string{{"evidence", "import", "--dry-run", bundle}, {"evidence", "import", bundle}} {
+				if _, err := vtIn(target, args...); err == nil || !strings.Contains(err.Error(), "conflicts") {
+					t.Errorf("expected UID conflict with %s, got %v", tables[0], err)
+				}
+				if okIn(target, "history", "--format", "json", "REQ-001") != before {
+					t.Fatal("partial import after UID conflict")
+				}
+			}
+		}
+	})
+
 	t.Run("strict", func(t *testing.T) {
 		origin, revision, bundle := workspace("strict", portabilityProjectID, "pass")
 		target := clone(origin)
