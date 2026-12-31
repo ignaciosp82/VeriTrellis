@@ -126,18 +126,7 @@ timeout_seconds = 30
 	}
 	scalar("SELECT count(*) FROM history_evidence_link", 3)
 	linked := snapshot(16)
-	if _, err := db.Exec(`DROP VIEW history_manual;
-DROP VIEW history_automated;
-DROP TABLE history_compact_link;
-DROP TABLE history_compact_group;
-DROP TABLE history_evidence_link;
-DROP TABLE history_assignment;
-DROP TABLE history_fact;
-DROP TABLE history_run_definition;
-DROP TABLE history_definition;
-DROP TABLE history_run;
-DROP TABLE history_local_project;
-PRAGMA user_version=12;`); err != nil {
+	if _, err := db.Exec(restoreLegacyHistorySQL); err != nil {
 		t.Fatal(err)
 	}
 	legacy := snapshot(12)
@@ -170,3 +159,17 @@ func TestHistoryLinkRollback(t *testing.T) {
 		}
 	}
 }
+
+// Only for disposable schema 16 test databases.
+const restoreLegacyHistorySQL = `DROP VIEW history_manual;
+DROP VIEW history_automated;
+DROP TABLE history_compact_link;
+DROP TABLE history_compact_group;
+DROP TABLE history_evidence_link;
+DROP TABLE history_assignment;
+DROP TABLE history_fact;
+DROP TABLE history_run_definition;
+DROP TABLE history_definition;
+DROP TABLE history_run;
+DROP TABLE history_local_project;
+PRAGMA user_version=12;`

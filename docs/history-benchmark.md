@@ -164,7 +164,7 @@ for scale in 15k 1M 20M; do
 done
 ```
 
-The optional reference must read schema 16. The script compares parsed JSON with the legacy response on every call. It alternates which binary starts each pair and requests file eviction before each cold call. For the published series we prepared and validated all three databases first, then reused each upgraded file for three calls to `paired_reads` without concurrent ingestion. The first series ran in ascending scale order and the next two in descending order. These fixtures contain migrated evidence. See `TestHistoryQueryParity` for compact and legacy semantics, and `TestRequirementHistoryProjection` for malformed records and schema boundaries.
+The optional reference must read schema 16. The script compares parsed JSON with the legacy response on every call. It alternates which binary starts each pair and requests file eviction before each cold call. For the published series we prepared and validated all three databases first, then reused each upgraded file for three calls to `paired_reads` without concurrent ingestion. The first series ran in ascending scale order and the next two in descending order. These fixtures contain migrated evidence. See `TestHistoryQueryParity` for linked and legacy semantics, `TestCompactGroupAudit` for compact and legacy retries, and `TestRequirementHistoryProjection` for malformed records and schema boundaries.
 
 ## Sequential snapshot validation (#249)
 
@@ -484,3 +484,39 @@ was added. The single-requirement CLI query took 244.94, 40.16, 31.40 and
 34.16 ms including startup and JSON output for 500 automatic and 500 manual
 records. The first run was near the limit. These runs do not settle #247,
 which studies cold reads.
+
+## Cold read review after snapshot hardening
+
+[#247](https://github.com/ignaciosp82/VeriTrellis/issues/247) · [Raw samples](history-reads-247-review.json)
+
+Compare v0.12.0 with f572143 using the paired procedure above. The
+requirement projection is unchanged since the previous calibration. The
+new snapshot and import checks do not run in this CLI path. The table
+reports pooled medians in milliseconds for the whole command, including
+JSON. Each binary ran 36 cold and 60 warm calls at each scale.
+
+| Outcomes | Cold baseline | Cold current | Change | Warm baseline | Warm current | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| 15k | 57.88 | 61.46 | +6.2% | 17.68 | 17.39 | −1.6% |
+| 1M | 261.51 | 240.54 | −8.0% | 40.99 | 35.70 | −12.9% |
+| 20M | 677.74 | 724.48 | +6.9% | 68.77 | 57.68 | −16.1% |
+
+The 1M cold medians were 229.94, 269.91 and 243.91 ms. The pooled
+median meets 250 ms, but one series missed and both other cold scales
+regressed. The 20M direction has varied between studies. Retain schema 16.
+Do not infer a consistent cold speedup or a change to the query plan.
+
+Linux 6.18.64, AMD EPYC 9V74, four CPUs of quota, 32 GiB memory limit,
+overlay filesystem, Python 3.12.14 and Go 1.27.5 with CGO disabled. We
+copied the three previously upgraded disposable databases and assigned
+the manual rows the same distinct UID prefix now used by the fixture
+generator. This avoids collisions with automated IDs. After an exploratory
+run, three isolated series ran in ascending, descending and ascending order.
+For each series and scale we checked the expected entry count against the
+v0.12.0 response and compared every parsed response to it using paired_reads.
+All 576 timed comparisons passed. File eviction requests remain advisory.
+
+The scale files contain migrated rows. TestCompactGroupAudit separately
+creates two real compact attempts with a missing observation and a shared
+result. It checks JSON byte for byte against the same evidence after removing
+the additive tables in the disposable database and again after upgrading.
