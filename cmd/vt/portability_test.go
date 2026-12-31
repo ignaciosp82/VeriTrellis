@@ -227,6 +227,25 @@ timeout_seconds = 10
 		}
 	})
 
+	t.Run("duplicate export", func(t *testing.T) {
+		root, _, _ := workspace("strict", portabilityProjectID, "pass")
+		db, err := sql.Open("sqlite", filepath.Join(root, ".veritrellis", "state.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if _, err := db.Exec("UPDATE manual_evidence SET evidence_uid=(SELECT evidence_uid FROM verification_evidence)"); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(t.TempDir(), "bad.zip")
+		if _, err := vtIn(root, "evidence", "export", "--output", path); err == nil || !strings.Contains(err.Error(), "repeated evidence identifier") {
+			t.Fatalf("duplicate export: %v", err)
+		}
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("unexpected output: %v", err)
+		}
+	})
+
 	t.Run("conflicting replay", func(t *testing.T) {
 		origin, _, bundle := workspace("strict", portabilityProjectID, "pass")
 		target := clone(origin)

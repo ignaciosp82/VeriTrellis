@@ -17,7 +17,7 @@ vt evidence import [--dry-run] <bundle>
 
 ## Prerequisites
 
-Initialize the workspace, fetch the bundle's commit and apply the requirements import. The committed `veritrellis.toml` must have the same `project.id` as the exporter and list the signer's public key under [`evidence.trust.keys`](../configuration.md#evidence-portability).
+Initialize the workspace, fetch the bundle's commit and apply the requirements import. The committed `veritrellis.toml` must have the same `project.id` as the exporter and list the signer's public key under [`evidence.trust.keys`](../configuration.md#evidence-portability). Preview and import reject local changes to the project ID, trusted keys or effective matching mode. Commit intended policy changes first.
 
 Keep downloaded bundles outside the worktree so that untracked files do not affect the current verification context.
 
@@ -39,7 +39,7 @@ Imported manual reviews: 1
 Already present: 0
 ```
 
-Import never runs commands. It checks the whole bundle first and then writes every record in one transaction, so a rejected bundle changes nothing. Records already present are counted and skipped. Imported records keep the time they were recorded, so a bundle imported after a newer local run does not override it: status, reports and history all let the most recently recorded outcome decide.
+Import never runs commands. It checks the whole bundle first and then writes every record in one transaction, so a rejected bundle changes nothing. Exact duplicates are counted and skipped. A reused identifier with different content rejects the entire bundle. Imported records keep the time they were recorded, so a bundle imported after a newer local run does not override it: status, reports and history all let the most recently recorded outcome decide.
 
 [vt status](status.md), [vt report](report.md), [vt gate](gate.md) and [vt badges](badges.md) count imported automated evidence only when its context matches this workspace under `evidence.trust.match`. Imported manual reviews count when the criterion and its manual mapping are unchanged. Other imported evidence remains in [vt history](history.md), marked `imported from <signer>@<bundle>`.
 
