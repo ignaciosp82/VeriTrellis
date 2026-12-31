@@ -120,3 +120,20 @@ func TestReadAfterInterruptedWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGitCredentialIsolation(t *testing.T) {
+	trace := filepath.Join(t.TempDir(), "trace.json")
+	t.Setenv(DefaultSigningKey, "vt-sentinel-private")
+	t.Setenv("GIT_TRACE2_EVENT", trace)
+	t.Setenv("GIT_TRACE2_ENV_VARS", DefaultSigningKey)
+	t.Setenv("VT_TEST_CUSTOM_KEY", "vt-sentinel-private")
+	for _, entry := range gitSettingsEnvironment() {
+		if strings.Contains(entry, "vt-sentinel-private") {
+			t.Fatal("Git settings probe inherited a credential")
+		}
+	}
+	gitReadEnvironment(t.Context(), t.TempDir())
+	if _, err := os.Stat(trace); !os.IsNotExist(err) {
+		t.Fatal("Git settings probe inherited trace configuration")
+	}
+}

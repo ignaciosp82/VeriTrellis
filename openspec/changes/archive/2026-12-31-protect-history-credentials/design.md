@@ -1,0 +1,1 @@
+Keep native provider authentication inside trusted adapters. Pass only an opaque reference to the adapter and report fixed failure categories. Keep Git configuration file selectors while dropping ambient trace, credential and injected config variables. Use a generated signing key as a sentinel and inspect decompressed records.

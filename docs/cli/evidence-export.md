@@ -46,6 +46,8 @@ Evidence recorded by older releases has no context fingerprint. It is described 
 
 ## Common errors
 
+Use a dedicated variable name beginning with an ASCII letter or underscore, followed by letters, digits or underscores. An empty name, unset variable or malformed key stops export. Pass only the name, never the secret. See [credential handling](../security.md#credential-handling).
+
 If the project has no `id`, copy the suggested line into `veritrellis.toml` and commit it. If the key is rejected, create it again with `vt evidence keygen`.
 
 ## Related commands

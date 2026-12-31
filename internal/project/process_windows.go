@@ -12,7 +12,9 @@ import (
 func stopWithChildren(cmd *exec.Cmd) {
 	cmd.Cancel = func() error {
 		taskkill := filepath.Join(os.Getenv("SystemRoot"), "System32", "taskkill.exe")
-		if exec.Command(taskkill, "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run() == nil {
+		kill := exec.Command(taskkill, "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid))
+		kill.Env = verificationEnvironment()
+		if kill.Run() == nil {
 			return nil
 		}
 		return cmd.Process.Kill()

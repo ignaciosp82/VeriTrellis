@@ -35,9 +35,10 @@ const (
 )
 
 var (
-	evidenceUID    = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	commitID       = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
-	contextHashHex = regexp.MustCompile(`^([0-9a-f]{64})?$`)
+	signingKeyReference = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	evidenceUID         = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	commitID            = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
+	contextHashHex      = regexp.MustCompile(`^([0-9a-f]{64})?$`)
 	// vt records times as strftime('%Y-%m-%dT%H:%M:%fZ'); a fixed width keeps them ordered as text.
 	recordedAt = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`)
 	errDryRun  = errors.New("dry run")
@@ -155,9 +156,12 @@ func ExportEvidence(ctx context.Context, root string, options ExportOptions) (Ex
 	if options.KeyEnv == "" {
 		options.KeyEnv = DefaultSigningKey
 	}
+	if !signingKeyReference.MatchString(options.KeyEnv) {
+		return ExportResult{}, errors.New("--key-env requires an environment variable name")
+	}
 	secret, ok := os.LookupEnv(options.KeyEnv)
 	if !ok || secret == "" {
-		return ExportResult{}, fmt.Errorf("set %s to a signing key created with vt evidence keygen", options.KeyEnv)
+		return ExportResult{}, errors.New("set the signing key environment variable to a key created with vt evidence keygen")
 	}
 	key, err := parsePrivateKey(secret)
 	if err != nil {
