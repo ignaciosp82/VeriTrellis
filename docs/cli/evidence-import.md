@@ -51,7 +51,7 @@ Import never runs commands. It checks the whole bundle first and then writes eve
 
 | Message | Action |
 | --- | --- |
-| `REJECTED: the signer ... is not listed` | Add the exporter's public key to `evidence.trust.keys` through a reviewed commit. |
+| `REJECTED: the signer is not listed` | Add the exporter's public key to `evidence.trust.keys` through a reviewed commit. |
 | `REJECTED: the bundle belongs to project ...` | Import the bundle into the project that exported it. |
 | `REJECTED: commit ... is not present` | Fetch the commit, for example with a deeper clone. |
 | `REJECTED: ... does not match the signed digest` | The bundle was altered. Export it again. |

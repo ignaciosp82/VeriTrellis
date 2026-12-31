@@ -393,7 +393,7 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 		}
 	}
 	if signer == "" {
-		return ImportResult{}, fmt.Errorf("REJECTED: the signer %s is not listed under evidence.trust.keys", signature.PublicKey)
+		return ImportResult{}, errors.New("REJECTED: the signer is not listed under evidence.trust.keys")
 	}
 	raw, err := base64.StdEncoding.DecodeString(signature.Signature)
 	key, _ := parsePublicKey(signature.PublicKey)

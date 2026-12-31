@@ -1094,7 +1094,7 @@ Treat imported data, indexes, branches, agent input and PR code as untrusted. A 
 | Threat | Required control and failure behavior |
 | --- | --- |
 | Impersonation or cross-project disclosure | Isolate credentials, namespaces, reads, writes and deduplication by project. Check signer authority against protected policy independent of incoming content. Deny mismatches. |
-| Alteration, replay or incomplete uploads | Bind the signed manifest to run, attempt, source, snapshot, scope, configuration, mappings, context, results and artifact digests. Verify all required references before activation. Reject conflicting identities. |
+| Alteration, replay or incomplete uploads | Bind the [signed manifest](docs/history-threat-model.md#signed-history-envelope-v1) to run, attempt, source, snapshot, scope, configuration, mappings, context, results and artifact digests. Verify all required references before activation. Reject conflicting identities. |
 | Deletion or replay of an older valid archive | Compare signed checkpoints against a trusted independent anchor. Report freshness as unknown without an anchor. Block decisions requiring a guarantee the provider cannot establish. |
 | Leaked credentials or private results | Allowlist shared fields. Exclude secrets, environment dumps, source, raw console logs and absolute paths by default. Restrict personal and vulnerability details. Review public summaries separately. |
 | Hostile input or excessive resource use | Reject path escapes, invalid formats, unsupported versions and excessive payloads. Limit concurrency and retries. Import never executes commands. |

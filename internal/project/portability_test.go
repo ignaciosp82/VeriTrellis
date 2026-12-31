@@ -1,6 +1,9 @@
 package project
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestEvidenceContextHashes(t *testing.T) {
 	declared := verificationProfile{Selector: "smoke", Command: []string{"node", "--test"}, TimeoutSeconds: 30}
@@ -63,8 +66,8 @@ func TestEvidenceTrustConfiguration(t *testing.T) {
 	} {
 		copy := cfg
 		broken(&copy)
-		if copy.validateEvidence() == nil {
-			t.Fatal("accepted invalid evidence configuration")
+		if err := copy.validateEvidence(); err == nil || strings.Contains(err.Error(), "bad name") {
+			t.Fatal("accepted invalid configuration or echoed an invalid alias")
 		}
 	}
 }
