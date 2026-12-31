@@ -70,14 +70,16 @@ func objectID(project, kind string, schema uint32, payload []byte) string {
 	return hex.EncodeToString(sum.Sum(digest[:0]))
 }
 
-type historyArtifacts map[string][]byte
+type artifactKey struct{ project, id string }
+
+type historyArtifacts map[artifactKey][]byte
 
 func (a *historyArtifacts) retain(project string, data []byte) (string, error) {
 	id := objectID(project, "artifact", 1, data)
 	if id == "" {
 		return "", fmt.Errorf("invalid artifact project")
 	}
-	if prior, ok := (*a)[id]; ok {
+	if prior, ok := (*a)[artifactKey{project, id}]; ok {
 		if !bytes.Equal(prior, data) {
 			return "", fmt.Errorf("corrupt artifact %q", id)
 		}
@@ -86,12 +88,12 @@ func (a *historyArtifacts) retain(project string, data []byte) (string, error) {
 	if *a == nil {
 		*a = make(historyArtifacts)
 	}
-	(*a)[id] = bytes.Clone(data)
+	(*a)[artifactKey{project, id}] = bytes.Clone(data)
 	return id, nil
 }
 
 func (a historyArtifacts) read(project, id string) ([]byte, error) {
-	data, ok := a[id]
+	data, ok := a[artifactKey{project, id}]
 	if !ok || id == "" || objectID(project, "artifact", 1, data) != id {
 		return nil, fmt.Errorf("missing or corrupt artifact %q", id)
 	}

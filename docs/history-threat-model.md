@@ -110,3 +110,18 @@ The envelope carries `manifest` and `signature` as standard padded base64 in JSO
 Project, run and CI origin must each contain 1–4,096 UTF-8 bytes without surrounding whitespace, NUL or line breaks. Signer aliases use 1–64 ASCII letters, digits, dots, underscores or hyphens.
 
 Before activation, obtain the expected project, commits, workflow, run, attempt and signer from protected policy and trusted CI metadata. Verify object contents and completeness independently and reconstruct the expected manifest. Select the key by expected project and alias from protected policy. Reject unsupported versions, malformed claims, unexpected bytes, unknown keys or invalid signatures without activating any facts. Do not retry with the bundle verifier. The internal verifier compares bytes and verifies the signature. The integrating provider must supply those trusted inputs, enforce transport limits and check replay, revocation and freshness separately. A signature alone cannot attest that a workflow actually ran.
+
+## Official history eligibility
+
+The shared history contract reserves `local:` project IDs for workspace use. Check project authorization before consulting storage. A run is identified by its project and run ID. Definitions and artifacts use project-bound digests, and artifact lookup and deduplication also require the project as part of the storage key. Identical bytes in another project confer no access.
+
+At each official decision the provider must supply a consistent, current snapshot of protected policy, the expected CI selection and independently verified objects. Never populate these inputs from the candidate's claims alone.
+
+1. Require the exact project, an explicitly allowed signer and CI origin pair and a trusted public key for that project. A Reader, Publisher or Admin grant alone conveys no signing authority.
+2. Require current revocation information. An explicitly empty list means no known revocations. Missing state blocks eligibility. Revocation applies to the SHA-256 fingerprint of the raw Ed25519 public key across its aliases in this policy.
+3. Check the signed v1 manifest against the expected run, attempt, commits, scope and object digests. Recompute the signed context definition ID from the project, approval, portable hash and strict hash. Reject any substitution.
+4. Compare the selected context hash with the current plan. The default is strict. Portable matching can tolerate a different executable or platform. It never relaxes signer authorization or freshness. Missing or malformed selected hashes and unknown modes fail closed.
+
+A denial excludes the evidence from the official decision. Do not retry with a weaker policy or substitute local results. Eligible evidence can still report failure. The provider must check completeness, outcomes and policy freshness separately. Key lifecycle management belongs to #163.
+
+This is an internal eligibility check for signed shared history. No remote service or official CLI gate is enabled. Existing workspace gates and evidence ZIP imports retain their local semantics. Local evidence needs a nonempty matching plan approval. A local pass or a trusted ZIP alone cannot authorize an official decision.

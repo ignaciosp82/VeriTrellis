@@ -150,7 +150,7 @@ func (plan VerificationPlan) contextHashes(declared verificationProfile) (portab
 // project's trust policy.
 func (evidence HistoricalEvidence) matchesPlan(plan VerificationPlan, declared verificationProfile, mode string) bool {
 	if evidence.ImportedFrom == "" {
-		return evidence.planHash == plan.Approval
+		return evidence.planHash != "" && evidence.planHash == plan.Approval
 	}
 	portable, strict := plan.contextHashes(declared)
 	if mode == matchPortable {

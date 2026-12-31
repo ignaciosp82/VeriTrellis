@@ -44,11 +44,11 @@ var (
 )
 
 func (c historyClaims) canonical() ([]byte, error) {
-	if c.Schema != historyEnvelopeV1 || c.Attempt == 0 || !trustKeyName.MatchString(c.Signer) ||
+	if !sharedProject(c.Project) || c.Schema != historyEnvelopeV1 || c.Attempt == 0 || !trustKeyName.MatchString(c.Signer) ||
 		!commitID.MatchString(c.Source) || !commitID.MatchString(c.Snapshot) || len(c.Artifacts) > historyMaxRecords {
 		return nil, errHistoryEnvelope
 	}
-	for _, id := range []string{c.Project, c.Run, c.Origin} {
+	for _, id := range []string{c.Run, c.Origin} {
 		if historyKeys(id) != nil || strings.TrimSpace(id) != id || strings.ContainsAny(id, "\x00\r\n") {
 			return nil, errHistoryEnvelope
 		}

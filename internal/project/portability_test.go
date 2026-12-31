@@ -71,3 +71,9 @@ func TestEvidenceTrustConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingEvidenceApproval(t *testing.T) {
+	if (HistoricalEvidence{}).matchesPlan(VerificationPlan{}, verificationProfile{}, matchStrict) {
+		t.Fatal("missing approval matched")
+	}
+}

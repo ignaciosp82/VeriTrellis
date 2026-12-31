@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"errors"
+	"strings"
 )
 
 type historyRoles uint8
@@ -41,7 +42,7 @@ const (
 var errHistoryDenied = errors.New("history access denied")
 
 func (g historyGrant) authorize(ctx context.Context, p historyReader, project string, action historyAction) error {
-	if project == "" || project != g.project || g.roles&^allHistoryRoles != 0 || (g.agent && action != readSharedHistory && !g.agentWritesApproved) {
+	if !sharedProject(project) || project != g.project || g.roles&^allHistoryRoles != 0 || (g.agent && action != readSharedHistory && !g.agentWritesApproved) {
 		return errHistoryDenied
 	}
 	var role historyRoles
@@ -84,4 +85,10 @@ func (g historyGrant) authorizePublication(ctx context.Context, p historyReader,
 		}
 	}
 	return validateSnapshot(key, h)
+}
+
+// Generated workspace identities must never become shared namespaces.
+func sharedProject(project string) bool {
+	return historyKeys(project) == nil && !strings.HasPrefix(project, localPrefix) &&
+		strings.TrimSpace(project) == project && !strings.ContainsAny(project, "\x00\r\n")
 }
