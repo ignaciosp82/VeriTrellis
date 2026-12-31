@@ -126,4 +126,13 @@ func TestSix(t *testing.T) {}
 	}
 	exec("DROP TRIGGER ignore_link")
 	verify(2)
+	compact := p.ok("history", "--format", "json", "ORD-001")
+	exec(restoreLegacyHistorySQL)
+	if legacy := p.ok("history", "--format", "json", "ORD-001"); legacy != compact {
+		t.Fatalf("compact retry history differs from legacy: %s vs %s", compact, legacy)
+	}
+	p.ok("init")
+	if upgraded := p.ok("history", "--format", "json", "ORD-001"); upgraded != compact {
+		t.Fatal("upgrading changed compact retry history")
+	}
 }

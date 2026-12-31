@@ -17,6 +17,9 @@ func checkCompactCorruption(t testing.TB, db *sql.DB, key historyKey) {
 	for _, statement := range []string{
 		"UPDATE history_fact SET payload=zeroblob(length(payload)) WHERE kind='group-v1'",
 		"UPDATE history_definition SET payload=zeroblob(length(payload)) WHERE kind='template-v1'",
+		"UPDATE history_fact SET id=CAST(id AS BLOB) WHERE kind='group-v1'",
+		"UPDATE history_fact SET kind=CAST(kind AS BLOB) WHERE kind='group-v1'",
+		"INSERT INTO history_run_definition SELECT project,run,kind,'missing' FROM history_run_definition WHERE kind='template-v1'",
 		"DELETE FROM history_compact_link",
 		"UPDATE history_compact_link SET result=(SELECT max(id) FROM history_compact_link) WHERE id=(SELECT min(id) FROM history_compact_link)",
 		"UPDATE verification_evidence SET selector='swapped'",
@@ -44,6 +47,10 @@ func checkCompactCorruption(t testing.TB, db *sql.DB, key historyKey) {
 			if len(second.Criteria) == 0 || second.Runs[key.Run].Selection[0].CaseID == "poison" {
 				t.Fatal("shared mutable state")
 			}
+			// Allow a dangling reference only inside this rolled-back fixture.
+			if _, err := conn.ExecContext(ctx, "PRAGMA defer_foreign_keys=ON"); err != nil {
+				return err
+			}
 			res, err := conn.ExecContext(ctx, statement)
 			if err != nil {
 				return err
@@ -53,11 +60,11 @@ func checkCompactCorruption(t testing.TB, db *sql.DB, key historyKey) {
 			}
 			h, err := readSnapshot(ctx, conn, key, &cache)
 			if err == nil || !reflect.DeepEqual(h, historyModel{}) {
-				t.Fatalf("accepted partial history after %s: %v", statement, err)
+				t.Errorf("accepted partial history after %s: %v", statement, err)
 			}
 			var cold templateCache
 			if _, err := readSnapshot(ctx, conn, key, &cold); err == nil || cold.positions != nil {
-				t.Fatalf("invalid snapshot seeded cache after %s", statement)
+				t.Errorf("invalid snapshot seeded cache after %s", statement)
 			}
 			return rollback
 		})

@@ -53,7 +53,7 @@ def seed(path, checks, runs, schema=12):
                 db.execute("""INSERT INTO manual_evidence
                     (criterion_id,revision,context_hash,author,description,result,evidence_uid,recorded_at)
                     VALUES (1,printf('%040x',?1/2),'ctx','Reviewer','Review','PASSED',
-                    printf('%032x',?1+1),strftime('%Y-%m-%dT%H:%M:%fZ',1600000000+?1,'unixepoch'))""", (run,))
+                    printf('f%031x',?1+1),strftime('%Y-%m-%dT%H:%M:%fZ',1600000000+?1,'unixepoch'))""", (run,))
         return CLOCK() - start
 
 
@@ -74,7 +74,7 @@ def validate(path, schema, checks, runs):
         reviews = db.execute(f"""SELECT id,criterion_id,revision,context_hash,
             author,description,result,evidence_uid FROM {manual} ORDER BY id""")
         expected = [(i+1, 1, f"{i//2:040x}", "ctx", "Reviewer", "Review", "PASSED",
-                     f"{i+1:032x}") for i in range(runs)]
+                     f"f{i+1:031x}") for i in range(runs)]
         check(list(reviews) == expected, "lost or changed reviews")
         if schema == 16:
             for table in ("history_evidence_link", "history_compact_group", "history_compact_link"):

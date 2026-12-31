@@ -431,6 +431,9 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			return err
 		}
 		for _, record := range records.Automated {
+			if err := rejectOppositeUID(ctx, conn, "SELECT EXISTS(SELECT 1 FROM manual_evidence WHERE evidence_uid IN (?1, CAST(?1 AS BLOB)))", record.UID); err != nil {
+				return err
+			}
 			criterion, err := criterionRow(ctx, conn, record.Requirement, record.Criterion)
 			if err != nil {
 				return err
@@ -478,6 +481,9 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 			result.Automated++
 		}
 		for _, record := range records.Manual {
+			if err := rejectOppositeUID(ctx, conn, "SELECT EXISTS(SELECT 1 FROM verification_evidence WHERE evidence_uid IN (?1, CAST(?1 AS BLOB)))", record.UID); err != nil {
+				return err
+			}
 			criterion, err := criterionRow(ctx, conn, record.Requirement, record.Criterion)
 			if err != nil {
 				return err
@@ -515,6 +521,19 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 		return ImportResult{}, err
 	}
 	return result, nil
+}
+
+// Bundle UIDs share a namespace across evidence kinds. Check the other
+// table inside the same write transaction as the duplicate check and insert.
+func rejectOppositeUID(ctx context.Context, conn *sql.Conn, query, uid string) error {
+	var exists bool
+	if err := conn.QueryRowContext(ctx, query, uid).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("REJECTED: evidence %s conflicts with a different evidence kind", uid)
+	}
+	return nil
 }
 
 // upgradeDatabase adds stable evidence identifiers to databases created by older releases.
