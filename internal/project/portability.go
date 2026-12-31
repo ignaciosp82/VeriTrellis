@@ -35,7 +35,7 @@ func (cfg configuration) validateEvidence() error {
 	}
 	for name, value := range cfg.Evidence.Trust.Keys {
 		if !trustKeyName.MatchString(name) {
-			return fmt.Errorf("evidence.trust.keys: invalid key name %q", name)
+			return errors.New("evidence.trust.keys: invalid key name")
 		}
 		if _, err := parsePublicKey(value); err != nil {
 			return fmt.Errorf("evidence.trust.keys.%s: %w", name, err)

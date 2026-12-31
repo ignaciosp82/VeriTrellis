@@ -435,6 +435,20 @@ timeout_seconds = 10
 			}
 		}
 		files := readZip(t, bundle)
+		untrustedSigner := slices.Clone(files)
+		const marker = "SENTINEL_UNTRUSTED_SIGNER"
+		for i, entry := range untrustedSigner {
+			if entry.name == "manifest.sig" {
+				untrustedSigner[i].data = []byte(`{"algorithm":"ed25519","public_key":"` + marker + `","signature":""}`)
+			}
+		}
+		badPath := writeZip(t, untrustedSigner)
+		for _, args := range [][]string{{"evidence", "import", badPath}, {"evidence", "import", "--dry-run", badPath}} {
+			out, err := vtIn(target, args...)
+			if err == nil || strings.Contains(out+err.Error(), marker) {
+				t.Error("untrusted signer accepted or echoed")
+			}
+		}
 		altered := slices.Clone(files)
 		for i := range altered {
 			if altered[i].name == "evidence.json" {

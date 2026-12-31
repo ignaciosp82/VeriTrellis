@@ -91,3 +91,22 @@ Combine roles explicitly. An invocation carrying both manual reviews and automat
 Agents need Reader to read. Every other operation requires both its role and explicit provider-side write approval for the agent. Unknown roles, missing grants, wrong projects and unknown actions fail closed. Shared operations require authenticated transport, snapshot reads and project isolation. Reads also require provider-enforced read authorization. Changes require provider-enforced write authorization and publishing additionally requires atomic commit. Reject missing guarantees before storage access. Return no facts on denial and leave no partial writes. Resolve policy or capability errors before retrying.
 
 The in-memory conformance tests exercise this contract. Local SQLite relies on operating system permissions. There is no deployed remote provider, identity service, role configuration, remote CLI or MCP endpoint. The maintenance and administrative checks model authorization only. They do not implement these operations.
+
+## Signed history envelope v1
+
+The internal contract for #161 binds a CI producer's claim to one run attempt. Existing `veritrellis.evidence/v1` ZIP files keep their own format, signatures and import policy. This contract does not enable remote publication, change SQLite trust, or implement keyless signing and re-export (#58).
+
+The envelope carries `manifest` and `signature` as standard padded base64 in JSON. Sign the ASCII bytes of `vt-history-envelope`, a single zero byte and the exact manifest bytes with Ed25519. The manifest uses compact UTF-8 JSON with Go `encoding/json.Marshal` string escaping, no final newline and the following fields in order.
+
+| Fields in wire order | Required value |
+| --- | --- |
+| `schema` | `veritrellis.history/v1` |
+| `project` | Stable project identity |
+| `source_commit`, `snapshot_commit` | Full lowercase Git IDs of the source and tested snapshot, 40 or 64 hex digits each |
+| `run`, `attempt`, `ci_origin`, `signer` | Run ID, positive uint32 attempt, protected CI workflow identity and project signer alias |
+| `scope`, `configuration`, `mappings`, `context`, `results` | SHA-256 digests of the corresponding immutable objects, 64 lowercase hex digits each |
+| `artifacts` | Sorted unique artifact digests in the same format, at most 250,000 entries. Use an empty array when absent. |
+
+Project, run and CI origin must each contain 1–4,096 UTF-8 bytes without surrounding whitespace, NUL or line breaks. Signer aliases use 1–64 ASCII letters, digits, dots, underscores or hyphens.
+
+Before activation, obtain the expected project, commits, workflow, run, attempt and signer from protected policy and trusted CI metadata. Verify object contents and completeness independently and reconstruct the expected manifest. Select the key by expected project and alias from protected policy. Reject unsupported versions, malformed claims, unexpected bytes, unknown keys or invalid signatures without activating any facts. Do not retry with the bundle verifier. The internal verifier compares bytes and verifies the signature. The integrating provider must supply those trusted inputs, enforce transport limits and check replay, revocation and freshness separately. A signature alone cannot attest that a workflow actually ran.

@@ -1,0 +1,1 @@
+Use Ed25519 over a domain-separated canonical manifest. Compare exact bytes against a validated manifest built independently from expected identity, policy and verified objects. This avoids decoding attacker-controlled JSON and rejects alternate representations. Use project-scoped protected signer keys. Do not assign new capabilities to SQLite.

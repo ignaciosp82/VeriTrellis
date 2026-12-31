@@ -1078,6 +1078,12 @@ requirements:
     criteria:
       - id: EVD-038-01
         tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+  - id: EVD-042
+    criteria:
+      - id: EVD-042-01
+        tests: ["veritrellis/internal/project::TestHistoryEnvelope"]
+      - id: EVD-042-02
+        tests: ["veritrellis/cmd/vt::TestEvidencePortability", "veritrellis/internal/project::TestEvidenceTrustConfiguration"]
   - id: EVD-041
     criteria:
       - id: EVD-041-01
