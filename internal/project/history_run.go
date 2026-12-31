@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode/utf8"
 )
 
 // historyInvocation carries the project across the admission boundary.
@@ -29,7 +30,7 @@ func (r historyRun) validTiming() bool {
 
 // index validates terminal facts and returns the tuples eligible for evidence.
 func (r historyRun) index(id string, members map[string]bool, mappings versions[historyMapping]) (map[historyCheck]bool, error) {
-	if id == "" || members == nil || !r.validTiming() {
+	if id == "" || !utf8.ValidString(id) || members == nil || !r.validTiming() {
 		return nil, fmt.Errorf("invalid history run %q", id)
 	}
 	selected := make(map[historyCheck]bool, len(r.Selection))

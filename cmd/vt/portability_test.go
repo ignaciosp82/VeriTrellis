@@ -227,6 +227,68 @@ timeout_seconds = 10
 		}
 	})
 
+	t.Run("conflicting replay", func(t *testing.T) {
+		origin, _, bundle := workspace("strict", portabilityProjectID, "pass")
+		target := clone(origin)
+		db, err := sql.Open("sqlite", filepath.Join(target, ".veritrellis", "state.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		for _, change := range []string{
+			"verification_evidence SET evidence_uid=CAST(evidence_uid AS BLOB)",
+			"verification_evidence SET duration_ms=duration_ms+1",
+			"verification_evidence SET exit_code=99",
+			"verification_evidence SET recorded_at='2001-01-01T00:00:00.000Z'",
+			"verification_evidence SET evidence_type='changed'",
+			"verification_evidence SET evidence_origin='changed'",
+			"verification_evidence SET context_portable='changed'",
+			"verification_evidence SET context_strict='changed'",
+			"manual_evidence SET evidence_uid=CAST(evidence_uid AS BLOB)",
+			"manual_evidence SET author='different reviewer'",
+			"manual_evidence SET description='different description'",
+			"manual_evidence SET recorded_at='2001-01-01T00:00:00.000Z'",
+		} {
+			okIn(target, "evidence", "import", bundle)
+			if _, err := db.Exec("UPDATE " + change); err != nil {
+				t.Fatal(err)
+			}
+			for _, args := range [][]string{{"evidence", "import", "--dry-run", bundle}, {"evidence", "import", bundle}} {
+				if _, err := vtIn(target, args...); err == nil || !strings.Contains(err.Error(), "conflicts") {
+					t.Errorf("%s: expected conflict, got %v", change, err)
+				}
+			}
+			var n int
+			if err := db.QueryRow("SELECT (SELECT count(*) FROM manual_evidence)+count(*) FROM verification_evidence").Scan(&n); err != nil || n != 2 {
+				t.Errorf("%s: count %d, err=%v", change, n, err)
+			}
+			if _, err := db.Exec("DELETE FROM verification_evidence; DELETE FROM manual_evidence"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+
+	t.Run("committed policy", func(t *testing.T) {
+		origin, _, bundle := workspace("strict", portabilityProjectID, "pass")
+		target := clone(origin)
+		raw, err := os.ReadFile(filepath.Join(target, project.ConfigFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, change := range [][2]string{{"ci = ", "local = "}, {"match = \"strict\"", "match = \"portable\""}, {portabilityProjectID, "different-project"}} {
+			write(target, project.ConfigFile, strings.Replace(string(raw), change[0], change[1], 1))
+			for _, args := range [][]string{{"evidence", "import", "--dry-run", bundle}, {"evidence", "import", bundle}} {
+				if _, err := vtIn(target, args...); err == nil || !strings.Contains(err.Error(), "committed") {
+					t.Errorf("accepted policy override %q: %v", change[0], err)
+				}
+			}
+		}
+		write(target, project.ConfigFile, "# unrelated edit\n"+string(raw))
+		if output := okIn(target, "evidence", "import", bundle); !strings.Contains(output, "Imported automated evidence: 1") {
+			t.Fatal(output)
+		}
+	})
+
 	t.Run("strict", func(t *testing.T) {
 		origin, revision, bundle := workspace("strict", portabilityProjectID, "pass")
 		target := clone(origin)
