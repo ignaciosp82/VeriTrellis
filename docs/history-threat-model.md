@@ -118,10 +118,26 @@ The shared history contract reserves `local:` project IDs for workspace use. Che
 At each official decision the provider must supply a consistent, current snapshot of protected policy, the expected CI selection and independently verified objects. Never populate these inputs from the candidate's claims alone.
 
 1. Require the exact project, an explicitly allowed signer and CI origin pair and a trusted public key for that project. A Reader, Publisher or Admin grant alone conveys no signing authority.
-2. Require current revocation information. An explicitly empty list means no known revocations. Missing state blocks eligibility. Revocation applies to the SHA-256 fingerprint of the raw Ed25519 public key across its aliases in this policy.
+2. Require a current key lifecycle and an independent receipt for first publication. Missing state blocks eligibility. Revocation applies to the SHA-256 fingerprint of the raw Ed25519 public key across its aliases in this policy.
 3. Check the signed v1 manifest against the expected run, attempt, commits, scope and object digests. Recompute the signed context definition ID from the project, approval, portable hash and strict hash. Reject any substitution.
 4. Compare the selected context hash with the current plan. The default is strict. Portable matching can tolerate a different executable or platform. It never relaxes signer authorization or freshness. Missing or malformed selected hashes and unknown modes fail closed.
 
-A denial excludes the evidence from the official decision. Do not retry with a weaker policy or substitute local results. Eligible evidence can still report failure. The provider must check completeness, outcomes and policy freshness separately. Key lifecycle management belongs to #163.
+A denial excludes the evidence from the official decision. Do not retry with a weaker policy or substitute local results. Eligible evidence can still report failure. The provider must check completeness, outcomes and policy freshness separately. See [signing key rotation](#signing-key-rotation).
 
 This is an internal eligibility check for signed shared history. No remote service or official CLI gate is enabled. Existing workspace gates and evidence ZIP imports retain their local semantics. Local evidence needs a nonempty matching plan approval. A local pass or a trusted ZIP alone cannot authorize an official decision.
+
+## Signing key rotation
+
+Each protected project grant binds a signer alias and CI origin to the SHA-256 fingerprint of one raw Ed25519 public key. To rotate, activate a fresh key under a new alias, grant it explicit authority, switch publishing jobs and retire the old key. Retain the old alias, verification key, historical grant and ordered events so earlier publications remain verifiable. Replacing a key under an existing alias cannot inherit the old grant.
+
+| State | Official use |
+| --- | --- |
+| Active | Accept publication at or after activation through the trusted decision checkpoint, subject to all other checks. |
+| Retired | Only publications strictly before retirement and within the active interval remain eligible. A later replay retains its original receipt. |
+| Revoked | Quarantine all evidence under the fingerprint, across aliases and including previously eligible publications. Never reactivate the key. |
+
+The trusted adapter must obtain an authenticated, current snapshot of project policy, lifecycle events and first-publication receipts independently of the signer. Index each receipt by SHA-256 of the 64 raw signature bytes followed by the exact manifest bytes. Use the first durable publication time. A claimed execution date, Git timestamp, local clock or later upload cannot establish it. Record activation once, then optional retirement and terminal revocation. Event times must increase strictly and cannot exceed the checkpoint.
+
+Quarantine also applies when timing is missing, inconsistent, outside the permitted interval or bound to a different envelope. Exclude quarantined records from official decisions. Preserve original bytes, receipts and events for investigation. After compromise, stop publication, revoke the fingerprint, reassess affected releases and obtain fresh verification with an authorized key. Restore missing timing only from independent evidence.
+
+The internal evaluator reads this state without changing it. The future provider must authenticate and persist receipts, maintain an append-only event log, enforce checkpoint freshness and record quarantine decisions. There is no live timestamp service or key management command. Existing evidence ZIPs and workspace gates retain their own policies.

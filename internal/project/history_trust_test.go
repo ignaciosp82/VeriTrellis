@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHistoryOfficialEligibility(t *testing.T) {
@@ -26,11 +27,12 @@ func TestHistoryOfficialEligibility(t *testing.T) {
 		return &e
 	}
 	signed := sign(c)
+	fp := sha256.Sum256(pub)
 	for _, mode := range []string{"", matchStrict, matchPortable} {
 		t.Run("mode="+mode, func(t *testing.T) {
 			p := officialHistoryPolicy{project: c.Project, keys: historySigners{c.Project: {"ci": pub, "alias": pub}},
-				allowed: map[historyAuthority]bool{{"ci", "workflow"}: true, {"alias", "workflow"}: true},
-				revoked: make(map[[sha256.Size]byte]bool), mode: mode}
+				allowed: map[historyAuthority]historyFingerprint{{"ci", "workflow"}: fp, {"alias", "workflow"}: fp},
+				timing:  historyTiming{asOf: time.Unix(30, 0), events: map[historyFingerprint][]historyKeyEvent{fp: {{keyActive, time.Unix(1, 0)}}}, receipts: map[[32]byte]time.Time{signed.receiptID(): time.Unix(10, 0)}}, mode: mode}
 			if err := p.eligible(c, signed, recorded, recorded); err != nil {
 				t.Fatal(err)
 			}
@@ -59,7 +61,29 @@ func TestHistoryOfficialEligibility(t *testing.T) {
 			deny("old source", p, stale, signed, recorded, recorded)
 			other := c
 			other.Origin = "unapproved"
-			deny("unauthorized workflow", p, other, sign(other), recorded, recorded)
+			otherEnvelope := sign(other)
+			p.timing.receipts[otherEnvelope.receiptID()] = time.Unix(10, 0)
+			deny("unauthorized workflow", p, other, otherEnvelope, recorded, recorded)
+			replacement, secret, err := ed25519.GenerateKey(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			replacementEnvelope, err := signHistory(c, secret)
+			if err != nil {
+				t.Fatal(err)
+			}
+			swapped := p
+			swapped.keys = historySigners{c.Project: {"ci": replacement}}
+			swapped.timing.events[sha256.Sum256(replacement)] = []historyKeyEvent{{keyActive, time.Unix(1, 0)}}
+			if replacementEnvelope.receiptID() == signed.receiptID() {
+				t.Fatal("receipt did not bind signature")
+			}
+			swapped.timing.receipts[replacementEnvelope.receiptID()] = time.Unix(10, 0)
+			deny("replacement inherited alias grant", swapped, c, &replacementEnvelope, recorded, recorded)
+			swapped.allowed = map[historyAuthority]historyFingerprint{{"ci", "workflow"}: sha256.Sum256(replacement)}
+			if err := swapped.eligible(c, &replacementEnvelope, recorded, recorded); err != nil {
+				t.Fatal(err)
+			}
 			bad := p
 			bad.allowed = nil
 			deny("trusted key without authority", bad, c, signed, recorded, recorded)
@@ -73,15 +97,16 @@ func TestHistoryOfficialEligibility(t *testing.T) {
 			bad.mode = "unknown"
 			deny("unknown mode", bad, c, signed, recorded, recorded)
 			bad = p
-			bad.revoked = nil
+			bad.timing.events = nil
 			deny("missing revocation state", bad, c, signed, recorded, recorded)
 			alias := c
 			alias.Signer = "alias"
 			aliasEnvelope := sign(alias)
+			p.timing.receipts[aliasEnvelope.receiptID()] = time.Unix(10, 0)
 			if err := p.eligible(alias, aliasEnvelope, recorded, recorded); err != nil {
 				t.Fatal(err)
 			}
-			p.revoked[sha256.Sum256(pub)] = true
+			p.timing.events[fp] = append(p.timing.events[fp], historyKeyEvent{keyRevoked, time.Unix(20, 0)})
 			deny("revocation", p, c, signed, recorded, recorded)
 			deny("revoked alias", p, alias, aliasEnvelope, recorded, recorded)
 		})
