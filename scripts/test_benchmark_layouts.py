@@ -46,6 +46,21 @@ class Layouts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "lost or changed outcomes"):
             bench.inspect(root, "tiny")
 
+    def test_changed_fixture_fields(self):
+        for layout, table, field, message in (
+            ("clustered", "verification_evidence", "selector='other'", "outcomes"),
+            ("short", "verification_evidence", "exit_code=NULL", "outcomes"),
+            ("covering", "verification_evidence", "recorded_at='wrong'", "outcomes"),
+            ("rowid", "manual_evidence", "recorded_at='wrong'", "reviews"),
+        ):
+            with self.subTest(field=field, table=table):
+                root = self.fixture(layout)
+                with closing(sqlite3.connect(root / bench.DATABASE)) as db:
+                    db.execute(f"UPDATE {table} SET {field} WHERE id=2")
+                    db.commit()
+                with self.assertRaisesRegex(ValueError, message):
+                    bench.inspect(root, "tiny")
+
     def test_changed_response(self):
         with patch.object(bench, "isolated", return_value={}), \
              patch.object(bench, "ordered_reads", return_value=1), \

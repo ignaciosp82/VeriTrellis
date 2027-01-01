@@ -1,5 +1,6 @@
 """Measure legacy SQLite evidence before and after a real vt upgrade (Linux)."""
 import argparse
+from datetime import datetime, timezone
 from contextlib import closing
 import json
 import os
@@ -63,18 +64,25 @@ def validate(path, schema, checks, runs):
         version(db, schema)
         source = "verification_evidence" if schema == 12 else "history_automated"
         n, bad = db.execute(f"""SELECT count(*),sum(
-            id NOT BETWEEN 1 AND ?2 OR criterion_id != (id-1)%?1+1 OR
+            id NOT BETWEEN 1 AND ?2 OR criterion_id IS NOT (id-1)%?1+1 OR
+            revision IS NOT printf('%040x',((id-1)/?1)/2) OR
+            selector IS NOT ('case-'||criterion_id) OR profile IS NOT 'bench' OR
+            plan_hash IS NOT 'plan' OR environment_hash IS NOT 'env' OR
+            command_json IS NOT '["fixture"]' OR
+            recorded_at IS NOT strftime('%Y-%m-%dT%H:%M:%fZ',1600000000+(id-1)/?1,'unixepoch') OR
+            exit_code IS NOT CASE WHEN duration_ms%5=4 THEN 0 ELSE 1 END OR
             evidence_uid IS NOT printf('%032x',id) OR
-            duration_ms != (id-1)/?1+criterion_id OR
-            result != CASE duration_ms%5 WHEN 0 THEN 'FAILED' WHEN 1 THEN 'ERROR'
+            duration_ms IS NOT (id-1)/?1+criterion_id OR
+            result IS NOT CASE duration_ms%5 WHEN 0 THEN 'FAILED' WHEN 1 THEN 'ERROR'
             WHEN 2 THEN 'SKIPPED' WHEN 3 THEN 'TIMEOUT' ELSE 'PASSED' END)
             FROM {source}""", (checks, checks*runs)).fetchone()
         check((n, bad) == (checks*runs, 0), "lost or changed outcomes")
         manual = "manual_evidence" if schema == 12 else "history_manual"
         reviews = db.execute(f"""SELECT id,criterion_id,revision,context_hash,
-            author,description,result,evidence_uid FROM {manual} ORDER BY id""")
+            author,description,result,evidence_uid,recorded_at FROM {manual} ORDER BY id""")
         expected = [(i+1, 1, f"{i//2:040x}", "ctx", "Reviewer", "Review", "PASSED",
-                     f"f{i+1:031x}") for i in range(runs)]
+                     f"f{i+1:031x}", datetime.fromtimestamp(1600000000+i, timezone.utc)
+                     .strftime("%Y-%m-%dT%H:%M:%S.000Z")) for i in range(runs)]
         check(list(reviews) == expected, "lost or changed reviews")
         if schema == 16:
             for table in ("history_evidence_link", "history_compact_group", "history_compact_link"):

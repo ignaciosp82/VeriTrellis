@@ -1184,6 +1184,8 @@ Grouped capture sizes working maps from the plan and reuses profile identities w
 
 The [cold read review](docs/history-benchmark.md#cold-read-review-after-snapshot-hardening) measured a 240.54 ms pooled median at one million outcomes. One series exceeded 250 ms. Keep schema 16 pending repeatable evidence of a better tradeoff.
 
+The [validated fixture rerun](docs/history-benchmark.md#cold-reads-with-validated-fixtures) for [#247](https://github.com/ignaciosp82/VeriTrellis/issues/247) checks all seeded evidence fields (EVD-048). All three 1M cold medians met 250 ms. Warm medians improved at each scale. The 20M cold regression of 8.7% remains a separate performance risk.
+
 The full snapshot reader checks that fact identities are text and keeps unmatched definition references visible so a missing definition always fails validation. Signed evidence import checks the opposite evidence table for a conflicting UID before inserting or counting a duplicate. Both checks run in the import transaction, including previews.
 
 The [snapshot SQL profile](docs/history-benchmark.md#snapshot-sql-and-column-transfer-249) separates SQLite execution from column conversion. Each branch projects a payload only when its byte count fits the limit. The compound query retains one row cap. This avoids an outer BLOB cast while preserving per-access integrity checks.
