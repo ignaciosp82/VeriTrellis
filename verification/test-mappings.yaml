@@ -1086,6 +1086,14 @@ requirements:
     criteria:
       - id: EVD-038-01
         tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+  - id: EVD-047
+    criteria:
+      - id: EVD-047-01
+        files: [internal/project/verify.go]
+        tests: ["veritrellis/cmd/vt::TestBatchRunGroups", "veritrellis/internal/project::TestVerificationBatchMembership"]
+      - id: EVD-047-02
+        files: [internal/project/verification_record.go, internal/project/verify.go]
+        tests: ["veritrellis/cmd/vt::TestGroupedAndIsolatedEvidenceParity", "veritrellis/cmd/vt::TestHistoryLinkRollback"]
   - id: EVD-046
     criteria:
       - id: EVD-046-01

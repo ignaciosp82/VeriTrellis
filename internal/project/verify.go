@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -441,15 +440,45 @@ func ExecuteVerification(ctx context.Context, plan VerificationPlan, approval st
 // sharing a run are checked against one project snapshot before the command
 // starts and recorded together in the transaction that ran it.
 type SharedRuns struct {
-	plans   []VerificationPlan
-	results map[string]VerificationResult
-	runs    int
-	history *historyCapture
+	plans    []VerificationPlan
+	selected map[string]*selectedLaunch
+	results  map[string]VerificationResult
+	runs     int
+	history  *historyCapture
 }
 
-// NewSharedRuns prepares the shared runs of an approved batch of plans.
+type selectedLaunch struct {
+	key     string
+	indexes []int
+}
+
+// NewSharedRuns fixes batch membership before any command can start.
+// Compute launch keys once rather than scanning the batch for each command.
 func NewSharedRuns(plans []VerificationPlan) *SharedRuns {
-	return &SharedRuns{plans: plans, results: make(map[string]VerificationResult)}
+	s := &SharedRuns{plans: slices.Clone(plans), selected: make(map[string]*selectedLaunch, len(plans)), results: make(map[string]VerificationResult, len(plans))}
+	launches := make(map[string]*selectedLaunch)
+	for i, p := range s.plans {
+		if p.Root != plans[0].Root || p.database != plans[0].database || p.Revision != plans[0].Revision {
+			s.selected = nil
+			break
+		}
+		key := p.runKey()
+		if prior := s.selected[p.Approval]; prior != nil {
+			if prior.key != key {
+				s.selected = nil
+				break
+			}
+			continue
+		}
+		launch := launches[key]
+		if launch == nil {
+			launch = &selectedLaunch{key: key}
+			launches[key] = launch
+		}
+		launch.indexes = append(launch.indexes, i)
+		s.selected[p.Approval] = launch
+	}
+	return s
 }
 
 // Execute verifies one plan of a batch, reusing an earlier identical run.
@@ -477,27 +506,28 @@ func (plan VerificationPlan) runKey() string {
 		plan.Command, plan.environment, plan.TimeoutSeconds, plan.Docker, plan.MinimumSeverity, plan.MinimumScore})
 }
 
-// group returns the plan followed by the batch plans not yet recorded that
-// share its run.
+// Keep the requested check first. A committed launch populates all its
+// results together, so no member of a new launch has been recorded yet.
 func (shared *SharedRuns) group(plan VerificationPlan) []VerificationPlan {
-	group := []VerificationPlan{plan}
 	if shared == nil {
-		return group
+		return []VerificationPlan{plan}
 	}
-	key := plan.runKey()
-	seen := map[string]bool{plan.Approval: true}
-	for _, other := range shared.plans {
-		if seen[other.Approval] {
-			continue
+	launch := shared.selected[plan.Approval]
+	if launch == nil || launch.key != plan.runKey() {
+		return nil
+	}
+	group := make([]VerificationPlan, 1, len(launch.indexes))
+	group[0] = plan
+	for _, i := range launch.indexes {
+		other := shared.plans[i]
+		if other.Approval != plan.Approval {
+			group = append(group, other)
 		}
-		if _, done := shared.results[other.Approval]; done || other.runKey() != key {
-			continue
-		}
-		seen[other.Approval] = true
-		group = append(group, other)
 	}
 	return group
 }
+
+var errOutsideBatch = errors.New("BLOCKED: check outside approved batch")
 
 func executeVerification(ctx context.Context, plan VerificationPlan, approval string, shared *SharedRuns) (VerificationResult, error) {
 	if approval == "" || approval != plan.Approval {
@@ -505,10 +535,17 @@ func executeVerification(ctx context.Context, plan VerificationPlan, approval st
 	}
 	if shared != nil {
 		if result, ok := shared.results[plan.Approval]; ok {
+			launch := shared.selected[plan.Approval]
+			if launch == nil || launch.key != plan.runKey() {
+				return VerificationResult{}, errOutsideBatch
+			}
 			return result, nil
 		}
 	}
 	group := shared.group(plan)
+	if len(group) == 0 {
+		return VerificationResult{}, errOutsideBatch
+	}
 	results, err := executeGroup(ctx, group, shared)
 	if shared != nil {
 		if results != nil {
@@ -565,76 +602,24 @@ func currentPlans(ctx context.Context, group []VerificationPlan) ([]Verification
 	return current, nil
 }
 
-// executeGroup runs the command of a group of plans once and records the
-// outcome for every plan. It returns nil results when the command never started.
-func executeGroup(ctx context.Context, group []VerificationPlan, shared *SharedRuns) ([]VerificationResult, error) {
-	plan := group[0]
-	db, err := openDatabase(plan.Root, plan.database, false)
-	if err != nil {
-		return nil, err
+// runVerificationGroup attributes the process output while it still has
+// all case observations. Recording assigns evidence IDs only afterwards.
+func runVerificationGroup(ctx context.Context, plans []VerificationPlan) (VerificationResult, []VerificationResult, error) {
+	var process VerificationResult
+	if plans[0].Docker != nil {
+		var err error
+		process, err = runDocker(ctx, plans[0])
+		if err != nil {
+			return VerificationResult{}, nil, err
+		}
+	} else {
+		process = runCommand(ctx, plans[0])
 	}
-	defer db.Close()
-	var results []VerificationResult
-	var capture *historyCapture
-	err = databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
-		current, err := currentPlans(ctx, group)
-		if err != nil {
-			return err
-		}
-		started := time.Now()
-		var result VerificationResult
-		if current[0].Docker != nil {
-			result, err = runDocker(ctx, current[0])
-			if err != nil {
-				return err
-			}
-		} else {
-			result = runCommand(ctx, current[0])
-		}
-		results = make([]VerificationResult, len(group))
-		revision, err := cleanRevision(ctx, plan.Root, plan.database)
-		if err != nil {
-			return fmt.Errorf("outcome %s was not recorded: %w", result.Outcome, err)
-		}
-		if revision != plan.Revision {
-			return fmt.Errorf("outcome %s was not recorded because the revision changed", result.Outcome)
-		}
-		_, cfg, err := verificationConfiguration(plan.Root)
-		if err != nil {
-			return err
-		}
-		if err := migrate(ctx, conn, cfg.Project.Name); err != nil {
-			return err
-		}
-		if shared != nil {
-			capture = shared.history
-		}
-		if capture == nil {
-			plans := current
-			if shared != nil && len(shared.plans) > 0 {
-				plans = shared.plans
-			}
-			capture, err = beginHistoryCapture(ctx, conn, cfg, plans, started)
-			if err != nil {
-				return err
-			}
-		}
-		facts := make([]capturedEvidence, len(current))
-		for i, item := range current {
-			portable, strict := item.contextHashes(cfg.Profiles[item.Profile])
-			facts[i].context = historyContext{item.Approval, portable, strict}
-			results[i] = result.forCheck(item)
-		}
-		if err := insertGroupEvidence(ctx, conn, current, results, facts); err != nil {
-			return err
-		}
-		return capture.store(ctx, conn, current, result, results, facts)
-	})
-	if err == nil && shared != nil {
-		shared.history = capture
-		capture.recorded += len(group)
+	results := make([]VerificationResult, len(plans))
+	for i, p := range plans {
+		results[i] = process.forCheck(p)
 	}
-	return results, err
+	return process, results, nil
 }
 
 func runCommand(ctx context.Context, plan VerificationPlan) VerificationResult {
