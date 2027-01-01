@@ -55,8 +55,9 @@ and the project's own `project.id`. A digest alone never grants trust. Import
 accepts exactly three regular ZIP entries with fixed names and bounded sizes,
 so paths such as `../` or links are rejected. It verifies the signature and
 digests, the commit and every criterion before one transaction writes the
-records, and it never runs commands. Bundles contain no commands, paths,
-environment variables or logs. Keep private keys in CI secrets; anyone holding
+records, and it never runs commands. Treat signed ZIPs as private. Selectors, review text and
+scanner findings can include paths, personal data and vulnerability details.
+See [history disclosure](history-threat-model.md#history-disclosure). Keep private keys in CI secrets; anyone holding
 one can sign evidence that a project trusting it will accept.
 
 ## Credential handling

@@ -402,13 +402,13 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 	}
 	var manifest bundleManifest
 	if err := strictJSON(files[bundleManifestName], &manifest); err != nil {
-		return ImportResult{}, fmt.Errorf("REJECTED: malformed manifest: %w", err)
+		return ImportResult{}, errors.New("REJECTED: malformed manifest")
 	}
 	if manifest.Schema != BundleSchema {
-		return ImportResult{}, fmt.Errorf("REJECTED: unsupported bundle schema %q", manifest.Schema)
+		return ImportResult{}, errors.New("REJECTED: unsupported bundle schema")
 	}
 	if cfg.Project.ID == "" || manifest.Project.ID != cfg.Project.ID {
-		return ImportResult{}, fmt.Errorf("REJECTED: the bundle belongs to project %q, not to this project (project.id %q)", manifest.Project.ID, cfg.Project.ID)
+		return ImportResult{}, errors.New("REJECTED: the bundle belongs to another project")
 	}
 	if !commitID.MatchString(manifest.Revision) {
 		return ImportResult{}, errors.New("REJECTED: the bundle revision is not a full commit ID")
@@ -425,7 +425,7 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 	}
 	var records bundleRecords
 	if err := strictJSON(files[bundleRecordsName], &records); err != nil {
-		return ImportResult{}, fmt.Errorf("REJECTED: malformed evidence.json: %w", err)
+		return ImportResult{}, errors.New("REJECTED: malformed evidence.json")
 	}
 	if err := validateRecords(records, manifest.Revision); err != nil {
 		return ImportResult{}, fmt.Errorf("REJECTED: %w", err)
@@ -591,16 +591,22 @@ func readBundle(path string) (map[string][]byte, error) {
 		return nil, errors.New("REJECTED: the bundle must be a regular file of at most 64 MiB")
 	}
 	reader, err := zip.OpenReader(path)
+	// ErrInsecurePath can return an open reader together with the error.
+	if reader != nil {
+		defer reader.Close()
+	}
+	if errors.Is(err, zip.ErrInsecurePath) {
+		return nil, errors.New("REJECTED: unexpected bundle entry")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("REJECTED: not a ZIP bundle: %w", err)
 	}
-	defer reader.Close()
 	files := make(map[string][]byte)
 	for _, entry := range reader.File {
 		switch entry.Name {
 		case bundleManifestName, bundleSigName, bundleRecordsName:
 		default:
-			return nil, fmt.Errorf("REJECTED: unexpected bundle entry %q", entry.Name)
+			return nil, errors.New("REJECTED: unexpected bundle entry")
 		}
 		if _, seen := files[entry.Name]; seen {
 			return nil, fmt.Errorf("REJECTED: duplicate bundle entry %q", entry.Name)
@@ -634,7 +640,7 @@ func validateRecords(records bundleRecords, revision string) error {
 	seen := make(map[string]bool)
 	check := func(uid, requirement, criterion, recordRevision, recorded string) error {
 		if !evidenceUID.MatchString(uid) || seen[uid] {
-			return fmt.Errorf("invalid or repeated evidence identifier %q", uid)
+			return errors.New("invalid or repeated evidence identifier")
 		}
 		seen[uid] = true
 		if requirement == "" || criterion == "" || strings.HasPrefix(requirement, localPrefix) || strings.HasPrefix(criterion, localPrefix) {
@@ -687,7 +693,7 @@ func criterionRow(ctx context.Context, conn *sql.Conn, requirement, criterion st
 		SELECT c.id FROM criterion c JOIN requirement r ON r.id = c.requirement_id
 		WHERE r.external_id = ? AND c.external_id = ?`, requirement, criterion).Scan(&row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("REJECTED: criterion %s of %s is not imported here; run vt requirements import --apply on the bundle's revision first", criterion, requirement)
+		return 0, errors.New("REJECTED: a criterion is not imported here; run vt requirements import --apply on the bundle's revision first")
 	}
 	return row, err
 }

@@ -141,3 +141,19 @@ The trusted adapter must obtain an authenticated, current snapshot of project po
 Quarantine also applies when timing is missing, inconsistent, outside the permitted interval or bound to a different envelope. Exclude quarantined records from official decisions. Preserve original bytes, receipts and events for investigation. After compromise, stop publication, revoke the fingerprint, reassess affected releases and obtain fresh verification with an authorized key. Restore missing timing only from independent evidence.
 
 The internal evaluator reads this state without changing it. The future provider must authenticate and persist receipts, maintain an append-only event log, enforce checkpoint freshness and record quarantine decisions. There is no live timestamp service or key management command. Existing evidence ZIPs and workspace gates retain their own policies.
+
+## History disclosure
+
+The internal sharing contract derives separate outputs from verified private evidence. A trusted adapter must obtain the project and revision from the verified snapshot, authorize access and resolve policy independently of the records. Never publish the original snapshot, signed envelope, ZIP or private reports as a public summary.
+
+| Audience | Allowed content |
+| --- | --- |
+| Authorized private workspace | Full evidence, including manual attribution and scanner findings. Restrict access to ZIPs and reports. |
+| Authorized shared readers | Project-scoped opaque record ID, manual flag and outcome. No raw selectors, times, paths, commands, environment, logs, author, free text, scan findings or mutation details. |
+| Public | Only independently reviewed counts of passed, failed, skipped, timeout and error records for the exact project and revision. No identifiers or artifact references. |
+
+Counts describe records, including repeated attempts, rather than distinct criteria. Review small groups for inference risks. A changed count, wrong revision, missing approval or invalid record blocks the entire public projection. The adapter must supply a protected approval. The projection itself cannot authenticate the reviewer.
+
+Artifact references are private by default. A project policy must explicitly approve the normalized logical name, project-bound digest and exact byte size. Convert backslashes to slashes. Reject absolute paths, drive names, empty segments, dot segments, leading or trailing dots and names outside the ASCII letter, digit, underscore, hyphen and dot allowlist. Logical names must fit 4,096 bytes. Do not resolve them on disk. A successful reference includes only that name, digest and size. Review the name itself for sensitive content. Approval never transfers artifact bytes.
+
+These outputs cannot establish scope completeness, reproduce a scan, identify affected dependencies, authenticate a manual reviewer or satisfy official gates. Use separately authorized private evidence for those checks. There is no remote transport or public publishing command in this change. Local ZIPs retain their original format.
