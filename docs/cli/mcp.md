@@ -60,7 +60,7 @@ ambiguous selector. It records nothing and returns no approval. `propose_mapping
 `tests` to a `criterion`, and changes no file. `propose_manual_evidence` drafts the
 `result` and `description` of a manual review, and records no evidence. Each one
 returns a request ID. A person decides with [vt requests](requests.md), and
-`get_request` returns the state and outcome.
+`get_request` returns the state and outcome only for a request kind enabled both when the session started and at lookup. Removing a permission blocks the next lookup. Restart to pick up a newly granted tool. Hidden and unknown IDs return the same error. CLI suggestions stay private to the CLI. These settings apply to the project, not to individual client names.
 If the project is missing or not initialized, the server still starts, writes
 the reason to standard error, and returns it as an error from each tool call.
 

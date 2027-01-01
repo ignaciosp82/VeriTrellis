@@ -26,7 +26,7 @@ The project can allow each of these tools under `[mcp]`. If one is missing, it i
 | `request_verification` | `requirement`, `reason`, optional `criterion`, `profile`, `isolated` | Ask a person to run the mapped checks at the current commit |
 | `propose_mapping` | `requirement`, `criterion`, `tests`, `reason` | Propose linking existing tests to a criterion |
 | `propose_manual_evidence` | `requirement`, `criterion`, `result`, `description`, `reason` | Draft a manual review for the person to confirm |
-| `get_request` | Request `id` | Read the decision and the outcome |
+| `get_request` | Request `id` | Read the decision and outcome while that request permission remains enabled |
 
 1. Commit the work. A request for another commit is stale.
 2. Before a verification request, call `preview_verification` with the same selection. Resolve every `blocked` entry. If a selector is ambiguous, `candidates` lists the groups that match: pass one as `profile` when the project makes the choice clear, or ask the person. Tell the person which criteria are `excluded`.

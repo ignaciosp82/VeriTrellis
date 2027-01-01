@@ -349,7 +349,7 @@ allow_manual_evidence_proposals = true
 | `allow_mapping_proposals` | `propose_mapping` | The exact diff that links existing tests to a criterion. |
 | `allow_manual_evidence_proposals` | `propose_manual_evidence` | A drafted manual review, recorded under the name of the person who confirms it. |
 
-A request waits until a person decides it with [vt requests](cli/requests.md). The server never runs checks, edits files or records evidence. Any of the settings also enables `get_request`, which returns the decision and its outcome.
+A request waits until a person decides it with [vt requests](cli/requests.md). The server never runs checks, edits files or records evidence. Each setting also enables `get_request` for that kind of request. A read requires the corresponding permission at session startup and at lookup. Disabling a permission preserves existing rows for human review. Knowing an ID does not grant access to another kind or project.
 
 A verification request follows the same [selector resolution](#automatic-selector-resolution) as `vt verify`. An ambiguous or invalid selector blocks it. `profile` can name a reusable group, which also settles the ambiguity. Compatible checks are [grouped](#grouping-checks) unless the request sets `isolated`. `preview_verification` shows the selection, the groups and what is blocked or excluded before anything is recorded.
 

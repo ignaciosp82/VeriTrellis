@@ -41,7 +41,7 @@ func TestRequestOutcomeWaits(t *testing.T) {
 			defer cancel()
 			released := make(chan error, 1)
 			plan := RequestPlan{Request: request, root: root, cfg: cfg}
-			done, err := plan.complete(ctx, plan.Approval(), func(*AgentRequest) error {
+			done, err := plan.claimAndRun(ctx, func(*AgentRequest) error {
 				if canceled {
 					cancel()
 					released <- nil

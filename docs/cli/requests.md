@@ -24,6 +24,8 @@ vt requests --id <id> [--approve <digest> [--author <name>] | --reject] [--forma
 
 Let agents record requests with a [setting](../configuration.md#agent-requests) in `veritrellis.toml` and connect [the MCP server](mcp.md). Reviewing a verification or a manual review needs the same clean Git revision as `vt verify`. A test link only needs the same commit.
 
+Approvals are bound to the resolved workspace, database location, request contents and reviewed action. Review again after upgrading, moving the workspace or copying its database. If HEAD changes, request a new proposal for the current revision. A stale, changed or previously claimed request cannot be approved with the original digest. MCP permissions control agent access. A person can still inspect and reject stored requests after disabling MCP tools.
+
 ## Examples
 
 ```sh

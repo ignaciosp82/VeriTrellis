@@ -58,12 +58,12 @@ func addRequestTools(server *mcp.Server, root string, allowed project.RequestPer
 	if allowed.ManualEvidenceProposals {
 		addReviewProposal(server, root)
 	}
-	addRequest(server, "get_request", "Read a request", "Read the state of a request or proposal made by an agent. PENDING waits for a person, STARTED is being carried out, COMPLETED was carried out, INTERRUPTED stopped early, REJECTED was declined and STALE belongs to another commit. A completed verification has a result and evidence ID for each check: it ran, which does not mean that it passed.", true,
+	addRequest(server, "get_request", "Read a request", "Read the state of a request or proposal whose permission is still enabled for this session. PENDING waits for a person, STARTED is being carried out, COMPLETED was carried out, INTERRUPTED stopped early, REJECTED was declined and STALE belongs to another commit. A completed verification has a result and evidence ID for each check: it ran, which does not mean that it passed.", true,
 		func(ctx context.Context, _ string, in requestInput) (project.AgentRequest, error) {
 			if strings.TrimSpace(in.ID) == "" || len(in.ID) > 64 {
 				return project.AgentRequest{}, errors.New("id must be a request ID returned by a request tool")
 			}
-			return project.ReadAgentRequest(ctx, root, in.ID)
+			return project.ReadMCPRequest(ctx, root, in.ID, allowed)
 		})
 }
 
