@@ -1,0 +1,1 @@
+Keep orchestration in project. Revalidate under the same write lock and pass the process outcome and per-check results to one recording path. Advance shared state only after commit. No automatic retry. Defer a new package or provider interface until a second implementation demonstrates a benefit.

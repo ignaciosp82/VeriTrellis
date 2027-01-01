@@ -123,6 +123,13 @@ timeout_seconds = 10
 		}
 	}
 
+	// A valid individual approval is not membership in this batch.
+	selected := project.NewSharedRuns(batch.Plans[:1])
+	outside := batch.Plans[4]
+	if _, err := selected.Execute(ctx, outside, outside.Approval); err == nil || runs("other") != 0 || selected.Runs() != 0 || evidence() != 0 {
+		t.Fatalf("outside plan: launches=%d reported=%d evidence=%d error=%v", runs("other"), selected.Runs(), evidence(), err)
+	}
+
 	// A later plan of the shared run changed after approval: nothing runs or is recorded.
 	var original string
 	if err := db.QueryRow("SELECT body FROM criterion WHERE external_id = 'SC-003'").Scan(&original); err != nil {
