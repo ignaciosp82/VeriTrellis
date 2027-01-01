@@ -36,7 +36,7 @@ Automated evidence: 12
 Manual reviews: 1
 ```
 
-The bundle contains `manifest.json`, `manifest.sig` and `evidence.json`. The manifest names the project, the commit, SHA-256 fingerprints of the configuration and mapping files as committed at that commit, and the digest of `evidence.json`. Each record keeps its stable ID, outcome, timestamp, classification and two context fingerprints used by [vt evidence import](evidence-import.md). The bundle contains no commands, paths, environment variables or logs.
+The bundle contains `manifest.json`, `manifest.sig` and `evidence.json`. The manifest names the project, the commit, SHA-256 fingerprints of the configuration and mapping files as committed at that commit, and the digest of `evidence.json`. Each record keeps its stable ID, outcome, timestamp, classification and two context fingerprints used by [vt evidence import](evidence-import.md). The exporter does not collect raw console logs or environment dumps. Treat the signed ZIP as private. Selectors, review authors and descriptions, scan findings and mutation reports may reveal paths, personal information or vulnerability details. Review the contents before sharing with authorized recipients. Signing provides no encryption.
 
 Evidence recorded by older releases has no context fingerprint. It is described only when it is still current in this clean workspace, and is otherwise exported as historical. Imported evidence and criteria without stable IDs are skipped.
 

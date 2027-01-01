@@ -1,0 +1,1 @@
+Build typed projections from validated private evidence. Send only project-bound opaque identifiers and enumerated outcomes. Default to no artifacts. Require exact project, normalized path, digest and size approval before including a reference. Public summaries require independent review. Excluded details cannot be reconstructed or used for independent verification.

@@ -449,6 +449,13 @@ timeout_seconds = 10
 				t.Error("untrusted signer accepted or echoed")
 			}
 		}
+		for _, field := range []string{"schema", marker} {
+			path := writeZip(t, resign(t, files, private, func(m map[string]any) { m[field] = marker }))
+			out, err := vtIn(target, "evidence", "import", "--dry-run", path)
+			if err == nil || strings.Contains(out+err.Error(), marker) {
+				t.Error("accepted or echoed private manifest metadata")
+			}
+		}
 		altered := slices.Clone(files)
 		for i := range altered {
 			if altered[i].name == "evidence.json" {
@@ -459,7 +466,7 @@ timeout_seconds = 10
 		rejected(writeZip(t, append(slices.Clone(files), zipEntry{"../escape.txt", []byte("x")})), "unexpected bundle entry")
 		rejected(writeZip(t, resign(t, files, private, func(m map[string]any) {
 			m["project"].(map[string]any)["id"] = "another-project"
-		})), "belongs to project")
+		})), "belongs to another project")
 		rejected(writeZip(t, resign(t, files, private, func(m map[string]any) {
 			m["revision"] = strings.Repeat("a", 40)
 		})), "not present in this repository")
