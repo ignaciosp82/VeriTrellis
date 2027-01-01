@@ -520,3 +520,37 @@ The scale files contain migrated rows. TestCompactGroupAudit separately
 creates two real compact attempts with a missing observation and a shared
 result. It checks JSON byte for byte against the same evidence after removing
 the additive tables in the disposable database and again after upgrading.
+
+## Cold reads with validated fixtures
+
+[#247](https://github.com/ignaciosp82/VeriTrellis/issues/247) · [Raw samples](history-reads-247-validated.json)
+
+EVD-048 checks every explicitly seeded evidence field before timing. The
+previous validator accepted altered selectors and exit codes outside BEN-1.
+Older fixtures also used wall-clock manual review times. Use the paired
+procedure above with v0.12.0 and 516739b. For this run we copied the three
+upgraded databases and restored the generator's manual timestamps with
+`strftime('%Y-%m-%dT%H:%M:%fZ',1600000000+id-1,'unixepoch')` before
+validation. Fresh seeds already use those timestamps. Validate all three
+databases before timing. Compare each parsed response against the
+v0.12.0 response on that database and check for twice as many entries as runs.
+The separate 15k migration test also checked the schema 12 response.
+
+Pooled whole-command medians in ms on Linux amd64, EPYC 9V74, four CPUs
+of quota, 32 GiB memory, overlay storage, SQLite 3.53.1 for validation and
+Go 1.27.5 with CGO disabled. Each binary ran 36 cold and 60 warm calls
+per scale, alternating first position. Cold means a file eviction request.
+The runner does not guarantee an empty device cache.
+
+| Outcomes | Cold v0.12.0 | Cold 516739b | Warm v0.12.0 | Warm 516739b |
+|---|---:|---:|---:|---:|
+| 15k | 57.05 | 51.69 | 15.76 | 14.00 |
+| 1M | 261.28 | 238.00 | 40.83 | 37.96 |
+| 20M | 693.60 | 754.10 | 69.16 | 67.30 |
+
+The three 1M cold medians (245.40, 227.26, 210.19) met the 250 ms target.
+All pooled warm medians improved. At 20M cold latency increased 8.7%,
+with candidate series ranging from 638.34 to 834.62 ms. Investigate
+scattered page reads separately before adopting a different layout.
+Validation runs outside timing. This change leaves production SQL and
+schema 16 unchanged and cannot explain the timing differences.

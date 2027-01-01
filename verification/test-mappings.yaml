@@ -1086,6 +1086,11 @@ requirements:
     criteria:
       - id: EVD-038-01
         tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+  - id: EVD-048
+    criteria:
+      - id: EVD-048-01
+        files: [scripts/benchmark_history.py, scripts/test_benchmark_layouts.py]
+        tests: ["sqlite-layouts"]
   - id: EVD-047
     criteria:
       - id: EVD-047-01
