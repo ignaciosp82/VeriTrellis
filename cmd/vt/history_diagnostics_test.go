@@ -144,3 +144,61 @@ func TestHistoryDiagnosticsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryBinaryRunAlias(t *testing.T) {
+	p := newRequestProject(t, "")
+	_, _ = p.vt("verify", "--all", "--approve", approveAll(t, p))
+	checkHistoryDiagnostics(t, p, 1, 0)
+	if !strings.Contains(p.ok("history", "doctor", "--security"), "run_headers: passed") {
+		t.Fatal("missing header observation")
+	}
+	db := diagnosticsDB(t, p)
+	if _, err := db.Exec("INSERT INTO history_run SELECT project, CAST(run AS BLOB), current_scope,metadata,checksum,manifest,records,bytes FROM history_run"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := p.vt("history", "doctor", "--security"); err == nil || out != "" {
+		t.Fatal("reported ambiguous security state")
+	}
+	for _, verb := range []string{"status", "stats"} {
+		if out, err := p.vt("history", verb, "--format", "json"); err == nil || out != "" {
+			t.Errorf("%s returned ambiguous totals", verb)
+		}
+	}
+}
+
+func TestHistorySecurityDoctor(t *testing.T) {
+	p := newRequestProject(t, "")
+	for _, args := range [][]string{{}, {"--security=false"}, {"--security", "extra"}, {"--security", "--format", "xml"}} {
+		if _, err := p.vt(append([]string{"history", "doctor"}, args...)...); err == nil {
+			t.Fatal("accepted invalid options", args)
+		}
+	}
+	inspect := func() map[string]string {
+		t.Helper()
+		var report project.HistorySecurity
+		out := p.ok("history", "doctor", "--security", "--format", "json")
+		if err := json.Unmarshal([]byte(out), &report); err != nil || report.Provider != "sqlite" || strings.Contains(out, p.root) {
+			t.Fatal("invalid security report")
+		}
+		controls := map[string]string{}
+		for _, c := range report.Controls {
+			controls[c.Name] = c.Status
+		}
+		return controls
+	}
+	c := inspect()
+	if c["snapshot_read"] != "passed" || c["run_headers"] != "unknown" || c["committed_policy_match"] != "passed" || c["filesystem_permissions"] != "unknown" || c["provider_audit"] != "unsupported" || c["signed_history"] != "unsupported" || c["bundle_trust"] != "unconfigured" {
+		t.Fatal(c)
+	}
+	if !strings.Contains(p.ok("history", "doctor", "--security"), "key_protection: unknown") {
+		t.Fatal("unknown control")
+	}
+	p.configure("[evidence.trust]\nmatch = \"portable\"")
+	if inspect()["committed_policy_match"] != "failed" {
+		t.Fatal("ignored policy change")
+	}
+	p.write("veritrellis.toml", "SENTINEL_PRIVATE_INPUT")
+	if out, err := p.vt("history", "doctor", "--security"); err == nil || out != "" || strings.Contains(err.Error(), "SENTINEL") {
+		t.Fatal("configuration disclosure")
+	}
+}

@@ -13,6 +13,9 @@ import (
 )
 
 func showHistory(ctx context.Context, root string, args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "doctor" {
+		return showHistorySecurity(ctx, root, args[1:], out)
+	}
 	if len(args) > 0 && (args[0] == "stats" || args[0] == "status") {
 		return showHistoryDiagnostics(ctx, root, args[0], args[1:], out)
 	}

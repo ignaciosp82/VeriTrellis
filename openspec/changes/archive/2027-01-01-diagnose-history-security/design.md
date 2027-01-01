@@ -1,0 +1,1 @@
+Reuse project-scoped header validation in a read transaction. Report local observations separately from unknown OS protections and unsupported shared controls. Emit closed operation and decision codes with project-scoped opaque identifiers. The provider owns the audit sink and must fail closed on mandatory logging failure.

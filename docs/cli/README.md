@@ -15,6 +15,7 @@ Run commands from the project root. Use `vt --version` to identify the installed
 | [`vt evidence import`](evidence-import.md) | Validate and record a trusted evidence bundle. |
 | [`vt evidence keygen`](evidence-keygen.md) | Create a key pair for signing evidence bundles. |
 | [`vt history`](history.md) | Read attempts per requirement, a verification trend across revisions or flaky checks. |
+| [`vt history doctor`](history-doctor.md) | Inspect local security controls and their limits. |
 | [`vt history stats`](history-stats.md) | Compare logical payloads, storage savings and database size. |
 | [`vt history status`](history-status.md) | Inspect partial runs and synchronization support. |
 | [`vt diff`](diff.md) | Compare revisions and identify affected checks and regressions. |

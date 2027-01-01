@@ -157,3 +157,11 @@ Counts describe records, including repeated attempts, rather than distinct crite
 Artifact references are private by default. A project policy must explicitly approve the normalized logical name, project-bound digest and exact byte size. Convert backslashes to slashes. Reject absolute paths, drive names, empty segments, dot segments, leading or trailing dots and names outside the ASCII letter, digit, underscore, hyphen and dot allowlist. Logical names must fit 4,096 bytes. Do not resolve them on disk. A successful reference includes only that name, digest and size. Review the name itself for sensitive content. Approval never transfers artifact bytes.
 
 These outputs cannot establish scope completeness, reproduce a scan, identify affected dependencies, authenticate a manual reviewer or satisfy official gates. Use separately authorized private evidence for those checks. There is no remote transport or public publishing command in this change. Local ZIPs retain their original format.
+
+## Audit decisions
+
+The internal shared-provider contract records an authorization decision before releasing data or committing a change. Operations cover reads, automated and manual writes, publication, signature verification, imports, index rebuild, compaction, backup, access changes, retention and recovery. Each event carries UTC time, project, actor, operation, target, decision and reason. Project-scoped opaque digests replace raw identifiers. Protect these records because stable identifiers still permit correlation.
+
+Allowed events record authorization only. A provider must pair these with durable transaction outcomes to establish successful publication. Rejections classify permission denial, invalid or untrusted signatures, quarantine or other rejection without copying backend messages. Missing identity, invalid metadata, unknown operations, missing audit sinks and sink failures block the action. Keep rejected decisions outside rolled-back result transactions. Retain the protected identity mapping and provider logs separately to investigate direct storage access.
+
+Local SQLite has no shared audit sink. [History doctor](cli/history-doctor.md) reports this as unsupported. It does not write an audit log or certify a workspace.

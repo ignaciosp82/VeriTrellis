@@ -40,3 +40,30 @@ func showHistoryDiagnostics(ctx context.Context, root, verb string, args []strin
 	_, err = io.WriteString(out, text.String())
 	return err
 }
+
+func showHistorySecurity(ctx context.Context, root string, args []string, out io.Writer) error {
+	flags := flag.NewFlagSet("vt history doctor", flag.ContinueOnError)
+	flags.SetOutput(out)
+	security := flags.Bool("security", false, "inspect local history security controls")
+	format := flags.String("format", "text", "output format: text or json")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if !*security || flags.NArg() != 0 || (*format != "json" && *format != "text") {
+		return fmt.Errorf("use vt history doctor --security [--format text|json]")
+	}
+	report, err := project.ReadHistorySecurity(ctx, root)
+	if err != nil {
+		return err
+	}
+	if *format == "json" {
+		return json.NewEncoder(out).Encode(report)
+	}
+	var text strings.Builder
+	fmt.Fprintf(&text, "History provider: %s\n", report.Provider)
+	for _, control := range report.Controls {
+		fmt.Fprintf(&text, "%s: %s\n", control.Name, control.Status)
+	}
+	_, err = io.WriteString(out, text.String())
+	return err
+}

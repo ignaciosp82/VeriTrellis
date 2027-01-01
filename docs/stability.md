@@ -77,7 +77,7 @@ Profiles keep their `result_format` values (`exit-code`, `go-test-json`, `pytest
 The SQLite database records its schema version in `PRAGMA user_version` and its owner in `PRAGMA application_id`. See the [data model](data-model.md) and [legacy evidence and recovery](data-model.md#legacy-evidence-and-migration).
 
 - **Forward only, automatic.** A command that writes, such as `vt init`, `vt requirements import`, `vt verify`, `vt evidence add-manual` or `vt evidence import`, upgrades an older database in one transaction. A failed upgrade leaves the database unchanged.
-- **Reads do not upgrade.** `vt status`, `vt report`, `vt history`, `vt history stats`, `vt history status`, `vt gate`, `vt badges`, the listings of `vt requests` and MCP queries open the database read-only and read supported older schemas as they are. The two storage diagnostics require schema 13 or later. An MCP request tool, once enabled, writes and upgrades like `vt verify`.
+- **Reads do not upgrade.** `vt status`, `vt report`, `vt history`, `vt history doctor`, `vt history stats`, `vt history status`, `vt gate`, `vt badges`, the listings of `vt requests` and MCP queries open the database read-only and read supported older schemas as they are. The three history diagnostics require schema 13 or later. An MCP request tool, once enabled, writes and upgrades like `vt verify`.
 - **No downgrade.** A release refuses a database written by a newer schema with `unsupported schema version`. Keep a copy of the database before you try a newer release if you may go back.
 - **Evidence is kept.** Migrations add tables, columns and indexes and fill new columns with defaults. They never delete or rewrite recorded outcomes. Evidence recorded before an upgrade keeps unknown values for data that did not exist then, such as provenance or failure kind.
 - **Every 1.x release reads every earlier 1.x database.** A major release may drop the upgrade path from schemas older than the previous major release. Its notes say which.
@@ -126,7 +126,7 @@ Features still in progress join these rules when they ship in a release. Until t
 
 CI checks that this list matches the CLI, the MCP server, the database and the release script.
 
-- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt history stats`, `vt history status`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt profiles discover`, `vt profiles migrate`, `vt suggest`, `vt requests`, `vt mcp serve`.
+- Commands: `vt init`, `vt scan`, `vt requirements import`, `vt requirement`, `vt status`, `vt verify`, `vt evidence add-manual`, `vt evidence export`, `vt evidence import`, `vt evidence keygen`, `vt history`, `vt history doctor`, `vt history stats`, `vt history status`, `vt diff`, `vt report`, `vt badges`, `vt gate`, `vt release verify`, `vt integrate`, `vt profiles discover`, `vt profiles migrate`, `vt suggest`, `vt requests`, `vt mcp serve`.
 - MCP tools: `get_project_status`, `list_requirements`, `get_requirement_details`, `list_failed_verifications`, `get_requirement_coverage`, `get_affected_requirements`, `get_latest_evidence`, `get_verification_trend`, `get_flaky_checks`.
 - Opt-in MCP tools: `preview_verification`, `request_verification`, `propose_mapping`, `propose_manual_evidence`, `get_request`.
 - Database schema version: 16.
