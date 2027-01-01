@@ -395,11 +395,35 @@ func ReadAgentRequest(ctx context.Context, root, id string) (AgentRequest, error
 	return requests[0], nil
 }
 
+// ReadMCPRequest limits reads to tools granted both at startup and now.
+// Filter before decoding a payload or looking up its revision. CLI-only
+// suggestions never belong to an MCP permission.
+func ReadMCPRequest(ctx context.Context, root, id string, session RequestPermissions) (AgentRequest, error) {
+	root, cfg, err := verificationConfiguration(root)
+	unavailable := errors.New("unknown or unavailable request")
+	if err != nil {
+		return AgentRequest{}, unavailable
+	}
+	rows, err := loadConfiguredRequests(ctx, root, cfg, `WHERE request_uid = ? AND
+ ((kind = ? AND ?) OR (kind = ? AND ?) OR (kind = ? AND ?))`, id,
+		RequestKindVerification, session.Verification && cfg.MCP.AllowVerificationRequests,
+		RequestKindMapping, session.MappingProposals && cfg.MCP.AllowMappingProposals,
+		RequestKindManual, session.ManualEvidenceProposals && cfg.MCP.AllowManualEvidenceProposals)
+	if err != nil || len(rows) != 1 {
+		return AgentRequest{}, unavailable
+	}
+	return rows[0], nil
+}
+
 func loadRequests(ctx context.Context, root, filter string, args ...any) ([]AgentRequest, error) {
 	root, cfg, err := verificationConfiguration(root)
 	if err != nil {
 		return nil, err
 	}
+	return loadConfiguredRequests(ctx, root, cfg, filter, args...)
+}
+
+func loadConfiguredRequests(ctx context.Context, root string, cfg configuration, filter string, args ...any) ([]AgentRequest, error) {
 	db, err := openReadOnlyDatabase(root, cfg.Storage.Database)
 	if err != nil {
 		return nil, fmt.Errorf("open project database: %w", err)
@@ -468,12 +492,13 @@ func (plan RequestPlan) Approval() string {
 		digests = append(digests, item.batchDigest())
 	}
 	return fingerprint(struct {
-		Mode, Request, Revision string
-		Digests                 []string
-		MappingFile             string `json:",omitempty"`
-		Before, After           []byte `json:",omitempty"`
-		Review                  string `json:",omitempty"`
-	}{"request", plan.Request.ID, plan.Request.Revision, digests, plan.edit.path, plan.edit.before, plan.edit.after, plan.review})
+		Mode, Root, Database string
+		Request              AgentRequest
+		Digests              []string
+		MappingFile          string `json:",omitempty"`
+		Before, After        []byte `json:",omitempty"`
+		Review               string `json:",omitempty"`
+	}{"request", plan.root, plan.cfg.Storage.Database, plan.Request, digests, plan.edit.path, plan.edit.before, plan.edit.after, plan.review})
 }
 
 // PrepareRequest resolves a pending request for review. It is denied when the
@@ -494,8 +519,14 @@ func PrepareRequest(ctx context.Context, root, id string) (RequestPlan, error) {
 	switch request.Kind {
 	case RequestKindVerification:
 	case RequestKindMapping, RequestKindSuggestion:
+		if request.Mapping == nil {
+			return RequestPlan{}, errors.New("missing mapping proposal")
+		}
 		return prepareMapping(ctx, root, request)
 	case RequestKindManual:
+		if request.Review == nil {
+			return RequestPlan{}, errors.New("missing manual proposal")
+		}
 		return prepareReview(ctx, root, request)
 	default:
 		return RequestPlan{}, fmt.Errorf("unsupported request kind %q", request.Kind)
@@ -528,6 +559,9 @@ func PrepareRequest(ctx context.Context, root, id string) (RequestPlan, error) {
 // is claimed before the first command starts, so a second approval is denied
 // even when it arrives at the same time or the run is interrupted.
 func (plan RequestPlan) Execute(ctx context.Context, approval string, report func(VerificationPlan, VerificationResult) error) (AgentRequest, *SharedRuns, error) {
+	if plan.Request.Kind != RequestKindVerification {
+		return plan.Request, nil, errors.New("BLOCKED: expected a verification request")
+	}
 	var shared *SharedRuns
 	request, err := plan.complete(ctx, approval, func(request *AgentRequest) (err error) {
 		shared, err = plan.run(ctx, request, report)
@@ -543,6 +577,18 @@ func (plan RequestPlan) complete(ctx context.Context, approval string, action fu
 	if approval == "" || approval != plan.Approval() {
 		return request, errors.New("BLOCKED: approval does not match the request; review it again with vt requests --id")
 	}
+	head, err := headRevision(ctx, plan.root)
+	if err != nil {
+		return request, err
+	}
+	if head != request.Revision {
+		return request, fmt.Errorf("BLOCKED: request %s is stale: it was made for commit %s", request.ID, request.Revision)
+	}
+	return plan.claimAndRun(ctx, action)
+}
+
+func (plan RequestPlan) claimAndRun(ctx context.Context, action func(*AgentRequest) error) (AgentRequest, error) {
+	request := plan.Request
 	if err := plan.decide(ctx, RequestPending, RequestStarted, "", request.RequestPayload); err != nil {
 		return request, err
 	}
@@ -594,7 +640,7 @@ func (plan RequestPlan) run(ctx context.Context, request *AgentRequest, report f
 }
 
 func (plan RequestPlan) decide(ctx context.Context, from, to, note string, payload RequestPayload) error {
-	return decideRequest(ctx, plan.root, plan.cfg, plan.Request.ID, from, to, note, payload)
+	return decideRequest(ctx, plan.root, plan.cfg, plan.Request, from, to, note, payload)
 }
 
 // RejectRequest records that a person declined a pending or stale request.
@@ -607,10 +653,11 @@ func RejectRequest(ctx context.Context, root, id string) error {
 	if err != nil {
 		return err
 	}
-	return decideRequest(ctx, root, cfg, id, RequestPending, RequestRejected, "", request.RequestPayload)
+	return decideRequest(ctx, root, cfg, request, RequestPending, RequestRejected, "", request.RequestPayload)
 }
 
-func decideRequest(ctx context.Context, root string, cfg configuration, id, from, to, note string, payload RequestPayload) error {
+func decideRequest(ctx context.Context, root string, cfg configuration, reviewed AgentRequest, from, to, note string, payload RequestPayload) error {
+	id := reviewed.ID
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return err
@@ -623,6 +670,20 @@ func decideRequest(ctx context.Context, root string, cfg configuration, id, from
 	return databaseTransaction(ctx, db, true, func(conn *sql.Conn) error {
 		if err := migrate(ctx, conn, cfg.Project.Name); err != nil {
 			return err
+		}
+		// Compare under the write lock. A stale plan cannot overwrite an
+		// edited pending payload, even when its ID and commit are unchanged.
+		if to == RequestStarted {
+			rows, err := readRequests(ctx, conn, "WHERE request_uid = ? AND state = ?", id, RequestPending)
+			if err != nil {
+				return err
+			}
+			if len(rows) != 1 {
+				return fmt.Errorf("BLOCKED: request %s was already decided", id)
+			}
+			if fingerprint(rows[0]) != fingerprint(reviewed) {
+				return errors.New("BLOCKED: request changed after review")
+			}
 		}
 		result, err := conn.ExecContext(ctx, `
 			UPDATE agent_request SET state = ?, note = ?, payload_json = ?, decided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')

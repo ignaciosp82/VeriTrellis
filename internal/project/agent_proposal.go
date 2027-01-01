@@ -147,6 +147,9 @@ func (plan RequestPlan) SelectionIssues() []string {
 // ApplyMapping writes an approved proposal to its mapping file. The person
 // commits the change, and only a later verification supplies evidence.
 func (plan RequestPlan) ApplyMapping(ctx context.Context, approval string) (AgentRequest, error) {
+	if (plan.Request.Kind != RequestKindMapping && plan.Request.Kind != RequestKindSuggestion) || plan.Request.Mapping == nil {
+		return plan.Request, errors.New("BLOCKED: expected a mapping proposal")
+	}
 	return plan.complete(ctx, approval, func(request *AgentRequest) error {
 		if err := plan.edit.apply(plan.root); err != nil {
 			return err
@@ -221,6 +224,9 @@ func prepareReview(ctx context.Context, root string, request AgentRequest) (Requ
 // ConfirmReview records an approved review as manual evidence under the name
 // of the person who confirms it.
 func (plan RequestPlan) ConfirmReview(ctx context.Context, approval, author string) (AgentRequest, error) {
+	if plan.Request.Kind != RequestKindManual || plan.Request.Review == nil {
+		return plan.Request, errors.New("BLOCKED: expected a manual proposal")
+	}
 	author = strings.TrimSpace(author)
 	if author == "" {
 		return plan.Request, errors.New("confirm a manual review with --author and the name of the reviewer")

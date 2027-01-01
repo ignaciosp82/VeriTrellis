@@ -668,7 +668,7 @@ Takes a list of modified files and returns potentially affected requirements.
 
 ### 10.7. preview_verification, request_verification and get_request
 
-Previews and records a request to run the configured checks of a requirement and reads its outcome (Section 13.9). The tools appear only with `mcp.allow_verification_requests = true`, and the server never runs the checks.
+Verification preview and request creation require `mcp.allow_verification_requests = true`. The server never runs checks. [#204](https://github.com/ignaciosp82/VeriTrellis/issues/204) scopes `get_request` to the intersection of startup and current grants for the stored kind. CLI approvals bind the resolved workspace, database, reviewed request and action. Check HEAD before claiming and compare the pending record inside the write transaction. Git and SQLite do not share an atomic transaction.
 
 ### 10.8. propose_mapping
 

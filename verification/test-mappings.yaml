@@ -427,6 +427,14 @@ requirements:
     criteria:
       - id: MCP-008-01
         tests: ["veritrellis/cmd/vt::TestManualEvidenceProposal"]
+  - id: MCP-010
+    criteria:
+      - id: MCP-010-01
+        files: [internal/project/agent_request.go, internal/localmcp/requests.go]
+        tests: ["veritrellis/cmd/vt::TestMCPRequestPermissions"]
+      - id: MCP-010-02
+        files: [internal/project/agent_request.go, internal/project/agent_proposal.go]
+        tests: ["veritrellis/cmd/vt::TestMCPApprovalScope"]
   - id: MCP-009
     criteria:
       - id: MCP-009-01

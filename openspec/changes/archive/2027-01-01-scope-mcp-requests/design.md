@@ -1,0 +1,1 @@
+Intersect startup and live permission sets before selecting a row. Return the same error for hidden and unknown IDs. Keep CLI review independent from MCP settings. Bind the approval to the resolved root and database. Validate current revision before the pending-to-started transition.
