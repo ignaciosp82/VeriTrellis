@@ -1078,6 +1078,14 @@ requirements:
     criteria:
       - id: EVD-038-01
         tests: ["veritrellis/cmd/vt::TestEvidencePortability"]
+  - id: EVD-046
+    criteria:
+      - id: EVD-046-01
+        tests: ["veritrellis/cmd/vt::TestHistorySecurityDoctor"]
+      - id: EVD-046-02
+        tests: ["veritrellis/internal/project::TestHistorySecurityAudit"]
+      - id: EVD-046-03
+        tests: ["veritrellis/cmd/vt::TestHistoryBinaryRunAlias"]
   - id: EVD-045
     criteria:
       - id: EVD-045-01

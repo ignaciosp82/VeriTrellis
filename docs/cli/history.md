@@ -106,7 +106,7 @@ Verification history for DIS-001 Reject negative discounts
 
 ## Storage diagnostics
 
-Use [vt history status](history-status.md) for run counts and [vt history stats](history-stats.md) for storage. For a requirement named `stats` or `status`, use `vt history -- stats` or `vt history -- status`.
+Use [vt history status](history-status.md) for run counts and [vt history stats](history-stats.md) for storage. Use [vt history doctor](history-doctor.md) for security observations. For a requirement named `doctor`, use `vt history -- doctor`. For a requirement named `stats` or `status`, use `vt history -- stats` or `vt history -- status`.
 
 ## Common errors
 

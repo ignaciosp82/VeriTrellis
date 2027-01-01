@@ -364,17 +364,8 @@ func ImportEvidence(ctx context.Context, root string, options ImportOptions) (Im
 	if err != nil {
 		return ImportResult{}, err
 	}
-	head, err := resolveCommit(ctx, root, "HEAD")
-	if err != nil {
+	if err := checkCommittedPolicy(ctx, root, cfg); err != nil {
 		return ImportResult{}, err
-	}
-	data, err := readGitBlob(ctx, root, head+":./"+ConfigFile, maxBundleFile)
-	if err != nil {
-		return ImportResult{}, errors.New("REJECTED: cannot read committed evidence policy")
-	}
-	committed, err := parseConfiguration(data, filepath.Base(root))
-	if err != nil || committed.Project.ID != cfg.Project.ID || committed.matchMode() != cfg.matchMode() || !maps.Equal(committed.Evidence.Trust.Keys, cfg.Evidence.Trust.Keys) {
-		return ImportResult{}, errors.New("REJECTED: project identity and trust must match the committed evidence policy")
 	}
 	files, err := readBundle(options.Path)
 	if err != nil {
@@ -733,4 +724,25 @@ func resolveCommit(ctx context.Context, root, revision string) (string, error) {
 		return "", fmt.Errorf("cannot resolve revision %q%s", revision, shallowHint(ctx, root))
 	}
 	return strings.TrimSpace(string(output)), nil
+}
+
+var errPolicyMismatch = errors.New("REJECTED: project identity and trust must match the committed evidence policy")
+
+func checkCommittedPolicy(ctx context.Context, root string, cfg configuration) error {
+	head, err := resolveCommit(ctx, root, "HEAD")
+	if err != nil {
+		return err
+	}
+	data, err := readGitBlob(ctx, root, head+":./"+ConfigFile, maxBundleFile)
+	if err != nil {
+		return errors.New("REJECTED: cannot read committed evidence policy")
+	}
+	committed, err := parseConfiguration(data, filepath.Base(root))
+	if err != nil {
+		return errors.New("REJECTED: cannot parse committed evidence policy")
+	}
+	if committed.Project.ID != cfg.Project.ID || committed.matchMode() != cfg.matchMode() || !maps.Equal(committed.Evidence.Trust.Keys, cfg.Evidence.Trust.Keys) {
+		return errPolicyMismatch
+	}
+	return nil
 }

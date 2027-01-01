@@ -37,6 +37,10 @@ func ReadHistoryDiagnostics(ctx context.Context, root string, stats bool) (Histo
 	if err != nil {
 		return HistoryDiagnostics{}, err
 	}
+	return readHistoryDiagnostics(ctx, root, cfg, stats)
+}
+
+func readHistoryDiagnostics(ctx context.Context, root string, cfg configuration, stats bool) (HistoryDiagnostics, error) {
 	db, err := openReadOnlyDatabase(root, cfg.Storage.Database)
 	if err != nil {
 		return HistoryDiagnostics{}, err
@@ -74,7 +78,7 @@ func ReadHistoryDiagnostics(ctx context.Context, root string, stats bool) (Histo
 }
 
 func (d *HistoryDiagnostics) scanRuns(ctx context.Context, conn *sql.Conn, project string) error {
-	rows, err := conn.QueryContext(ctx, `SELECT CASE WHEN length(CAST(run AS BLOB))<=? THEN run END,CASE WHEN typeof(metadata)='blob' THEN length(metadata) END
+	rows, err := conn.QueryContext(ctx, `SELECT CASE WHEN typeof(run)='text' AND length(CAST(run AS BLOB)) BETWEEN 1 AND ? THEN run END,CASE WHEN typeof(metadata)='blob' THEN length(metadata) END
  FROM history_run WHERE project=? ORDER BY run`, historyMaxKey, project)
 	if err != nil {
 		return err

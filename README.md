@@ -320,6 +320,7 @@ Use `vt --help` to check your installed version against the [command index](docs
 | [`vt evidence import`](docs/cli/evidence-import.md) | Validate and record a trusted evidence bundle. |
 | [`vt evidence keygen`](docs/cli/evidence-keygen.md) | Create a key pair for signing evidence bundles. |
 | [`vt history`](docs/cli/history.md) | Read attempts per requirement, a verification trend across revisions or flaky checks. |
+| [`vt history doctor`](docs/cli/history-doctor.md) | Inspect local security controls and their limits. |
 | [`vt history stats`](docs/cli/history-stats.md) | Compare logical payloads, storage savings and database size. |
 | [`vt history status`](docs/cli/history-status.md) | Inspect partial runs and synchronization support. |
 | [`vt diff`](docs/cli/diff.md) | Compare revisions and identify affected checks and regressions. |

@@ -137,7 +137,7 @@ def check_examples(binary, root):
     root.mkdir()
     shutil.copytree(ROOT / "examples/downstream-js/openspec", root / "openspec")
     for name in ("init", "scan", "requirements-import", "requirement", "status", "history",
-                 "history-stats", "history-status", "report", "integrate"):
+                 "history-stats", "history-status", "history-doctor", "report", "integrate"):
         page = read(CLI / (name + ".md"))
         examples = page.split("```sh\n")[1].split("```")[0].splitlines()
         excerpt = page.split("```text\n")[-1].split("```")[0].strip()
