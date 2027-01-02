@@ -34,6 +34,12 @@ def pilot(binary):
             return tuple(subprocess.check_output(["git", *args], cwd=root, text=True).strip()
                          for args in (("rev-parse", "HEAD"), ("branch", "--show-current")))
 
+        def reject_summary():
+            proc = subprocess.run([sys.executable, "-B", "local_verify.py", "summary"],
+                                  cwd=root, env=env, capture_output=True, text=True)
+            if proc.returncode == 0 or "Decision:" in proc.stdout or "Traceback" in proc.stderr:
+                raise RuntimeError(f"accepted incomplete replay or crashed: {proc.stdout}{proc.stderr}")
+
         def job(name, event, expected, local_run=None):
             if not local_run:
                 shutil.rmtree(root / ".veritrellis", ignore_errors=True)
@@ -64,6 +70,7 @@ def pilot(binary):
         git("init", "-q")
         git("config", "core.autocrlf", "false")
         commit("Passing discount")
+        job("local-first", "push", "INDETERMINATE", local_run=1)
         job("first-commit", "push", "INDETERMINATE")
         service = root / "discount.mjs"
         original = service.read_text(encoding="utf-8")
@@ -73,12 +80,26 @@ def pilot(binary):
         state = root / ".veritrellis/state.db"
         original_state = state.read_bytes()
         job("local", "push", "PASSED", local_run=1)
-        job("local-repeat", "push", "PASSED", local_run=2)
+        reports = root / ".git/vt-reports" / checkout()[0]
+        partial = reports / "2"
+        partial.mkdir()
+        shutil.copyfile(reports / "1/vt-gate.json", partial / "vt-gate.json")
+        reject_summary()
+        job("local-repeat", "push", "PASSED", local_run=3)
+        latest = reports / "3"
+        for path, replacement in (("vt-report.json", "{}"), ("vt-gate.json", "{"),
+                                  ("vt-badges/gate.json", '{"message":"failed"}'), ("vt-report.html", "")):
+            artifact = latest / path
+            original_bytes = artifact.read_bytes()
+            artifact.write_text(replacement, encoding="utf-8")
+            reject_summary()
+            artifact.write_bytes(original_bytes)
         if state.read_bytes() != original_state:
             raise RuntimeError("local replay modified the existing database")
         job("passing-change", "pull_request", "PASSED")
         service.write_text(original.replace("discount < 0", "discount < -100"), encoding="utf-8")
         commit("Allow a negative discount")
+        job("local-regression", "push", "FAILED", local_run=1)
         job("regression", "pull_request", "FAILED")
         service.write_text(original, encoding="utf-8")
         commit("Restore validation")

@@ -1,6 +1,8 @@
 """Replay the CI helper on committed HEAD without switching the caller's checkout."""
 
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -10,6 +12,36 @@ import tempfile
 
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def snapshot(output):
+    """Check the same files at completion and before producing a summary."""
+    digests = {}
+    for name in ("vt-plan.json", "vt-report.json", "vt-report.html", "vt-gate.json", "vt-badges/gate.json"):
+        path = output / name
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"missing or empty {name}")
+        with path.open("rb") as stream:
+            digests[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return json.dumps(digests, sort_keys=True).encode("ascii")
+
+
+def record_completion(output, head, status):
+    def record(name):
+        data = json.loads((output / name).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError(f"invalid {name}")
+        return data
+
+    gate = record("vt-gate.json")
+    if any(item.get("revision") != head for item in (gate, record("vt-plan.json"), record("vt-report.json"))):
+        raise ValueError("verification artifacts disagree with HEAD")
+    result = gate.get("result")
+    if result not in ("PASSED", "FAILED", "INDETERMINATE"):
+        raise ValueError("unknown gate decision")
+    if record("vt-badges/gate.json").get("message") != result.lower() or status != (0 if result == "PASSED" else 1):
+        raise ValueError("verification exit status, gate and badge disagree")
+    (output / "completed.json").write_bytes(snapshot(output))
 
 
 def main():
@@ -34,6 +66,12 @@ def main():
         env.pop(name, None)
     print(f"Verification artifacts: {output}", flush=True)
     if args.command == "summary":
+        marker = output / "completed.json"
+        try:
+            if not marker.is_file() or marker.read_bytes() != snapshot(output):
+                raise ValueError("incomplete or changed replay")
+        except (OSError, ValueError) as exc:
+            parser.error(f"Cannot summarize this run ({exc}). Run local_verify.py verify again.")
         return subprocess.call(command, env=env)
 
     output.mkdir(mode=0o700)
@@ -43,7 +81,12 @@ def main():
         subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", "--", source, str(root)],
                        env=env, check=True)
         subprocess.run(["git", "switch", "--quiet", "--detach", head], cwd=root, env=env, check=True)
-        return subprocess.call(command, cwd=root, env=env)
+        status = subprocess.call(command, cwd=root, env=env)
+    try:
+        record_completion(output, head, status)
+    except (OSError, ValueError) as exc:
+        parser.error(f"Local verification did not complete ({exc}).")
+    return status
 
 
 if __name__ == "__main__":

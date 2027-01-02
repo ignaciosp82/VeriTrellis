@@ -31,6 +31,14 @@ directory, in `vt-reports/<commit>/<run>`. The summary reads the latest
 run for the current HEAD. Keep any reports you need before removing a
 linked worktree. The temporary database is discarded.
 
+A completed run stores checksums in `completed.json` after the helper
+checks HEAD, the gate, its badge and the job exit status. Complete
+`FAILED` and `INDETERMINATE` results can still be summarized. If the
+latest run was interrupted, its inputs changed, or it predates the
+completion file, rerun `python local_verify.py verify`. The summary
+never falls back to an older pass. These local checks detect accidental
+changes and provide no proof of authorship.
+
 Reserve `ci_verify.py verify` for disposable CI checkouts. It switches
 revisions in place and needs a fresh output directory outside the project
 via `RUNNER_TEMP` or `--directory`. Otherwise its own plans can block
