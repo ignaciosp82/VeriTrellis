@@ -8,11 +8,11 @@ Issues without a milestone are [unscheduled](https://github.com/ignaciosp82/Veri
 
 ### [v0.13.0](https://github.com/ignaciosp82/VeriTrellis/milestone/11) — Trust, privacy and performance
 
-Start with [advisory comparisons](docs/benchmark-comparisons.md) against [v0.12.0](docs/releases/v0.12.0.md). Use #214 to measure #247–#249 before changing storage or validation.
+The [v0.13.0 upgrade notes](docs/releases/v0.13.0.md) cover the work in stabilization. All 14 milestone issues are closed. SQLite stays on schema 16. Remote providers remain planned for a later release.
 
-Apply the threat model from #158 to local fixtures before enabling any remote provider. Define roles and credentials before signing. Test isolation, revocation, redaction, audit records and MCP permissions together. Review extraction under #210 only where #148 and #152 show a concrete need. Publish performance comparisons against #157.
+Review the [paired read results](docs/history-benchmark.md#cold-reads-with-validated-fixtures) alongside the release checks. [#272](https://github.com/ignaciosp82/VeriTrellis/issues/272) tracks the 20M cold-read regression separately.
 
-| Issue | Planned work | Priority |
+| Issue | Completed scope | Priority |
 | --- | --- | --- |
 | [#247](https://github.com/ignaciosp82/VeriTrellis/issues/247) | Reduce SQLite cold read latency | High |
 | [#248](https://github.com/ignaciosp82/VeriTrellis/issues/248) | Reduce grouped verification peak memory | High |

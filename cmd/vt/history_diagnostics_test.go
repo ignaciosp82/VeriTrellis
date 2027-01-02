@@ -168,6 +168,7 @@ func TestHistoryBinaryRunAlias(t *testing.T) {
 
 func TestHistorySecurityDoctor(t *testing.T) {
 	p := newRequestProject(t, "")
+	p.blocked("vt history doctor --security", "history")
 	for _, args := range [][]string{{}, {"--security=false"}, {"--security", "extra"}, {"--security", "--format", "xml"}} {
 		if _, err := p.vt(append([]string{"history", "doctor"}, args...)...); err == nil {
 			t.Fatal("accepted invalid options", args)

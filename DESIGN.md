@@ -1038,7 +1038,7 @@ Match Go events by package and test, pytest results by node ID and JUnit XML cas
 
 ### 13.18. Persistent Verification History
 
-**Proposed work.** [The roadmap](ROADMAP.md#next-releases) schedules local SQLite history and threat modeling for v0.12.0, trust and privacy controls for v0.13.0 and optional sharing for v0.14.0. The [architecture review for #209](openspec/changes/archive/2026-12-26-plan-history-delivery/design.md) traces existing reads and writes and proposes a provider boundary. Later targets are provisional. The names and settings below describe a design for future OpenSpec changes. Current behavior is defined by [EVD-001 through EVD-011](openspec/specs/evidence/spec.md), [the local schema](docs/data-model.md), [history queries](docs/cli/history.md) and [evidence portability](docs/configuration.md#evidence-portability).
+**Delivery status.** v0.12.0 introduced local SQLite history. [v0.13.0](docs/releases/v0.13.0.md) adds local diagnostics and tests the trust and privacy model. [The roadmap](ROADMAP.md#next-releases) schedules optional sharing for v0.14.0. The [architecture review for #209](openspec/changes/archive/2026-12-26-plan-history-delivery/design.md) traces existing reads and writes and proposes a provider boundary. Later targets are provisional. The names and settings below describe a design for future OpenSpec changes. Current behavior is defined by [EVD-001 through EVD-011](openspec/specs/evidence/spec.md), [the local schema](docs/data-model.md), [history queries](docs/cli/history.md) and [evidence portability](docs/configuration.md#evidence-portability).
 
 #### Local storage and identity
 
@@ -1335,6 +1335,8 @@ VeriTrellis verifies, documents, and demonstrates the degree to which software m
 - Directly coordinating multiple agents
 
 ## 18. Quality Requirements for VeriTrellis
+
+[Offline acceptance #273](https://github.com/ignaciosp82/VeriTrellis/issues/273) verifies IMP-004-01 as UID 65532 with networking disabled. Only disposable inputs inside a private temporary directory receive explicit modes. CI starts with umask 077 and checks that the original executable retains mode 0700.
 
 Develop VeriTrellis using its own requirements, acceptance criteria, tests, and evidence. The project should have:
 

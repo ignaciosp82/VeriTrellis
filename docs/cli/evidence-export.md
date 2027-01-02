@@ -14,7 +14,7 @@ vt evidence export --output <file> [--revision <revision>] [--key-env <name>]
 | --- | --- |
 | `--output` | Required new ZIP file. Existing files are never overwritten. |
 | `--revision` | Commit whose evidence is exported. Defaults to `HEAD`. |
-| `--key-env` | Environment variable holding the signing key. Defaults to `VT_EVIDENCE_SIGNING_KEY`. |
+| `--key-env` | Name of the environment variable holding the signing key. Use ASCII letters, digits and underscores, starting with a letter or underscore. Omit the option for `VT_EVIDENCE_SIGNING_KEY`. An empty name is invalid. |
 
 ## Prerequisites
 

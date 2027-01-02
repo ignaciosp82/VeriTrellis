@@ -277,7 +277,7 @@ fd30fa0   0/1       <span class="bad">1</span>       0        0            <span
         <article class="card">
           <h3>Evidence tied to a revision</h3>
           <p>Every result keeps its commit and execution fingerprint. Older evidence stays in the history but never verifies a newer revision.</p>
-          <p>Use <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-status.md"><code>vt history status</code></a> to count local runs and <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-stats.md"><code>vt history stats</code></a> to inspect storage. Check which local security controls can be verified with <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-doctor.md"><code>vt history doctor --security</code></a>.</p>
+          <p>Use <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-status.md"><code>vt history status</code></a> to count local runs and <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-stats.md"><code>vt history stats</code></a> to inspect storage. Starting with v0.13.0, inspect local controls with <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/cli/history-doctor.md"><code>vt history doctor --security</code></a>.</p>
           <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/data-model.md">Data model</a>
         </article>
         <article class="card">
@@ -293,6 +293,7 @@ fd30fa0   0/1       <span class="bad">1</span>       0        0            <span
         <div>
           <p class="eyebrow">Quick start</p>
           <h2>Verify your first scenario.</h2>
+          <p>Preparing for v0.13.0? Schema 16 stays in place. Review pending approvals again. <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/releases/v0.13.0.md">Upgrade notes</a></p>
           <p><strong>Upgrading from before v0.12.0?</strong> Stop writers and back up the SQLite database before running <code>vt init</code> or any other write. Older versions cannot open the upgraded database. <a href="https://github.com/ignaciosp82/VeriTrellis/blob/main/docs/releases/v0.12.0.md">Upgrade and rollback guide</a></p>
           <p>Download the archive for your platform from
             <a href="https://github.com/ignaciosp82/VeriTrellis/releases">GitHub Releases</a> and check it against

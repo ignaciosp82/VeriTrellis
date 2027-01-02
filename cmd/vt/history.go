@@ -50,7 +50,7 @@ func showHistory(ctx context.Context, root string, args []string, out io.Writer)
 		return errors.New("--limit requires --trend")
 	}
 	if flags.NArg() != 1 || strings.TrimSpace(flags.Arg(0)) == "" || (*format != "text" && *format != "json") {
-		return errors.New("use vt history [--format text|json] <requirement-id>, vt history --trend [--limit n], vt history --flaky [--all] or vt history stats|status [--format text|json]")
+		return errors.New("use vt history [--format text|json] <requirement-id>, vt history --trend [--limit n], vt history --flaky [--all], vt history stats|status [--format text|json] or vt history doctor --security [--format text|json]")
 	}
 	history, err := project.ReadVerificationHistory(ctx, root, flags.Arg(0))
 	if err != nil {
