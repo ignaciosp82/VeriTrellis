@@ -8,12 +8,12 @@ import sys
 import tempfile
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "examples/downstream-js"
-FILES = ("ci_verify.py", "discount.mjs", "discount.test.mjs", "release.toml", "test-mappings.yaml", "veritrellis.toml")
+FILES = ("ci_verify.py", "local_verify.py", "discount.mjs", "discount.test.mjs", "release.toml", "test-mappings.yaml", "veritrellis.toml")
 
 
 def pilot(binary):
     env = {**os.environ, "PATH": os.pathsep.join([str(binary.parent), os.environ.get("PATH", "")])}
-    for name in ("GITHUB_EVENT_NAME", "GITHUB_STEP_SUMMARY", "CI_PIPELINE_SOURCE"):
+    for name in ("GITHUB_EVENT_NAME", "GITHUB_STEP_SUMMARY", "CI_PIPELINE_SOURCE", "RUNNER_TEMP"):
         env.pop(name, None)
     with tempfile.TemporaryDirectory() as temp:
         root, output = Path(temp, "repo"), Path(temp, "out")
@@ -30,12 +30,27 @@ def pilot(binary):
             git("-c", "user.name=ignaciosp82", "-c", "user.email=5981108+ignaciosp82@users.noreply.github.com",
                 "-c", "commit.gpgsign=false", "commit", "-qm", message)
 
-        def job(name, event, expected):
-            shutil.rmtree(root / ".veritrellis", ignore_errors=True)
-            directory = output / name
-            directory.mkdir(parents=True)
-            proc = subprocess.run([sys.executable, "-B", "ci_verify.py", "verify", "--directory", str(directory)],
+        def checkout():
+            return tuple(subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+                         for args in (("rev-parse", "HEAD"), ("branch", "--show-current")))
+
+        def job(name, event, expected, local_run=None):
+            if not local_run:
+                shutil.rmtree(root / ".veritrellis", ignore_errors=True)
+            before = checkout()
+            directory = root / ".git/vt-reports" / before[0] / str(local_run) if local_run else output / name
+            options = [] if local_run else ["--directory", str(directory)]
+            if not local_run:
+                directory.mkdir(parents=True)
+            helper = [sys.executable, "-B", "local_verify.py" if local_run else "ci_verify.py"]
+            proc = subprocess.run([*helper, "verify", *options],
                                   cwd=root, env={**env, "GITHUB_EVENT_NAME": event}, capture_output=True, text=True)
+            if local_run and checkout() != before:
+                raise RuntimeError(f"{name}: checkout changed from {before} to {checkout()}")
+            if local_run:
+                subprocess.run([*helper, "summary"], cwd=root, env=env, capture_output=True, check=True)
+                if f"Decision: **{expected}**" not in (directory / "vt-summary.md").read_text(encoding="utf-8"):
+                    raise RuntimeError("local summary disagrees with gate")
             if not (directory / "vt-gate.json").is_file():
                 raise RuntimeError(f"{name}: no gate decision\n{proc.stdout}{proc.stderr}")
             gate = json.loads((directory / "vt-gate.json").read_text(encoding="utf-8"))["result"]
@@ -55,6 +70,12 @@ def pilot(binary):
         with (root / "discount.test.mjs").open("a", encoding="utf-8") as test:
             test.write("// Unrelated edit\n")
         commit("Passing change")
+        state = root / ".veritrellis/state.db"
+        original_state = state.read_bytes()
+        job("local", "push", "PASSED", local_run=1)
+        job("local-repeat", "push", "PASSED", local_run=2)
+        if state.read_bytes() != original_state:
+            raise RuntimeError("local replay modified the existing database")
         job("passing-change", "pull_request", "PASSED")
         service.write_text(original.replace("discount < 0", "discount < -100"), encoding="utf-8")
         commit("Allow a negative discount")
@@ -62,6 +83,8 @@ def pilot(binary):
         service.write_text(original, encoding="utf-8")
         commit("Restore validation")
         job("recovery", "pull_request", "PASSED")
+        git("switch", "--detach", "HEAD")
+        job("local-detached", "push", "PASSED", local_run=1)
         job("push", "push", "PASSED")
         config = root / "veritrellis.toml"
         settings = config.read_text(encoding="utf-8")
