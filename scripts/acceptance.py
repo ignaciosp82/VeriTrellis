@@ -166,7 +166,16 @@ def offline(root):
     self_verify.docker_configuration()
     root.mkdir()
     fixture(root, "offline", False)
-    shutil.copy2(shutil.which("vt"), root / "vt")
+    # The read-only bind mount retains host permissions. UID 65532 needs
+    # access only to these disposable inputs inside the private temp parent.
+    binary = root / "vt"
+    shutil.copyfile(shutil.which("vt"), binary)
+    binary.chmod(0o755)
+    spec = root / "openspec/specs/example/spec.md"
+    for directory in (root, root / "openspec", root / "openspec/specs", spec.parent):
+        directory.chmod(0o755)
+    for source in (spec, root / "mapping.yaml", root / "veritrellis.toml"):
+        source.chmod(0o644)
     output = run(root, "docker", "run", "--rm", "--network", "none", "--pull=never",
                  "--user", "65532:65532", "--read-only", "--tmpfs", "/work:rw,nosuid,nodev,mode=1777",
                  "-v", f"{root}:/source:ro", "-w", "/work", self_verify.DOCKER_IMAGE,

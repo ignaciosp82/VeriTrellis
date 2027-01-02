@@ -182,6 +182,7 @@ Criteria that need human judgment are marked `manual: true` and recorded with
   checks reached through dependencies and explains each path.
 - `vt diff --base HEAD~1` lists affected checks, regressions and removed
   requirements between revisions.
+- [v0.13.0 upgrade notes](docs/releases/v0.13.0.md) cover approval changes and SQLite compatibility. On the development branch, `vt history doctor --security` reports local security checks. Inspect each control even when the command succeeds.
 - `vt history status` identifies incomplete runs. Use `vt history stats` to see how much space shared definitions and compressed facts save.
 - `vt history --trend --limit 10` shows verified requirements over the total
   for each of the last commits, with regressions, recoveries, gaps and scope

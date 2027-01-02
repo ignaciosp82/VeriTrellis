@@ -774,6 +774,7 @@ The CLI SHALL distinguish observed, unknown and unsupported security controls. S
 
 - **WHEN** an operator runs vt history doctor --security
 - **THEN** report read-only observations separately from unknown and unsupported protections
+- **AND** the usage message for vt history without arguments lists the security command
 
 #### Scenario: EVD-046-02 Audit decisions
 
