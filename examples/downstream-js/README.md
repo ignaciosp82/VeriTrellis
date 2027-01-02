@@ -8,6 +8,34 @@ Pushes run on Linux x64, Windows x64, and macOS Arm64. Pull requests and the int
 
 For pull requests, the job verifies the first parent of GitHub's proposed merge commit and then the proposed merge itself in the same workspace. Pushes verify the first parent of the pushed commit and then the commit. A failing baseline can provide recovery evidence. The job summary lists the affected requirements, outcome changes and evidence gaps reported by `vt`. Its artifact link downloads both available plans, the HTML and JSON reports, the gate decision and the badges, even when verification fails. HTML links each available outcome to the evidence row.
 
+## Replay a committed change locally
+
+Use a trusted project with Git, Python 3.11+, Node and `vt` on PATH. Copy
+[local_verify.py](local_verify.py) alongside [ci_verify.py](ci_verify.py)
+at the root of the consumer repository. Commit the project configuration,
+policy, tests and specifications. Run these commands from that repository.
+
+```sh
+python local_verify.py verify
+python local_verify.py summary
+```
+
+The local helper checks HEAD and its first parent in a disposable clone.
+Uncommitted edits and the original SQLite database stay outside that clone.
+The helper runs project commands with your local permissions. Review both
+revisions first. A first commit has no comparison base, so the example
+policy returns `INDETERMINATE` and verification exits unsuccessfully.
+
+Each run prints its own report directory under the current worktree's Git
+directory, in `vt-reports/<commit>/<run>`. The summary reads the latest
+run for the current HEAD. Keep any reports you need before removing a
+linked worktree. The temporary database is discarded.
+
+Reserve `ci_verify.py verify` for disposable CI checkouts. It switches
+revisions in place and needs a fresh output directory outside the project
+via `RUNNER_TEMP` or `--directory`. Otherwise its own plans can block
+verification and the checkout may end up detached.
+
 ## Quality gate and badges
 
 After the reports, the helper runs `vt gate --policy release.toml` and `vt badges --policy release.toml` against the same base. The [policy](release.toml) requires every requirement to be verified and no regressions. The gate decides the job: it passes only when the gate exit code, `vt-gate.json` and the gate badge all say `PASSED`. A confirmed regression or failing check is `FAILED`. Missing base evidence is `INDETERMINATE` and also fails the job, as the [quality gates](../../docs/quality-gates.md) documentation describes. That covers a first commit, a baseline that could not be verified or a pull request that adds a mapped check to an existing criterion. A new criterion whose check passes does not block the gate, as described in [changes in scope](../../docs/quality-gates.md#changes-in-scope). Supply the missing baseline or review the required rules in `release.toml`. A dated exception can waive a confirmed violation only. The job summary shows the decision and each rule. The `vt-badges/` directory holds the SVG and Shields JSON files and a README that links them to `vt-report.html` in the same artifact. See [vt badges](../../docs/cli/badges.md) to publish them.
