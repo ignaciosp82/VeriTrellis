@@ -14,6 +14,10 @@ Releases follow [Semantic Versioning](https://semver.org/). Tags look like `v1.2
 
 Before v1.0.0, a minor release (`0.x.0`) may still make incompatible changes. The release notes list them. The rules below already hold for the database and the evidence bundle, and the other surfaces follow them as closely as possible.
 
+### Package checks
+
+The native smoke test compares the project license and dependency notices with the source documents. Blank project licenses fail packaging. Linux and macOS archives store the executable with mode `0755` and both documents with mode `0644`. Checks inspect those modes before extraction.
+
 ### Release retries
 
 The tag workflow checks that the distribution directory contains only the six native archives and their SHA-256 manifest. It compares each uploaded draft asset against the local files by name, upload state and SHA-256 digest. A retry uploads only absent assets and checks the full draft again before publication. If a local file or draft asset is unexpected, incomplete or has different bytes, publication stops. Review the build inputs, tag, artifact provenance and draft contents before retrying. Never treat a missing remote digest as a match. The workflow does not delete assets. Check the release notes on existing drafts because generated notes are added only when creating a draft.

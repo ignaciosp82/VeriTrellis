@@ -1166,6 +1166,8 @@ Run untrusted code without publishing secrets. A protected job must validate the
 | Inspection | `runs`, `show`, `compare` |
 | Maintenance | `backup`, `restore`, `migrate`, `compact`, `prune`, `gc`, `rebuild` |
 
+**Package checks.** [#275](https://github.com/ignaciosp82/VeriTrellis/issues/275) strengthens DST-004. Reject blank source licenses and check the archived TAR permissions before extracting the executable. Enumerate dependency notices with the same VCS stamping disabled as in the build.
+
 **Candidate integrity.** [#245](https://github.com/ignaciosp82/VeriTrellis/issues/245) covers EVD-025 and DST-005. Compact reads compare linked evidence identities, profile and context to the snapshot. Release automation verifies the exact local file set and uploaded draft digests. See [upgrade notes](docs/releases/v0.12.0.md).
 
 **Compact capture.** [#242](https://github.com/ignaciosp82/VeriTrellis/issues/242) implements [EVD-024](openspec/specs/evidence/spec.md#requirement-evd-024-store-large-sqlite-groups-compactly). [Schema 16](docs/data-model.md#compact-capture-in-schema-16) batches evidence, shares immutable templates and replaces repeated UID indexes with integer links for complete large groups.
