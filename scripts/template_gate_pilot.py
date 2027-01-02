@@ -1,6 +1,8 @@
 """Run the downstream CI helper on disposable revisions and compare job, gate JSON and gate badge."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,6 +18,19 @@ def pilot(binary):
     for name in ("GITHUB_EVENT_NAME", "GITHUB_STEP_SUMMARY", "CI_PIPELINE_SOURCE", "RUNNER_TEMP"):
         env.pop(name, None)
     with tempfile.TemporaryDirectory() as temp:
+        # All workers observed the same latest run. None may reuse a
+        # directory or replace a file occupying the next run number.
+        reserve = runpy.run_path(str(TEMPLATE / "local_verify.py"))["reserve_run"]
+        parent = Path(temp, "runs")
+        parent.mkdir()
+        (parent / "2").write_text("occupied", encoding="utf-8")
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            outputs = list(workers.map(lambda _: reserve(parent, 0), range(4)))
+        if set(outputs) != {parent / name for name in ("1", "3", "4", "5")} or not all(p.is_dir() for p in outputs):
+            raise RuntimeError("colliding local replay reservations")
+        if (parent / "2").read_text(encoding="utf-8") != "occupied":
+            raise RuntimeError("local replay overwrote an existing file")
+
         root, output = Path(temp, "repo"), Path(temp, "out")
         root.mkdir()
         for name in FILES:
