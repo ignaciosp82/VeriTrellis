@@ -49,14 +49,22 @@ def package_name(version, target):
     return f"vt_{version[1:]}_{os_name}_{architecture}.{extension}"
 
 
+def project_license(path):
+    data = path.read_bytes()
+    if not data.decode("utf-8-sig").strip():
+        raise ValueError("empty project license")
+    return data
+
+
 def release_documents(target):
     """Collect attribution from the same package graph and target as the build."""
     os_name, architecture = target.split("/")
     env = dict(os.environ, CGO_ENABLED="0", GOOS=os_name, GOARCH=architecture)
+    license_data = project_license(Path("LICENSE"))
     go = json.loads(subprocess.check_output(["go", "env", "-json", "GOROOT", "GOVERSION"], env=env))
     template = "{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}\t{{.Dir}}{{end}}{{end}}"
     modules = subprocess.check_output(
-        ["go", "list", "-tags=", "-mod=readonly", "-deps", "-f", template, "./cmd/vt"], env=env, encoding="utf-8"
+        ["go", "list", "-buildvcs=false", "-tags=", "-mod=readonly", "-deps", "-f", template, "./cmd/vt"], env=env, encoding="utf-8"
     )
     components = {go["GOVERSION"]: Path(go["GOROOT"])}
     for line in modules.splitlines():
@@ -77,7 +85,7 @@ def release_documents(target):
             if not text.strip():
                 raise ValueError(f"empty {path.name} for {label}")
             notices.append(f"\n--- {label} / {path.name} ---\n\n{text}\n")
-    return {"LICENSE": Path("LICENSE").read_bytes(),
+    return {"LICENSE": license_data,
             "THIRD_PARTY_NOTICES.txt": "".join(notices).encode("utf-8")}
 
 
@@ -211,8 +219,10 @@ def extract_binary(archive, directory, documents):
                 with bundle.extractfile(filename) as source:
                     if source.read() != data:
                         raise ValueError(f"incorrect packaged {filename}")
-            if members[0].mode & 0o111 != 0o111:
-                raise ValueError("packaged vt is missing executable permissions")
+            for member in members:
+                expected = 0o755 if member.name == binary.name else 0o644
+                if member.mode != expected:
+                    raise ValueError(f"incorrect packaged permissions for {member.name}")
             with bundle.extractfile(members[0]) as source:
                 binary.write_bytes(source.read())
         binary.chmod(0o755)
@@ -302,8 +312,26 @@ def smoke_test(archive, version, commit):
         probe_mcp(binary, root)
 
 
+def write_test_tar(archive, documents, modes=None):
+    with tarfile.open(archive, "w:gz") as bundle:
+        for filename, data in {"vt": b"test", **documents}.items():
+            info = tarfile.TarInfo(filename)
+            info.mode = (modes or {}).get(filename, 0o755 if filename == "vt" else 0o644)
+            info.size = len(data)
+            bundle.addfile(info, io.BytesIO(data))
+
+
 def check_invalid_documents(output):
     documents = release_documents("/".join(go_target()))
+    for data in (b"", b"  \r\n", b"\xef\xbb\xbf "):
+        path = output / "LICENSE"
+        path.write_bytes(data)
+        try:
+            project_license(path)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("accepted blank project license")
     for name in documents:
         for replacement in (None, b"changed"):
             entries = dict(documents)
@@ -319,12 +347,7 @@ def check_invalid_documents(output):
                         for filename, data in entries.items():
                             bundle.writestr(filename, data)
                 else:
-                    with tarfile.open(archive, "w:gz") as bundle:
-                        for filename, data in {"vt": b"test", **entries}.items():
-                            info = tarfile.TarInfo(filename)
-                            info.mode = 0o755
-                            info.size = len(data)
-                            bundle.addfile(info, io.BytesIO(data))
+                    write_test_tar(archive, entries)
                 try:
                     extract_binary(archive, output, documents)
                 except ValueError as exc:
@@ -333,6 +356,17 @@ def check_invalid_documents(output):
                         raise
                 else:
                     raise AssertionError(f"accepted invalid {name} in {suffix}")
+
+    for changed, mode in (("vt", 0o111), ("vt", 0o777), ("LICENSE", 0), ("THIRD_PARTY_NOTICES.txt", 0o755)):
+        archive = output / "bad-mode.tar.gz"
+        write_test_tar(archive, documents, {changed: mode})
+        try:
+            extract_binary(archive, output, documents)
+        except ValueError as exc:
+            if str(exc) != f"incorrect packaged permissions for {changed}":
+                raise
+        else:
+            raise AssertionError(f"accepted invalid permissions for {changed}")
 
 
 def self_test():
