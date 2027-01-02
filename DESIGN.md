@@ -828,7 +828,7 @@ Help reviewers find tests for uncovered criteria.
 
 Adopt vt in an existing build. The [JavaScript templates](examples/downstream-js/) demonstrated regression and recovery on GitHub Actions and a local GitLab CE instance. They evaluate the committed `release.toml` with `vt gate`, generate `vt badges` for the same revisions, keep both with the reports and pass only when the gate passes. Pushes compare with the first parent so the regression rule has a base.
 
-**Local replay.** [#277](https://github.com/ignaciosp82/VeriTrellis/issues/277) exercises CI-010-01 in a disposable clone of the consumer's committed HEAD. The [local helper](examples/downstream-js/README.md#replay-a-committed-change-locally) preserves the caller's checkout and database across repeated runs. The provider templates retain the exact inputs used for their recorded receipts.
+**Local replay.** [#277](https://github.com/ignaciosp82/VeriTrellis/issues/277) exercises CI-010-01 in a disposable clone of the consumer's committed HEAD. The [local helper](examples/downstream-js/README.md#replay-a-committed-change-locally) preserves the caller's checkout and database across repeated runs. [#279](https://github.com/ignaciosp82/VeriTrellis/issues/279) requires a completed run with matching report inputs before showing a local decision. The provider templates retain the exact inputs used for their recorded receipts.
 
 **Proposed approach.** Run alongside existing jobs, resolve the comparison base and retain reports on failure. Use incremental checks on pull requests and full checks on releases.
 
