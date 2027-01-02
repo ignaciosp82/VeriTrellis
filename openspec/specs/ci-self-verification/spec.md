@@ -128,6 +128,7 @@ The reusable GitHub Actions and GitLab CI templates SHALL evaluate the committed
 - **AND** local default reports stay outside the worktree and local baseline verification preserves the original branch or detached commit
 - **AND** repeated local runs keep separate artifacts and the default summary selects the latest run for HEAD
 - **AND** a local summary rejects an interrupted or inconsistent latest run without reporting an earlier decision
+- **AND** simultaneous local verifications reserve distinct report directories before announcing them and the highest reserved run number determines the latest run
 
 ### Requirement: CI-011 Verify Go checks with grouped reusable profiles
 

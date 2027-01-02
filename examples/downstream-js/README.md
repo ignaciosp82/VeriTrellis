@@ -27,9 +27,11 @@ revisions first. A first commit has no comparison base, so the example
 policy returns `INDETERMINATE` and verification exits unsuccessfully.
 
 Each run prints its own report directory under the current worktree's Git
-directory, in `vt-reports/<commit>/<run>`. The summary reads the latest
-run for the current HEAD. Keep any reports you need before removing a
-linked worktree. The temporary database is discarded.
+directory, in `vt-reports/<commit>/<run>`. Simultaneous runs reserve separate
+directories. The summary reads the highest reserved number for HEAD,
+even if an older run finishes later. If that run is still in progress,
+wait for it to finish before requesting the summary. Keep any reports
+you need before removing a linked worktree. The temporary database is discarded.
 
 A completed run stores checksums in `completed.json` after the helper
 checks HEAD, the gate, its badge and the job exit status. Complete

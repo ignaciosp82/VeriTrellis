@@ -44,6 +44,18 @@ def record_completion(output, head, status):
     (output / "completed.json").write_bytes(snapshot(output))
 
 
+def reserve_run(parent, latest):
+    # Another process can reserve the next number after our directory scan.
+    while True:
+        latest += 1
+        output = parent / str(latest)
+        try:
+            output.mkdir(mode=0o700)
+        except FileExistsError:
+            continue
+        return output
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("verify", "summary"))
@@ -54,8 +66,7 @@ def main():
     latest = max((int(p.name) for p in parent.iterdir() if p.name.isdecimal() and p.is_dir()), default=0)
     if args.command == "summary" and not latest:
         parser.error("No local verification for HEAD. Run local_verify.py verify first.")
-    run = latest + 1 if args.command == "verify" else latest
-    output = parent / str(run)
+    output = reserve_run(parent, latest) if args.command == "verify" else parent / str(latest)
     helper = Path(__file__).with_name("ci_verify.py").resolve()
     command = [sys.executable, "-B", str(helper), args.command, "--directory", str(output)]
     env = os.environ.copy()
@@ -74,7 +85,6 @@ def main():
             parser.error(f"Cannot summarize this run ({exc}). Run local_verify.py verify again.")
         return subprocess.call(command, env=env)
 
-    output.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "project"
         source = git("rev-parse", "--show-toplevel")
